@@ -11,8 +11,9 @@ export async function serveMedia(row:{storage_key:string;metadata:Record<string,
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start > end || start >= size) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } });
     interval = `bytes=${start}-${end}`;
   }
-  const extension=({"image/png":"png","image/jpeg":"jpg","image/webp":"webp","video/mp4":"mp4"} as Record<string,string>)[String(row.metadata.mime)]??'bin';
+  const extension=({"image/svg+xml":"svg","image/png":"png","image/jpeg":"jpg","image/webp":"webp","video/mp4":"mp4"} as Record<string,string>)[String(row.metadata.mime)]??'bin';
   const headers: Record<string,string> = { 'Content-Type': String(row.metadata.mime), 'Cache-Control': cacheControl, 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': download?`attachment; filename="asset.${extension}"`:'inline' };
+  if(row.metadata.mime==='image/svg+xml')headers['Content-Security-Policy']="sandbox; default-src 'none'; style-src 'unsafe-inline'";
   if (head) return new Response(null, { headers: { ...headers, 'Content-Length': String(size) } });
   const result = await getMedia(row.storage_key, interval);
   requireCondition(result.Body, 503, 'CONTENT_UNAVAILABLE', '素材暂时无法读取。');

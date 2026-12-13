@@ -1,3 +1,4 @@
+import {activeGenerationPredicate} from './concurrency';
 import {confirmGeneric} from '../models/generic/generation';
 import {createHash,randomUUID} from 'node:crypto';
 import {z} from 'zod';
@@ -45,7 +46,7 @@ function targetStillExists(document:ProjectDocument,target:z.infer<typeof target
   requireCondition(scene,409,'TARGET_CHANGED','目标场景已不存在，请重新确认。');
   if(target.kind==='scene')return;
   const clip=scene.data.timeline?.tracks.flatMap(track=>track.clips).find(item=>item.id===target.clipId);
-  requireCondition(clip&&clip.type!=='button'&&clip.assetId===target.originalAssetId&&clip.startTime===target.startTime&&clip.duration===target.duration,409,'TARGET_CHANGED','目标片段已修改，请重新确认。');
+  requireCondition(clip&&clip.type!=='button'&&clip.type!=='achievement'&&clip.assetId===target.originalAssetId&&clip.startTime===target.startTime&&clip.duration===target.duration,409,'TARGET_CHANGED','目标片段已修改，请重新确认。');
 }
 async function jobForRequest(client:import('pg').PoolClient,projectId:string,requestId:string,version:number){
   const {rows:[job]}=await client.query<JobRow>('SELECT * FROM generation_jobs WHERE project_id=$1 AND request_id=$2 AND request_version=$3',[projectId,requestId,version]);
@@ -101,7 +102,7 @@ export async function confirmGenerationRequest(actor:Actor,projectId:string,inpu
       const reserved=Number(account.reserved_cents),spent=Number(account.spent_cents),limit=Math.min(Number(account.limit_cents),policy.budget);
       requireCondition(spent+reserved<=limit,409,'BUDGET_LIMIT_CHANGED','项目额度低于已发生和已预留的用量，请联系部署维护者。');
       requireCondition(estimate.data.maxChargeCents<=limit-spent-reserved,409,'IMAGE_BUDGET_EXCEEDED','项目图片额度不足，请调整请求或联系部署维护者。');
-      const {rows:[active]}=await client.query<{count:string}>("SELECT count(*) FROM generation_jobs WHERE project_id=$1 AND request_snapshot->>'outputKind'='image' AND status IN ('queued','preparing','submitting','submit_unknown','running','ingesting','cancel_requested')",[projectId]);
+      const {rows:[active]}=await client.query<{count:string}>(`SELECT count(*) FROM generation_jobs j WHERE j.project_id=$1 AND j.request_snapshot->>'outputKind'='image' AND ${activeGenerationPredicate()}`,[projectId]);
       requireCondition(Number(active.count)<policy.concurrent,409,'IMAGE_CONCURRENCY_LIMIT','项目已有图片任务在执行，请等待完成。');
       const jobId=randomUUID();
       const {rows:[job]}=await client.query<JobRow>(`INSERT INTO generation_jobs(id,project_id,request_id,request_version,created_by,connection_id,connection_version,request_snapshot,context_snapshot,estimate,status,reserved_cents)
@@ -144,7 +145,7 @@ export async function confirmGenerationRequest(actor:Actor,projectId:string,inpu
     const reserved=Number(account.reserved_cents),spent=Number(account.spent_cents);
     requireCondition(spent+reserved<=policy.budget,409,'BUDGET_LIMIT_CHANGED','项目额度低于已发生和已预留的用量，请联系部署维护者。');
     requireCondition(estimate.data.maxChargeCents<=policy.budget-spent-reserved,409,'VIDEO_BUDGET_EXCEEDED','项目视频额度不足，请调整请求或联系部署维护者。');
-    const {rows:[active]}=await client.query<{count:string}>("SELECT count(*) FROM generation_jobs WHERE project_id=$1 AND status IN ('queued','preparing','submitting','submit_unknown','running','ingesting','cancel_requested')",[projectId]);
+    const {rows:[active]}=await client.query<{count:string}>(`SELECT count(*) FROM generation_jobs j WHERE j.project_id=$1 AND ${activeGenerationPredicate()}`,[projectId]);
     requireCondition(Number(active.count)<policy.concurrent,409,'VIDEO_CONCURRENCY_LIMIT','项目已有视频任务在执行，请等待完成。');
     const jobId=randomUUID();
     const {rows:[job]}=await client.query<JobRow>(`INSERT INTO generation_jobs(id,project_id,request_id,request_version,created_by,connection_id,connection_version,request_snapshot,context_snapshot,estimate,status,reserved_cents)

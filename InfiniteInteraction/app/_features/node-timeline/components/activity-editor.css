@@ -1,0 +1,84 @@
+.ic-editor {
+  font-size: 12px;
+  color: #ccd2dc;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ic-editor h3,
+.ic-editor summary {
+  font-weight: 600;
+  color: white;
+  padding: 7px 0;
+}
+.ic-editor details {
+  border-top: 1px solid #ffffff24;
+  padding: 4px;
+}
+.ic-editor label {
+  display: block;
+  margin: 6px 0;
+}
+.ic-editor input:not([type='checkbox']),
+.ic-editor select,
+.ic-editor button,
+.ic-add {
+  width: 100%;
+  background: #ffffff0c;
+  color: inherit;
+  border: 1px solid #ffffff20;
+  border-radius: 6px;
+  margin: 3px 0;
+  padding: 6px;
+  min-width: 0;
+}
+.ic-editor input[type='color'] {
+  height: 32px;
+}
+.ic-editor button {
+  width: auto;
+  margin-right: 4px;
+}
+.ic-editor summary,
+.ic-editor button,
+.ic-add {
+  cursor: pointer;
+}
+.ic-editor button:hover,
+.ic-add:hover,
+.ic-zone {
+  color: #ffd6bd;
+  border-color: #ff853e;
+}
+.ic-editor button:disabled,
+.ic-add:disabled {
+  opacity: 0.45;
+}
+.ic-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.ic-editor [role='alert'] {
+  color: #ffae96;
+  position: sticky;
+  top: 0;
+  background: #352320;
+}
+.ic-add {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 10px;
+}
+.ic-zone {
+  position: absolute;
+  z-index: 31;
+  touch-action: none;
+  cursor: move;
+  background: #47291880;
+  border: 1px dashed #ff853e;
+  border-radius: 5px;
+  overflow: hidden;
+}

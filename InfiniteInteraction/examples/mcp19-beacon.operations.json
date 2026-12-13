@@ -1,0 +1,294 @@
+[
+  {
+    "type": "achievement.upsert",
+    "definition": {
+      "id": "new:signal",
+      "name": "信标能量",
+      "description": "选择增加 2；QTE 成功增加 3，超时减少 1",
+      "min": 0,
+      "max": 10,
+      "initial": 0,
+      "target": 5
+    }
+  },
+  {
+    "type": "achievement-component.upsert",
+    "component": {
+      "id": "new:hud",
+      "name": "信标 HUD",
+      "width": 400,
+      "height": 60,
+      "layers": [
+        {
+          "id": "new:bar",
+          "name": "能量",
+          "type": "progress",
+          "x": 0,
+          "y": 0,
+          "width": 400,
+          "height": 60,
+          "rotation": 0,
+          "opacity": 1,
+          "visible": true,
+          "achievementId": "new:signal",
+          "style": "bar",
+          "color": "#67d9d0",
+          "background": "#13222e",
+          "borderColor": "#52727c",
+          "borderWidth": 1,
+          "showValue": true,
+          "segments": 10
+        }
+      ]
+    }
+  },
+  {
+    "type": "scene.create",
+    "sceneId": "new:start",
+    "kind": "start",
+    "title": "发现信标",
+    "position": {
+      "x": 0,
+      "y": 0
+    }
+  },
+  {
+    "type": "scene.set_duration",
+    "sceneId": "new:start",
+    "duration": 12
+  },
+  {
+    "type": "achievement-clip.insert",
+    "sceneId": "new:start",
+    "clipId": "new:hud-start",
+    "componentId": "new:hud",
+    "startTime": 0,
+    "duration": 12,
+    "rect": {
+      "x": 0.05,
+      "y": 0.05,
+      "width": 0.4,
+      "height": 0.1
+    }
+  },
+  {
+    "type": "scene.create",
+    "sceneId": "new:qte",
+    "kind": "scene",
+    "title": "点亮信标",
+    "position": {
+      "x": 350,
+      "y": 0
+    }
+  },
+  {
+    "type": "scene.set_duration",
+    "sceneId": "new:qte",
+    "duration": 12
+  },
+  {
+    "type": "achievement-clip.insert",
+    "sceneId": "new:qte",
+    "clipId": "new:hud-qte",
+    "componentId": "new:hud",
+    "startTime": 0,
+    "duration": 12,
+    "rect": {
+      "x": 0.05,
+      "y": 0.05,
+      "width": 0.4,
+      "height": 0.1
+    }
+  },
+  {
+    "type": "scene.create",
+    "sceneId": "new:win",
+    "kind": "end",
+    "title": "航线恢复",
+    "position": {
+      "x": 700,
+      "y": 0
+    }
+  },
+  {
+    "type": "scene.set_duration",
+    "sceneId": "new:win",
+    "duration": 12
+  },
+  {
+    "type": "achievement-clip.insert",
+    "sceneId": "new:win",
+    "clipId": "new:hud-win",
+    "componentId": "new:hud",
+    "startTime": 0,
+    "duration": 12,
+    "rect": {
+      "x": 0.05,
+      "y": 0.05,
+      "width": 0.4,
+      "height": 0.1
+    }
+  },
+  {
+    "type": "scene.create",
+    "sceneId": "new:lose",
+    "kind": "end",
+    "title": "信号消散",
+    "position": {
+      "x": 1050,
+      "y": 0
+    }
+  },
+  {
+    "type": "scene.set_duration",
+    "sceneId": "new:lose",
+    "duration": 12
+  },
+  {
+    "type": "achievement-clip.insert",
+    "sceneId": "new:lose",
+    "clipId": "new:hud-lose",
+    "componentId": "new:hud",
+    "startTime": 0,
+    "duration": 12,
+    "rect": {
+      "x": 0.05,
+      "y": 0.05,
+      "width": 0.4,
+      "height": 0.1
+    }
+  },
+  {
+    "type": "interaction.upsert",
+    "sceneId": "new:start",
+    "interactionId": "new:choice",
+    "template": "choice",
+    "startTime": 0,
+    "duration": 12,
+    "options": [
+      {
+        "optionId": "new:charge",
+        "label": "收集备用电源",
+        "rect": {
+          "x": 0.08,
+          "y": 0.7,
+          "width": 0.4,
+          "height": 0.2
+        },
+        "targetSceneId": "new:qte",
+        "style": {
+          "preset": "glass",
+          "fillColor": "#13222e",
+          "fillOpacity": 0.65,
+          "borderColor": "#52727c",
+          "textColor": "#e5f7f5",
+          "fontSize": 18,
+          "textWrap": "wrap",
+          "lineHeight": 1.25,
+          "cueFontSize": 11,
+          "counterFontSize": 13,
+          "cueColor": "#b3cccf",
+          "counterColor": "#67d9d0",
+          "countdownColor": "#67d9d0",
+          "countdownTrackColor": "#ffffff22"
+        },
+        "achievementActions": {
+          "success": [
+            {
+              "achievementId": "new:signal",
+              "formula": "X+2"
+            }
+          ]
+        }
+      },
+      {
+        "optionId": "new:skip",
+        "label": "直接尝试启动",
+        "rect": {
+          "x": 0.52,
+          "y": 0.7,
+          "width": 0.4,
+          "height": 0.2
+        },
+        "targetSceneId": "new:qte",
+        "style": {
+          "preset": "glass",
+          "fillColor": "#13222e",
+          "fillOpacity": 0.65,
+          "borderColor": "#52727c",
+          "textColor": "#e5f7f5",
+          "fontSize": 18,
+          "textWrap": "wrap",
+          "lineHeight": 1.25,
+          "cueFontSize": 11,
+          "counterFontSize": 13,
+          "cueColor": "#b3cccf",
+          "counterColor": "#67d9d0",
+          "countdownColor": "#67d9d0",
+          "countdownTrackColor": "#ffffff22"
+        }
+      }
+    ]
+  },
+  {
+    "type": "interaction.upsert",
+    "sceneId": "new:qte",
+    "interactionId": "new:click",
+    "template": "rapid_click",
+    "startTime": 0,
+    "duration": 10,
+    "label": "点亮信标",
+    "rect": {
+      "x": 0.25,
+      "y": 0.5,
+      "width": 0.5,
+      "height": 0.4
+    },
+    "clickCount": 3,
+    "successTargetSceneId": "new:win",
+    "timeoutTargetSceneId": "new:lose",
+    "style": {
+      "preset": "glass",
+      "fillColor": "#13222e",
+      "fillOpacity": 0.65,
+      "borderColor": "#52727c",
+      "textColor": "#e5f7f5",
+      "fontSize": 18,
+      "textWrap": "wrap",
+      "lineHeight": 1.25,
+      "cueFontSize": 11,
+      "counterFontSize": 13,
+      "cueColor": "#b3cccf",
+      "counterColor": "#67d9d0",
+      "countdownColor": "#67d9d0",
+      "countdownTrackColor": "#ffffff22"
+    },
+    "qte": {
+      "prompt": "连续点击三次",
+      "showCountdown": true,
+      "showCueLabel": true
+    },
+    "achievementActions": {
+      "success": [
+        {
+          "achievementId": "new:signal",
+          "formula": "X+3"
+        }
+      ],
+      "timeout": [
+        {
+          "achievementId": "new:signal",
+          "formula": "X-1"
+        }
+      ]
+    }
+  },
+  {
+    "type": "exit.set",
+    "sourceSceneId": "new:qte",
+    "exit": {
+      "kind": "default"
+    },
+    "targetSceneId": "new:lose"
+  }
+]

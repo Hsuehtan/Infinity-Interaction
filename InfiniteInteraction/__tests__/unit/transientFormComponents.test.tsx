@@ -84,3 +84,23 @@ describe('transient setting and scene forms',()=>{
   expect(copy.disabled).toBe(true);expect(copy.title).toBe('请先保存资料后再复制');expect(onRun).not.toHaveBeenCalled();
  });
 });
+
+describe('unified reference choices',()=>{
+ it('keeps text and attached assets when switching category, and cancellation never submits',async()=>{
+  const onRun=vi.fn(),onClose=vi.fn();
+  const project={...p,assets:[{id:'pic',type:'image' as const,name:'参考图',path:'/pic',relativePath:'/pic',importedAt:''},{id:'sound',type:'audio' as const,name:'音色文件',path:'/sound',relativePath:'/sound',importedAt:''}]};
+  await render(<ReferenceDialog project={project} reference={{id:'new',category:'person',name:'角色',description:'',assetIds:[]}} saving={false} onRun={onRun} onClose={onClose}/>);
+  await changeDescription('保留简介');
+  const select=async(label:string,option:string)=>{
+   const trigger=document.querySelector<HTMLButtonElement>(`button[role=combobox][aria-label="${label}"]`)!;
+   await act(async()=>trigger.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true})));
+   const item=[...document.querySelectorAll<HTMLElement>('[role=option]')].find(e=>e.textContent===option)!;expect(item).toBeTruthy();
+   await act(async()=>item.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})));
+  };
+  await select('从当前项目素材库选择','参考图');expect(document.querySelector('.reference-file')?.textContent).toContain('参考图');
+  await select('分类','音色');expect(document.querySelector('input[type=file]')?.getAttribute('accept')).toContain('audio/');
+  expect(document.querySelector('textarea')?.value).toBe('保留简介');expect(document.querySelector('.reference-file')?.textContent).toContain('参考图');
+  await submit();expect(onRun).not.toHaveBeenCalled();expect(document.body.textContent).toContain('请仅选择音频素材');
+  await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='取消')!.click());expect(onClose).toHaveBeenCalledOnce();expect(onRun).not.toHaveBeenCalled();
+ });
+});

@@ -16,3 +16,4 @@ export function executionError(e:Execution,stage:'upload'|'submit'|'query',r:unk
 export function executionTaskId(e:Execution,r:unknown){const a=adapter(e);if(a){requireCondition(a.taskId,409,'PROTOCOL_UNAVAILABLE','模型没有任务 ID 解析器');return a.taskId(r);}return readTaskId(legacy(e).protocol,r);}
 export function executionState(e:Execution,r:unknown,id:string|number){const a=adapter(e);if(a){requireCondition(a.state,409,'PROTOCOL_UNAVAILABLE','模型没有状态解析器');return a.state(r,id);}return readStatus(legacy(e).protocol,r,id);}
 export function executionResult(e:Execution,input:GenericInput,r:unknown):AdapterResult {const a=adapter(e);if(a)return a.result(input,r);const d=legacy(e);return {format:d.protocol.result.format==='base64'?'base64':'url',value:readResult(d.protocol,r),mime:d.protocol.result.mime};}
+export function executionSubmissionRecovery(e:Execution){return adapter(e)?.submissionRecovery??null;}

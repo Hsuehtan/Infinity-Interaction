@@ -341,6 +341,12 @@
         "collapseKeyframes": "Collapse keyframes"
       },
       "context": {
+        "dismissFrameStatus": "Dismiss notification",
+        "extractFirstFrame": "Extract first frame",
+        "extractLastFrame": "Extract last frame",
+        "extractingFrame": "Extracting image…",
+        "frameAdded": "Image added to assets",
+        "frameFailed": "Frame extraction failed. Reopen the menu to retry.",
         "copy": "Copy",
         "cut": "Cut",
         "paste": "Paste",

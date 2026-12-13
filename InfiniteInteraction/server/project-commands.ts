@@ -1,3 +1,6 @@
+import {retainCheckpoints,validCheckpoints} from '../shared/checkpoint-policy';
+import {activityReferences,activitySchema,activityRoutes} from '../shared/activity';
+import { emptyAchievements, achievementActionsSchema, achievementReferences } from '../shared/achievements';
 import { copyScene } from './copy-scene';
 import { getNodeOutputIds } from '../app/_utils/timelineOutputEdges';
 import { ensureNodeTimeline } from '../app/_features/node-timeline/schema';
@@ -16,13 +19,24 @@ export function validateTimeline(value: unknown): asserts value is NodeTimeline 
   requireCondition(Number.isFinite(timeline.duration) && timeline.duration >= 0 && timeline.duration <= 86400, 400, 'INVALID_TIMELINE', '场景时长超出范围。');
   const ids = new Set<string>();
   for (const track of timeline.tracks) {
-    requireCondition(track && ['media','interaction'].includes(track.type) && Array.isArray(track.clips) && track.clips.length <= 1000, 400, 'INVALID_TRACK', '轨道格式不正确。');
+    requireCondition(track && ['media','interaction','achievement'].includes(track.type) && Array.isArray(track.clips) && track.clips.length <= 1000, 400, 'INVALID_TRACK', '轨道格式不正确。');
     requireCondition(typeof track.id === 'string' && !ids.has(track.id), 400, 'DUPLICATE_ID', '轨道身份重复。'); ids.add(track.id);
     for (const clip of track.clips) {
       requireCondition(clip && typeof clip.id === 'string' && !ids.has(clip.id), 400, 'DUPLICATE_ID', '片段身份重复。'); ids.add(clip.id);
-      requireCondition((track.type === 'interaction' ? ['button'] : ['video','audio','image']).includes(clip.type), 400, 'INVALID_CLIP', '片段类型不支持。');
+      requireCondition((track.type === 'interaction' ? ['button'] : track.type === 'achievement' ? ['achievement'] : ['video','audio','image']).includes(clip.type), 400, 'INVALID_CLIP', '片段类型不支持。');
       requireCondition(Number.isFinite(clip.startTime) && clip.startTime >= 0 && Number.isFinite(clip.duration) && clip.duration > 0 && clip.startTime + clip.duration <= 86400, 400, 'INVALID_TIME', '片段时间无效。');
-      if (clip.type === 'button') {
+      if (clip.type === 'achievement') {
+        requireCondition(typeof clip.componentId === 'string' && clip.rect && ['x','y','width','height'].every(key=>Number.isFinite(clip.rect[key as keyof typeof clip.rect])),400,'INVALID_COMPONENT_CLIP','成就组件片段无效。');
+      } else if (clip.type === 'button') {
+        if(clip.activity!==undefined){
+          const parsed=activitySchema.safeParse(clip.activity);
+          requireCondition(parsed.success,400,'INVALID_ACTIVITY',parsed.success?'':clip.id+' · '+parsed.error.issues[0].path.join('.')+' '+parsed.error.issues[0].message);
+          requireCondition(activityRoutes(clip.activity).every(r=>r.resume||clip.id.length+r.id.length<=90),400,'INVALID_OUTPUT','互动和出口标识合计超过 90 字符');
+          requireCondition(!clip.choiceGroupId&&!clip.qte&&!clip.template&&(!clip.achievementActions||clip.activity.version===2&&clip.activity.kind==='native'&&!clip.achievementActions.success?.length)&&clip.mode!=='qte'&&clip.pauseOnShow===(clip.activity.version===1||clip.activity.mode==='paused'),400,'ACTIVITY_CONFLICT','停帧片段不能混用旧互动配置');
+        }
+        const clicks = clip.qte?.clickCount;
+        requireCondition(clicks === undefined || (Number.isInteger(clicks) && clicks >= (clip.template==='rapid_click'?2:1) && clicks <= 20),400,'INVALID_QTE_COUNT','连点次数须为 2–20 的整数，单击为 1。');
+        requireCondition(!clip.achievementActions || achievementActionsSchema.safeParse(clip.achievementActions).success,400,'INVALID_ACHIEVEMENT_EFFECT','成就变化公式无效。');
         requireCondition(clip.rect && ['x','y','width','height'].every(k => Number.isFinite(clip.rect[k as keyof typeof clip.rect])), 400, 'INVALID_RECT', '互动区域无效。');
         requireCondition(!clip.mode || ['normal','qte'].includes(clip.mode), 400, 'INVALID_INTERACTION', '互动类型不支持。');
       } else {
@@ -39,6 +53,16 @@ export function applyOperations(source: ProjectDocument, operations: Operation[]
   const doc = structuredClone(source);
   for (const operation of operations) {
     switch (operation.type) {
+      case 'achievement.upsert': { const system=doc.achievements??emptyAchievements();doc.achievements={...system,definitions:system.definitions.some(d=>d.id===operation.definition.id)?system.definitions.map(d=>d.id===operation.definition.id?operation.definition:d):[...system.definitions,operation.definition]};break; }
+      case 'achievement-component.upsert': { const system=doc.achievements??emptyAchievements();doc.achievements={...system,components:system.components.some(c=>c.id===operation.component.id)?system.components.map(c=>c.id===operation.component.id?operation.component:c):[...system.components,operation.component]};break; }
+      case 'achievement.remove': case 'achievement-component.remove': {
+        const system=doc.achievements??emptyAchievements(),kind=operation.type==='achievement.remove'?'definition':'component';
+        const uses=achievementReferences(system,doc.graph,kind,operation.id);
+        requireCondition(!uses.length,409,'ACHIEVEMENT_IN_USE',`仍被引用：${uses.slice(0,3).map(use=>use.label).join('、')}。请先解除引用。`);
+        doc.achievements={...system,definitions:kind==='definition'?system.definitions.filter(d=>d.id!==operation.id):system.definitions,components:kind==='component'?system.components.filter(c=>c.id!==operation.id):system.components};break;
+      }
+
+      case 'checkpoints.set': doc.checkpoints=structuredClone(operation.policy); break;
       case 'project.rename': doc.title = operation.title; break;
       case 'project.settings': doc.settings = { ratio: operation.ratio, language: operation.language }; break;
       case 'scene.create': {
@@ -78,5 +102,11 @@ export function applyOperations(source: ProjectDocument, operations: Operation[]
       case 'reference.remove': doc.references = doc.references.filter(r => r.id !== operation.id); break;
     }
   }
+  if(doc.checkpoints){
+    if(operations.some(op=>op.type==='checkpoints.set')) requireCondition(validCheckpoints(doc.checkpoints,doc.graph),400,'INVALID_CHECKPOINT','检查点对应的场景或片段不存在。');
+    else doc.checkpoints=retainCheckpoints(doc.checkpoints,doc.graph);
+  }
+  const invalid=activityReferences(doc.graph.nodes);
+  requireCondition(!invalid.length,409,'ACTIVITY_BINDING',invalid.map(i=>i.nodeId+'/'+i.clipId+' '+i.message).join('，'));
   return doc;
 }

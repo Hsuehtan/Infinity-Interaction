@@ -1,0 +1,58 @@
+{
+  "manifest": {
+    "packageKey": "starter",
+    "packageVersion": "1.0.0",
+    "sdkMajor": 1,
+    "entry": "main.js",
+    "modes": [
+      "paused"
+    ],
+    "input": [
+      "pointer",
+      "keyboard",
+      "step"
+    ],
+    "params": {
+      "hint": {
+        "type": "label",
+        "label": "操作说明",
+        "default": "点按画面后确认"
+      }
+    },
+    "resources": {
+      "back": {
+        "type": "image",
+        "required": false
+      }
+    },
+    "outputs": {
+      "status": {
+        "type": "enum",
+        "values": [
+          "done"
+        ]
+      }
+    },
+    "html": "view.html",
+    "css": "view.css",
+    "svg": "view.svg"
+  },
+  "files": [
+    {
+      "path": "main.js",
+      "content": "let x=0.5\nfunction update(e){\n  if(e.type===\"down\") x=e.x\n  if(e.key===\"ArrowLeft\") x=Math.max(0.1,x-0.1)\n  if(e.key===\"ArrowRight\") x=Math.min(0.9,x+0.1)\n  sdk.clear()\n  sdk.image(\"back\",0,0,1,1)\n  sdk.line(0.1,0.5,0.9,0.5,\"#eed59a\",4)\n  sdk.svg(x-0.04,0.4,0.08,0.2)\n  sdk.hint(params.hint)\n  sdk.button(\"confirm\",\"确认位置\")\n  if(e.id===\"confirm\"||e.key===\"Enter\") sdk.submit({status:\"done\"})\n}"
+    },
+    {
+      "path": "view.html",
+      "content": "<strong>星轨实验</strong><span>方向键移动星标</span>"
+    },
+    {
+      "path": "view.css",
+      "content": "strong { color: #ffe6a4; font-size: 16px; }"
+    },
+    {
+      "path": "view.svg",
+      "content": "<svg viewBox=\"0 0 100 100\"><polygon points=\"50,2 64,35 99,50 64,65 50,98 36,65 1,50 36,35\" fill=\"#ffd463\"/></svg>"
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # 03 · 技术架构与数据契约
 
+**2026-11-05 成就契约增量：** [18](18-achievements.md) 增加项目 achievements v1、定义/组件命令、button 成功/超时效果及 achievement 片段。沿用鉴权、revision、幂等与撤销重做；玩家数值只在共享运行时内存中存在。SVG 静态校验后进入私有素材，保护项目组件、命令历史和冻结引用。发布 v2 冻结可达依赖并兼容 v1；工程导入映射 SVG ID，MCP 编辑保留字段，模拟共用结算器。早期不承诺完整变量系统的说明不排除本次批准的受限指标系统。
+
 > 2026-09-30：供应商/模型管理与生成协议已追加 [07 通用配置契约](07-generic-model-configuration.md)。相关后续实现以 07 为准；旧单一适配器说明保留为阶段历史，S1 其余验收状态不变。
 
 版本：1.2 · 本期范围修订：2026-10-04 · [返回规格入口](README.md)
@@ -12,13 +14,13 @@
 
 | 源码 | 本次可确认的事实 | 二开处理 |
 | --- | --- | --- |
-| [类型定义](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-56c9f2a48bac9081) | start/scene/end；NodeTimeline v2；媒体 video/image/audio；交互联合类型为 button，mode 为 normal/qte | 保留模型，以模板适配少量玩法 |
-| [时间线命令](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-58063cc2b5b97fed) | 现有片段编辑命令与时间/几何边界处理 | 包装并复用，不复制剪辑内核 |
-| [时间线编译](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-7af376f66348a171) | 从媒体轨和互动轨编译，互动实际筛选 button | 新增行为必须同步校验、预览与发布运行时 |
-| [节点编辑器](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-50a1e85b04dbd09a) | 节点级剪辑表面 | 接入外层导航、素材服务与内部属性区 |
-| [播放器](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-20bd4d4d00556e48) | 点击/空格 QTE、次数与倒计时处理 | 验收触摸、暂停、超时和重开，不把代码存在视为行为已验证 |
-| [共享运行时](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-d997fe40cb517773) | 图运行与互动事件处理 | 创作试玩和 Web 发布共享执行语义 |
-| [项目说明](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-090ddfcb73baeb2d) | 本地优先、Electron、本地项目与素材 | 云保存、鉴权、托管发布均需新增，不是改 URL 即完成 |
+| [类型定义](../../archive/document-review-2026-12-12/recovery.md#archived-56c9f2a48bac9081) | start/scene/end；NodeTimeline v2；媒体 video/image/audio；交互联合类型为 button，mode 为 normal/qte | 保留模型，以模板适配少量玩法 |
+| [时间线命令](../../archive/document-review-2026-12-12/recovery.md#archived-58063cc2b5b97fed) | 现有片段编辑命令与时间/几何边界处理 | 包装并复用，不复制剪辑内核 |
+| [时间线编译](../../archive/document-review-2026-12-12/recovery.md#archived-7af376f66348a171) | 从媒体轨和互动轨编译，互动实际筛选 button | 新增行为必须同步校验、预览与发布运行时 |
+| [节点编辑器](../../archive/document-review-2026-12-12/recovery.md#archived-50a1e85b04dbd09a) | 节点级剪辑表面 | 接入外层导航、素材服务与内部属性区 |
+| [播放器](../../archive/document-review-2026-12-12/recovery.md#archived-20bd4d4d00556e48) | 点击/空格 QTE、次数与倒计时处理 | 验收触摸、暂停、超时和重开，不把代码存在视为行为已验证 |
+| [共享运行时](../../archive/document-review-2026-12-12/recovery.md#archived-d997fe40cb517773) | 图运行与互动事件处理 | 创作试玩和 Web 发布共享执行语义 |
+| [项目说明](../../archive/document-review-2026-12-12/recovery.md#archived-090ddfcb73baeb2d) | 本地优先、Electron、本地项目与素材 | 云保存、鉴权、托管发布均需新增，不是改 URL 即完成 |
 
 README/AGENTS 所列热点、暂停门、变量等能力与当前类型存在差异。本轮不得据此承诺完整变量系统、独立 hotspot clip 或所有动作已经实现。供应商枚举/连接配置也不等于生产生成链路已具备。
 

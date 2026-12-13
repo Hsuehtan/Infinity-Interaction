@@ -19,6 +19,13 @@ export type ModelAdapter={
  submit:(input:GenericInput,media:AdapterMedia)=>AdapterRequest;
  error:(stage:'upload'|'submit'|'query',response:unknown)=>boolean;
  result:(input:GenericInput,response:unknown)=>AdapterResult;
+ /** Optional deterministic submission identifier used by suppliers that expose
+  * a recovery lookup for synchronous requests whose response may be lost. */
+ submissionRecovery?:{
+  header:string;
+  request:(submissionId:string)=>AdapterRequest;
+  state:(response:unknown,submissionId:string)=>'pending'|'succeeded'|'failed';
+ };
  taskId?:(response:unknown)=>string|number;
  query?:(id:string|number)=>AdapterRequest;
  state?:(response:unknown,id:string|number)=>'queued'|'running'|'succeeded'|'failed'|'cancelled';

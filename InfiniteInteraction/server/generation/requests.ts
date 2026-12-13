@@ -49,7 +49,7 @@ function snapshotTarget(document:ProjectDocument,target:z.infer<typeof targetSch
   requireCondition(scene,409,'TARGET_CHANGED','目标场景不存在，请重新选择。');
   if(target.kind==='scene')return{kind:'scene' as const,sceneId:scene.id};
   const clip=scene.data.timeline?.tracks.flatMap(track=>track.clips).find(item=>item.id===target.clipId);
-  requireCondition(clip&&clip.type!=='button',409,'TARGET_CHANGED','目标媒体片段不存在，请重新选择。');
+  requireCondition(clip&&clip.type!=='button'&&clip.type!=='achievement',409,'TARGET_CHANGED','目标媒体片段不存在，请重新选择。');
   return{kind:'clip' as const,sceneId:scene.id,clipId:clip.id,originalAssetId:clip.assetId??null,startTime:clip.startTime,duration:clip.duration};
 }
 
@@ -140,6 +140,9 @@ export async function cancelGenerationRequest(actor:Actor,projectId:string,input
     if(prior){requireCondition(prior.actor_id===actor.id&&prior.request_hash===requestHash,409,'IDEMPOTENCY_CONFLICT','操作标识已用于其他生成请求。');return prior.response;}
     const {rows:[row]}=await client.query<RequestRow>(`UPDATE generation_requests SET status='cancelled',updated_at=now() WHERE id=$1 AND version=$2 AND project_id=$3 AND status='pending' RETURNING *`,[request.requestId,request.version,projectId]);
     requireCondition(row,409,'REQUEST_VERSION_CONFLICT','请求已修改或提交，请刷新后重试。');
+    await client.query(`UPDATE mcp_proposals SET status='cancelled',reason=$4,updated_at=now()
+      WHERE project_id=$1 AND kind='generation_submit' AND generation_request_id=$2 AND generation_request_version=$3 AND status IN ('pending','approved')`,
+    [projectId,request.requestId,request.version,{code:'REQUEST_CANCELLED',message:'生成请求已取消。'}]);
     const response=view(row);await client.query('INSERT INTO generation_request_commands(project_id,command_id,actor_id,request_hash,response) VALUES($1,$2,$3,$4,$5)',[projectId,request.commandId,actor.id,requestHash,response]);return response;
   });
 }

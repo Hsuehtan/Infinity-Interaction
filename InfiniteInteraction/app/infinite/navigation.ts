@@ -1,9 +1,11 @@
 import type { CloudProject } from './model';
 
-export type View = 'project' | 'story' | 'studio' | 'workshop' | 'assets' | 'references' | 'play' | 'publish' | 'models';
+export type View = 'project' | 'story' | 'studio' | 'workshop' | 'assets' | 'references' | 'play' | 'publish' | 'models' | 'achievements';
 export type WorkspaceRoute = { projectId: string | null; view: View; sceneId?: string; workshopTab?: 'generate' | 'history'; jobId?:string };
 export const homeRoute: WorkspaceRoute = { projectId: null, view: 'story' };
-const aliases: Record<string, View> = { project:'project',overview:'project',story:'story',graph:'story',studio:'studio',editor:'studio',workshop:'workshop',queue:'workshop',assets:'assets',references:'references',settings:'references',play:'play',preview:'play',publish:'publish',models:'models' };
+export function proposalReviewId(href:string){return new URL(href,'http://localhost').searchParams.get('proposal');}
+export function proposalReviewHref(href:string,proposalId:string){const url=new URL(href,'http://localhost');url.searchParams.set('proposal',proposalId);url.hash='agent-review';return `${url.pathname}${url.search}${url.hash}`;}
+const aliases: Record<string, View> = { achievements:'achievements',project:'project',overview:'project',story:'story',graph:'story',studio:'studio',editor:'studio',workshop:'workshop',queue:'workshop',assets:'assets',references:'references',settings:'references',play:'play',preview:'play',publish:'publish',models:'models' };
 export function readWorkspaceRoute(href: string): WorkspaceRoute {
   const url = new URL(href, 'http://localhost');
   const hash = url.hash.slice(1);
@@ -17,7 +19,6 @@ export function workspaceHref(route: WorkspaceRoute): string {
   if (!route.projectId) return route.view==='models'?'/?#models':'/';
   const search = new URLSearchParams({ id: route.projectId });
   if (route.sceneId && route.view !== 'workshop') search.set('scene', route.sceneId);
-  if (route.view === 'workshop' && route.workshopTab === 'history') search.set('tab', 'history');
   if(route.view==='workshop'&&route.jobId)search.set('job',route.jobId);
   return `/?${search}#${route.view}`;
 }
@@ -47,6 +48,7 @@ export interface NavigationPorts {
   error(message:string):void;
 }
 /** Latest navigation wins; project responses never replace a newer destination or unsaved edits. */
+export class NavigationCancelled extends Error {}
 export class WorkspaceNavigator {
   private generation=0;
   constructor(private readonly ports:NavigationPorts) {}
@@ -74,6 +76,7 @@ export class WorkspaceNavigator {
       if(resolved.message) p.error(resolved.message);
       return true;
     } catch(error) {
+      if(error instanceof NavigationCancelled){if(generation===this.generation)p.restoreUrl();return false;}
       if(generation===this.generation) {p.restoreUrl();p.error(error instanceof Error?error.message:'页面载入失败，请重试。');}
       return false;
     }

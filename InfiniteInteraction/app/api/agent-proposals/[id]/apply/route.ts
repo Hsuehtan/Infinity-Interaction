@@ -1,0 +1,4 @@
+import {authenticate,checkOrigin} from '@/server/auth';import {publicError,requireCondition} from '@/server/errors';import {approveProposal} from '@/server/mcp/proposals';import {z} from 'zod';
+export const runtime='nodejs';export const dynamic='force-dynamic';
+const schema=z.object({expectedPayloadHash:z.string().length(64),confirmedInteractionIds:z.array(z.string().min(1).max(100)).optional()}).strict();
+export async function POST(request:Request,{params}:{params:Promise<{id:string}>}){try{checkOrigin(request);const actor=await authenticate(request),{id}=await params;const body=schema.parse(await request.json());requireCondition(z.uuid().safeParse(id).success,404,'NOT_FOUND','提案不存在。');return Response.json(await approveProposal(actor,id,body.expectedPayloadHash,true,body.confirmedInteractionIds),{headers:{'Cache-Control':'no-store'}});}catch(error){return publicError(error);}}

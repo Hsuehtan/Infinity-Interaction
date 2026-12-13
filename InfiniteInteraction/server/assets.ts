@@ -1,5 +1,7 @@
+import {activityAssets} from '../shared/activity';
+import { validateSvg } from './svg';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import { createWriteStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,7 +15,7 @@ import {serveMedia} from './media-response';
 import { deleteMedia, putMedia } from './storage';
 import type { OpenFMVAsset } from '../app/_types';
 
-export const acceptedMedia = { 'video/mp4': 'video', 'video/webm': 'video', 'image/png': 'image', 'image/jpeg': 'image', 'image/webp': 'image', 'audio/mpeg': 'audio', 'audio/wav': 'audio', 'audio/x-wav': 'audio', 'audio/mp4': 'audio', 'audio/ogg': 'audio' } as const;
+export const acceptedMedia = { 'video/mp4': 'video', 'video/webm': 'video', 'image/svg+xml': 'image', 'image/png': 'image', 'image/jpeg': 'image', 'image/webp': 'image', 'audio/mpeg': 'audio', 'audio/wav': 'audio', 'audio/x-wav': 'audio', 'audio/mp4': 'audio', 'audio/ogg': 'audio' } as const;
 export function mediaLimits() {
   const maxBytes = Number(process.env.MEDIA_MAX_BYTES ?? 104857600), maxSeconds = Number(process.env.MEDIA_MAX_SECONDS ?? 600);
   if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0 || maxBytes > 1073741824 || !Number.isFinite(maxSeconds) || maxSeconds <= 0 || maxSeconds > 3600) throw new Error('Invalid media limits');
@@ -26,7 +28,7 @@ const historyReference=(column:string,asset:string)=>`(
   jsonb_path_exists(${column},'$.**.backgroundImageAssetId ? (@ == $asset)',jsonb_build_object('asset',${asset}))
 )`;
 const historyCountSql=`SELECT count(*) n FROM commands WHERE project_id=$1 AND (${historyReference('before_document','$2::text')} OR ${historyReference('after_document','$2::text')})`;
-export type AssetRow = { id: string; project_id: string; name: string; type: 'image'|'video'|'audio'; status: 'pending'|'processing'|'ready'|'failed'; storage_key: string; metadata: Record<string, unknown>; error: string|null; created_at: Date; expected_bytes: string; declared_mime: string; request_hash: string; lease_token: string; attempts: number; archived_at:Date|null };
+export type AssetRow = { id: string; project_id: string; name: string; type: 'image'|'video'|'audio'; status: 'pending'|'processing'|'ready'|'failed'; storage_key: string; metadata: Record<string, unknown>; error: string|null; created_at: Date; updated_at:Date; expected_bytes: string; declared_mime: string; request_hash: string; content_hash:string|null; lease_token: string; attempts: number; archived_at:Date|null };
 export function assetView(row: AssetRow,usage?:AssetUsage): OpenFMVAsset & { status: AssetRow['status']; error: string|null;usage?:AssetUsage } {
   return { id: row.id, relativePath: `/api/projects/${row.project_id}/assets/${row.id}/content`, name: row.name, type: row.type, status: row.status, error: row.error, path: row.status === 'ready' ? `/api/projects/${row.project_id}/assets/${row.id}/content` : '', importedAt: new Date(row.created_at).toISOString(), metadata: row.metadata,...(usage?{usage}:{}) };
 }
@@ -54,9 +56,11 @@ export async function listAssets(actor: Actor, projectId: string) {
 function assetUsage(document:any,assetId:string,publishedVersions=0,generatedJobs=0,generationReferences=0,historyCommands=0):AssetUsage{
   const draft:AssetUsage['draft']=[];
   for(const node of document.graph?.nodes??[])for(const track of node.data?.timeline?.tracks??[])for(const clip of track.clips??[]){
-    if(clip.type!=='button'&&clip.assetId===assetId)draft.push({kind:'clip',nodeId:node.id,clipId:clip.id,label:`${node.data?.title||node.id} · ${clip.name||clip.id}`});
+    if(clip.type!=='button'&&clip.type!=='achievement'&&clip.assetId===assetId)draft.push({kind:'clip',nodeId:node.id,clipId:clip.id,label:`${node.data?.title||node.id} · ${clip.name||clip.id}`});
+    if(clip.type==='button'&&clip.activity&&activityAssets(clip.activity).some(a=>a.id===assetId))draft.push({kind:'clip',nodeId:node.id,clipId:clip.id,label:clip.label});
     if(clip.type==='button'&&clip.style?.backgroundImageAssetId===assetId)draft.push({kind:'interaction-background',nodeId:node.id,clipId:clip.id,label:`${node.data?.title||node.id} · ${clip.label||clip.id}`});
   }
+  for(const component of document.achievements?.components??[])for(const layer of component.layers??[])if(layer.type==='svg'&&layer.assetId===assetId)draft.push({kind:'reference',referenceId:component.id,label:`成就组件 · ${component.name}`});
   for(const reference of document.references??[])if(reference.assetIds?.includes(assetId))draft.push({kind:'reference',referenceId:reference.id,label:`设定 · ${reference.name||reference.id}`});
   return {draft,publishedVersions,generatedJobs,generationReferences,historyCommands};
 }
@@ -100,6 +104,7 @@ export async function createUpload(actor: Actor, projectId: string, input: unkno
   const parsed = uploadSchema.safeParse(input);
   requireCondition(parsed.success, 400, 'INVALID_UPLOAD', '文件信息不正确，文件名不能包含路径或控制字符。');
   const data = parsed.data, limits = mediaLimits();
+  requireCondition(data.mime!=='image/svg+xml'||data.size<=2_000_000,413,'SVG_TOO_LARGE','SVG 最大为 2 MB。');
   requireCondition(data.size <= limits.maxBytes, 413, 'FILE_TOO_LARGE', '文件超过上传大小限制。');
   requireCondition(Object.hasOwn(acceptedMedia, data.mime), 415, 'UNSUPPORTED_MEDIA', '不支持此媒体类型。');
   const hash = createHash('sha256').update(JSON.stringify(data)).digest('hex');
@@ -131,8 +136,12 @@ export async function receiveUpload(actor: Actor, projectId: string, id: string,
     } });
     await pipeline(Readable.fromWeb(request.body as never), limiter, createWriteStream(file, { flags: 'wx' }), { signal: AbortSignal.any([request.signal, AbortSignal.timeout(120_000)]) });
     requireCondition(bytes === Number(row.expected_bytes), 400, 'SIZE_MISMATCH', '文件上传不完整，请重试。');
-    await putMedia(key, file, bytes); stored = true;
-    const result = await database().query<AssetRow>("UPDATE assets SET storage_key=$3,content_hash=$4,status='processing',lease_token=NULL,lease_until=NULL,updated_at=now() WHERE id=$1 AND status='pending' AND lease_token=$2 RETURNING *", [id, token, key, hash.digest('hex')]);
+    let acceptedBytes=bytes,contentHash=hash.digest('hex');
+    if(row.declared_mime==='image/svg+xml'){
+      const checked=validateSvg(await readFile(file));await writeFile(file,checked.bytes);acceptedBytes=checked.bytes.length;contentHash=createHash('sha256').update(checked.bytes).digest('hex');
+    }
+    await putMedia(key, file, acceptedBytes); stored = true;
+    const result = await database().query<AssetRow>("UPDATE assets SET storage_key=$3,content_hash=$4,expected_bytes=$5,status='processing',lease_token=NULL,lease_until=NULL,updated_at=now() WHERE id=$1 AND status='pending' AND lease_token=$2 RETURNING *", [id, token, key, contentHash,acceptedBytes]);
     requireCondition(result.rowCount, 409, 'UPLOAD_EXPIRED', '上传会话已过期，请重试。');
     return assetView(result.rows[0]);
   } catch (error) {

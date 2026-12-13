@@ -1,3 +1,8 @@
+import {pinPlayer} from './player-files';
+import {checkpointIssues} from '../../shared/checkpoint-policy';
+import {componentEnabled} from '../component-policy';
+import {packageClosure} from '../interaction-packages';
+import {componentAssetIds} from '../../shared/achievements';
 import {createHash,randomUUID} from 'node:crypto';
 import type {PoolClient} from 'pg';
 import type {Actor} from '../auth';
@@ -21,7 +26,10 @@ async function projectAt(client:PoolClient,actor:Actor,id:string){
 async function inspect(client:PoolClient,projectId:string,document:ProjectDocument,revision:number){
   const refs=referencedAssets(document);
   const {rows:assets}=await client.query<AssetRow>("SELECT * FROM assets WHERE project_id=$1 AND status='ready' AND id=ANY($2::uuid[]) FOR SHARE",[projectId,[...refs.keys()]]);
-  const issues=validateProject(document.graph,assets.map(asset=>assetView(asset)));
+  const unusedComponentAssets=(document.achievements?.components??[]).flatMap(componentAssetIds).filter(id=>!refs.has(id));
+  const {rows:validationAssets}=await client.query<AssetRow>("SELECT * FROM assets WHERE project_id=$1 AND status='ready' AND archived_at IS NULL AND id=ANY($2::uuid[]) FOR SHARE",[projectId,unusedComponentAssets]);
+  const issues=validateProject(document.graph,[...assets,...validationAssets].map(asset=>assetView(asset)),undefined,document.achievements);
+  issues.push(...checkpointIssues(document.graph,document.checkpoints));
   // The immutable media contract prevents source replacement. Check storage availability again at build time.
   const signal=AbortSignal.timeout(10_000);let cursor=0;
   await Promise.all(Array.from({length:Math.min(4,assets.length)},async()=>{
@@ -33,6 +41,14 @@ async function inspect(client:PoolClient,projectId:string,document:ProjectDocume
   }));
   const reachable=reachableNodeIds(document.graph);
   for(const node of document.graph.nodes.filter(node=>reachable.has(node.id)))for(const track of node.data.timeline?.tracks??[])if(!track.hidden)for(const clip of track.clips.filter(clip=>clip.enabled&&!clip.hidden)){
+    if(clip.type==='button'&&clip.activity?.version===2&&clip.activity.kind==='component'){
+      let message='';
+      if(!componentEnabled('publish'))message='此环境未启用自定义组件发布。';
+      else try{await packageClosure(client,projectId,[{...node,data:{...node.data,timeline:{...node.data.timeline!,tracks:[{...track,clips:[clip]}]}}}])}
+      catch{message='组件版本缺失或校验失败，请选择有效版本。'}
+      if(message)issues.push({code:'COMPONENT_VERSION',severity:'error',message,nodeId:node.id,clipId:clip.id});
+    }
+    if(clip.type==='achievement')continue;
     if(!refs.has(clip.type==='button'?clip.style?.backgroundImageAssetId??'':clip.assetId??''))continue;
     const asset=assets.find(asset=>asset.id===(clip.type==='button'?clip.style?.backgroundImageAssetId:clip.assetId));if(!asset)continue;
     const issue=(message:string)=>issues.push({code:'ASSET_CONTENT',severity:'error',message,nodeId:node.id,clipId:clip.id});
@@ -64,13 +80,16 @@ export async function freezeVersion(actor:Actor,projectId:string,input:unknown):
     const {check,assets}=await inspect(client,projectId,project.document,project.revision);
     requireCondition(check.canPublish,409,'PUBLISH_CHECK_FAILED','作品仍有阻塞问题，请重新检查并修复后再固定版本。');
     const id=randomUUID(),snapshot=playbackSnapshot(project.document,id);
+    if(snapshot.schemaVersion===4)snapshot.playerFiles=await pinPlayer();
     requireCondition(Buffer.byteLength(JSON.stringify(snapshot))<=16_000_000,413,'SNAPSHOT_TOO_LARGE','作品快照超过当前发布大小限制。');
     const {rows:[row]}=await client.query<VersionRow>(`INSERT INTO published_versions(id,project_id,version_number,source_revision,command_id,request_hash,snapshot,created_by)
       SELECT $1,$2,COALESCE(MAX(version_number),0)+1,$3,$4,$5,$6,$7 FROM published_versions WHERE project_id=$2 RETURNING *`,[id,projectId,project.revision,request.commandId,hash,snapshot,actor.id]);
     for(const asset of assets){
-      const metadata={size:Number(asset.expected_bytes??asset.metadata.size),mime:asset.metadata.mime,duration:asset.metadata.duration,width:asset.metadata.width,height:asset.metadata.height,hasAudio:asset.metadata.hasAudio};
+      const metadata={...(snapshot.playerFiles&&asset.content_hash?{sha256:asset.content_hash}:{}),size:Number(asset.expected_bytes??asset.metadata.size),mime:asset.metadata.mime,duration:asset.metadata.duration,width:asset.metadata.width,height:asset.metadata.height,hasAudio:asset.metadata.hasAudio};
       await client.query('INSERT INTO published_version_assets(version_id,asset_id,storage_key,media_type,metadata) VALUES($1,$2,$3,$4,$5)',[id,asset.id,asset.storage_key,asset.type,metadata]);
     }
+    const packages=await packageClosure(client,projectId,snapshot.graph.nodes);
+    for(const digest of packages.keys())await client.query('INSERT INTO published_interaction_packages(version_id,project_id,digest) VALUES ($1,$2,$3)',[id,projectId,digest]);
     return versionView(row);
   });
 }

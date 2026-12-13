@@ -1,0 +1,272 @@
+.ic-stage,
+.ic-actions {
+  position: absolute;
+  inset: 0;
+  z-index: 32;
+  color: white;
+  font-size: clamp(12px, 1.2vw, 18px);
+}
+.ic-actions > :is(button, label, output, .ic-options) {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ic-stage button,
+.ic-exit,
+.ic-actions label,
+.ic-actions output {
+  border-radius: 10px;
+  color: white;
+  background: #142132e8;
+  border: 1px solid #cddce777;
+  padding: 0.35em 0.65em;
+  line-height: 1.25;
+}
+.ic-stage button:disabled {
+  opacity: 0.55;
+}
+.ic-stage button:is(:focus-visible, :hover, [aria-pressed='true']),
+.ic-exit:focus-visible {
+  outline: 3px solid #ffc17c;
+  outline-offset: 1px;
+}
+.ic-stage input {
+  background: #f6f5ee;
+  color: #191e24;
+  padding: 4px;
+  max-width: 100%;
+  border-radius: 4px;
+}
+.ic-stage footer {
+  position: absolute;
+  bottom: 2%;
+  left: 3%;
+  right: 3%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 14px;
+  background: #0e1624eb;
+}
+.ic-stage footer span {
+  margin-right: auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.ic-stage .ic-submit {
+  background: #ffb479;
+  color: #20160c;
+  font-weight: 650;
+}
+.ic-preview {
+  position: absolute;
+  inset: 8%;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #0e1624f7;
+  border-radius: 14px;
+  padding: 10px;
+}
+.ic-preview :is(img, video, audio) {
+  max-width: 100%;
+  max-height: 72%;
+  object-fit: contain;
+}
+.ic-exit {
+  position: absolute;
+  right: 3%;
+  top: 3%;
+  z-index: 55;
+}
+.ic-options {
+  isolation: isolate;
+}
+.ic-options i {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border-radius: 50%;
+  margin-right: 4px;
+}
+.ic-paint,
+.ic-paint img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+.ic-drag {
+  position: absolute;
+  pointer-events: none;
+  color: gold;
+  font-size: 28px;
+}
+
+.ic-layer {
+  position: absolute;
+  pointer-events: none;
+  object-fit: contain;
+}
+.ic-actions output img {
+  max-width: 100%;
+  max-height: 80%;
+}
+.ic-stage label:has(input[aria-invalid='true']) {
+  outline: 2px solid #ff6844;
+}
+.ic-options strong {
+  color: white;
+  background: #132132ce;
+  padding: 3px 6px;
+  border-radius: 5px;
+}
+@media (max-height: 500px), (max-width: 450px) {
+  .ic-stage,
+  .ic-exit {
+    font-size: 11px;
+  }
+  .ic-stage button,
+  .ic-stage label,
+  .ic-stage output {
+    padding: 3px 5px;
+  }
+  .ic-stage footer {
+    gap: 3px;
+    bottom: 1%;
+    padding: 3px;
+  }
+  .ic-stage input {
+    width: 100%;
+    min-width: 0;
+  }
+  .ic-stage input[type='range'] {
+    max-width: 100px;
+  }
+  .ic-actions input + small:not([role='alert']) {
+    display: none;
+  }
+}
+
+.ic-mat {
+  position: absolute;
+  inset: 0;
+  background: #232726;
+  pointer-events: none;
+}
+.ic-actions > button[aria-pressed='true'] {
+  border-color: #ffb479;
+}
+.ic-actions > button:has(span) {
+  background: #121a2029;
+}
+.ic-stage .ic-options {
+  align-content: center;
+}
+.ic-actions > label:has(input[type='text']) {
+  justify-content: space-around;
+  background: #162b33;
+}
+.ic-actions > label input[type='text'] {
+  width: 52%;
+}
+
+.ic-stage button.ic-mark {
+  background: transparent;
+  align-items: flex-end;
+  text-shadow: 0 1px 4px black;
+}
+.ic-stage button.ic-mark .ic-point {
+  color: #ff6a23;
+  font-size: 1.5em;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* Keep the source objects legible when the player works through a sequence. */
+.ic-actions > button.ic-step {
+  justify-content: flex-end;
+  background: transparent;
+  border: 2px dashed #e68530;
+  padding: 0 0.35em;
+  border-radius: 6px;
+}
+.ic-step .ic-target-label {
+  background: #142132;
+  border-radius: 5px;
+  padding: 0.12em 0.5em;
+  pointer-events: none;
+}
+.ic-actions > button.ic-step[aria-pressed='true'] {
+  border-style: solid;
+  background: #ffae481c;
+}
+
+/* The canvas stays in proportion. Layer-only palettes can flow as a separate touch sheet. */
+.ic-sheet .ic-target-label {
+  background:#142132;
+  border-radius:6px;
+  padding:4px 8px;
+}
+.ic-sheet button,.ic-sheet input {min-height:44px;min-width:44px;}
+.ic-sheet .ic-options {font-size:clamp(12px,1.1vw,16px);}
+@media(max-width:1100px),(max-height:550px){
+  .ic-stage.ic-sheet {
+    position:fixed;
+    inset:68px 0 0;
+    background:#232726;
+    font-size:14px;
+    overflow:auto;
+    overscroll-behavior:contain;
+  }
+  .ic-sheet .ic-actions {
+    position:relative;
+    inset:auto;
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    gap:8px;
+    max-width:700px;
+    margin:0 auto;
+    padding:8px;
+  }
+  .ic-sheet .ic-mat {
+    position:static;
+    height:min(51dvw,35dvh);
+  }
+  .ic-sheet .ic-layer {
+    top:8px!important;
+    left:2%!important;
+    width:96%!important;
+    height:min(51dvw,35dvh)!important;
+  }
+  .ic-sheet .ic-actions > :is(button,label,output,.ic-options),.ic-sheet footer {
+    position:static;
+    width:100%!important;
+    height:auto!important;
+    gap:6px;
+  }
+  .ic-sheet .ic-options {
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    font-size:13px;
+  }
+  .ic-sheet .ic-options strong {grid-column:1/-1;}
+  .ic-sheet .ic-options button {padding:3px;}
+  .ic-sheet .ic-options i {margin-right:2px;}
+  .ic-sheet .ic-actions > label input[type='text'] {width:100%;}
+  .ic-sheet footer {position:sticky;bottom:0;}
+  .ic-sheet footer span {width:100%;}
+  .ic-sheet .ic-preview {position:fixed;inset:15% 4%;}
+}

@@ -1,6 +1,6 @@
 # Infinite Interaction
 
-基于 OpenFMV 的独立浏览器互动视频工作台。正式研发目录为本目录。2026-10-07 用户确认 `../MVPdemo`、`../UXdemo`、`../OpenFMV` 为历史 Demo/参考项目，解除只读保护，目录内所有文件统一归入 P3；随后授权按 [归档规格](../docs/specs/11-p2-p3-archive.md) 打包、校验后移除原件，恢复入口见 [归档索引](../tasks/reports/p2-p3-archive-2026-10-07.md)。
+基于 OpenFMV 的独立浏览器互动视频工作台。正式研发目录为本目录。2026-10-07 用户确认 `../MVPdemo`、`../UXdemo`、`../OpenFMV` 为历史 Demo/参考项目，解除只读保护，目录内所有文件统一归入 P3；随后授权按 [归档规格](../docs/specs/11-p2-p3-archive.md) 打包、校验后移除原件，恢复入口见 [归档索引](../archive/document-review-2026-12-12/recovery.md#p2-p3-archive-2026-10-07)。
 
 ## 当前交付状态
 
@@ -36,6 +36,30 @@ npm run build
 ```
 
 `test:integration` 使用 `.env.local` 的 PostgreSQL，按随机测试账号创建数据，只清理这些账号的数据。禁止对未经授权的现有生产库运行。`node --env-file=.env.local --import tsx scripts/verify-http.ts` 在预览服务运行时验证真实 HTTP 权限边界。
+
+## 外部 Agent MCP
+
+外部 MCP 默认关闭。完成数据库迁移后设置 `MCP_ENABLED=true` 并重启服务，登录工作台后从“外部 Agent”创建用户级连接；Token 只显示一次，应存入客户端安全配置。Streamable HTTP 地址为 `${APP_ORIGIN}/api/mcp`，使用 `Authorization: Bearer <token>`。写作品、生成和 unlisted 发布采用准备与执行两步。Agent 可用返回的 proposalId/payloadHash 直接执行 pending 提案，无需网页人工审批；是否征求确认由 Agent 的运行策略决定。原 Web 审阅入口仍可选使用。
+
+本机 Codex CLI 交互连接（先启动工作台，再按提示粘贴 Token）：
+
+```sh
+zsh scripts/mcp-codex-connect.zsh
+```
+
+脚本通过 `--no-daemon` 独立启动 CLI，让当前终端的 Token 和本地代理例外传入 MCP 客户端；`0.162.0-alpha.2` 默认复用的后台服务可能没有这些环境变量。Token 仅保留在本次进程环境中。启动后读取实际账号与项目列表；也可添加 `--verify` 做一次性只读验证。该方式不会把 Token 配置给已有桌面会话。
+
+自动验收：
+
+```sh
+npm run build
+npm run test:mcp-http
+npm run test:mcp-codex-agent
+```
+
+`test:mcp-codex-agent` 使用本机 Codex CLI 和一次性账号/Token：Agent 经 MCP 创建 pending 提案，第二轮直接执行并回读项目，全程不创建网页登录会话或批准记录，随后清理全部测试数据。它会消耗本机 Codex 账号用量；只在需要真实 Agent 联调时运行。
+
+完整能力、部署安全边界和 33 个工具契约见 [规格 12](../docs/specs/12-external-agent-mcp-implementation.md)、[规格 13](../docs/specs/13-external-agent-mcp-api.md)及 [MCP 验收报告](../tasks/reports/mcp-implementation-2026-10-11.md)。公网部署必须使用 HTTPS，并令 `APP_ORIGIN` 与反向代理实际 Host/Origin 完全一致。
 
 dev/build 不同时运行，两者共用 `.next`。原生来源的本机文件/CLI API 没有加入活动路由。`__tests__/legacy/localAssetRoute.test.ts` 仅保留历史测试源码，不再算 SaaS 通过证据。其余原生回归仍执行；详见 `../tasks/reports/`。
 

@@ -1,3 +1,4 @@
+import { achievementActionsSchema } from '@/shared/achievements';
 import {
   NodeTimeline,
   OverlayRect,
@@ -12,6 +13,7 @@ import {
   TimelineKeyframeInterpolation,
   TimelineKeyframeProperty,
   TimelineMediaClip,
+  TimelineAchievementClip,
   TimelineMediaClipType,
   TimelineTrack,
   TimelineTrackType,
@@ -56,16 +58,19 @@ export const isInteractionClipType = (type: unknown): type is TimelineInteractio
 };
 
 export const getClipTrackType = (clip: Pick<TimelineClip, 'type'>): TimelineTrackType => {
+  if (clip.type === 'achievement') return 'achievement';
   if (isMediaClipType(clip.type)) return 'media';
   return 'interaction';
 };
 
 export const getDefaultTrackIdForType = (type: TimelineTrackType) => {
+  if (type === 'achievement') return 'achievement';
   if (type === 'interaction') return INTERACTION_TRACK_ID;
   return MEDIA_TRACK_ID;
 };
 
 export const getDefaultTrackName = (type: TimelineTrackType) => {
+  if (type === 'achievement') return '成就组件';
   if (type === 'interaction') return 'Interaction';
   return 'Media';
 };
@@ -300,6 +305,8 @@ const normalizeInteractionClip = (clip: ClipRecord): TimelineInteractionClip | n
   return {
     ...base,
     type: 'button',
+    ...(clip.activity ? {activity: structuredClone(clip.activity) as TimelineInteractionClip['activity']} : {}),
+    ...(clip.achievementActions && achievementActionsSchema.safeParse(clip.achievementActions).success ? {achievementActions: achievementActionsSchema.parse(clip.achievementActions)} : {}),
     ...(mode ? { mode } : {}),
     label,
     rect: clampOverlayRect((clip.rect as OverlayRect | undefined) || getDefaultOverlayRect('button')),
@@ -313,13 +320,18 @@ const normalizeInteractionClip = (clip: ClipRecord): TimelineInteractionClip | n
   };
 };
 
+const normalizeAchievementClip = (clip: ClipRecord): TimelineAchievementClip | null => {
+  if (clip.type !== 'achievement' || typeof clip.componentId !== 'string') return null;
+  return {...normalizeBaseClip(clip),type:'achievement',componentId:clip.componentId,rect:clampOverlayRect((clip.rect as OverlayRect) || {x:0.05,y:0.05,width:0.4,height:0.2})};
+};
+
 export const normalizeTimelineClip = (clip: ClipRecord): TimelineClip | null => {
-  return normalizeMediaClip(clip) || normalizeInteractionClip(clip);
+  return normalizeMediaClip(clip) || normalizeInteractionClip(clip) || normalizeAchievementClip(clip);
 };
 
 const normalizeTimelineTrack = (track: Partial<TimelineTrack>, fallbackType: TimelineTrackType): TimelineTrack => {
   const rawType = (track as { type?: unknown }).type;
-  const type = rawType === 'media' || rawType === 'interaction' ? rawType : fallbackType;
+  const type = rawType === 'media' || rawType === 'interaction' || rawType === 'achievement' ? rawType : fallbackType;
   const mediaRole = getTrackMediaRole({ ...track, type });
   return {
     id: typeof track.id === 'string' && track.id ? track.id : getDefaultTrackIdForType(type),

@@ -1,8 +1,22 @@
 # Infinite Interaction MCP 接口契约
 
-日期：2026-10-11 · 版本：0.2 · 状态：本次完整 MCP 交付契约，尚未实现或上线。
+## 执行策略修订（2026-10-27，当前生效）
 
-配套文档：[开发方案](12-external-agent-mcp-implementation.md)。本版从 10 个基础工具、3 个可选生成工具，扩展为 **33 个本次必须实现的工具**，覆盖项目、素材、设定、生成、编辑、验证、返工和发布。生成执行、取消/恢复及发布不再仅返回网页操作提示；通过统一批准提案执行服务打通。
+MCP 只提供项目操作接口，不强制人工介入。是否向用户确认、预算控制和自动运行范围由外部 Agent 的运行策略决定；服务端不要求网页批准记录。
+
+- V1/V2 保留准备与执行两步：准备冻结内容，不产生业务提交；`mcp_apply_proposal` 可直接执行 `pending`，也兼容历史 `approved`，正常路径为 `pending → applied`。
+- 适用于项目创建、作品/素材/历史编辑、生成提交、互动复核和 unlisted 发布。无需新增 `autoApprove` 或 `confirmed` 参数。
+- `confirmationPolicy` 六类操作均返回 `agent_managed`。鉴权、所属用户/发起连接、payloadHash、到期、revision、模型/素材/报价依赖、幂等与并发约束仍保留。
+- `validation.canApply` 对未过期且校验通过的 pending/approved 为 true，执行时仍重新检查动态条件。`approval` 不再是执行前置条件，Agent 直接执行后保持 null，不伪造人工批准。
+- 保留 `approved`、`approval`、`canApprove`、`reviewUrl` 和 Web 单项/批量审阅接口作为兼容和可选功能。`reviewUrl` 是详情入口，不是必经步骤。
+- 兼容字段 `pending_confirmation` 表示尚未提交执行；MCP pending/approved 提案的 `nextAction` 均为 `apply_proposal`，无提案的 Web 请求仍走原工坊流程。
+- 取消、拒绝、过期、失效提案不能执行；相同执行重放返回原回执。互动复核仍要求当前指纹和说明，Agent 可通过 MCP 执行，不依赖人工勾选。
+
+本节替代旧版强制网页审批语义。历史验收报告中的审批记录只代表当时行为；可选 Web 审阅的原接口兼容规则继续有效。
+
+日期：2026-10-11 · 版本：1.0 · 状态：完整 MCP 契约已实现并通过本地机器验收；尚未生产上线，真实付费生成与人工签收独立保留。
+
+配套文档：[开发方案](12-external-agent-mcp-implementation.md)。本版从 10 个基础工具、3 个可选生成工具，扩展为 **33 个本次必须实现的工具**，覆盖项目、素材、设定、生成、编辑、验证、返工和发布。生成执行、取消/恢复及发布不再仅返回网页操作提示；通过统一提案执行服务打通。
 
 ## 1. 认证与协议
 
@@ -14,7 +28,7 @@
 - 工具严格 inputSchema/outputSchema，未知字段拒绝。返回 structuredContent，并以 text content 序列化同一结果；指定媒体查看工具可追加受限 image/audio content。[MCP Tools 规范](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)
 - 本文所列输入全部是拟新增契约，不是现有 Web REST 的原样转发。
 
-当前默认确认策略：**读取/准备可直接执行；作品写入、生成提交和公开发布必须有网页登录作者的批准记录。** 该策略仍是待确认产品默认值，不把本轮范围扩展误读为用户批准无人值守。MCP 可以执行已批准提案，但不能自己批准。
+当前执行策略：**是否征求人工确认由 Agent 决定；MCP 不要求网页批准记录。** 准备后 Agent 可直接执行准确提案。
 
 ## 2. 本次完整工具清单
 
@@ -34,9 +48,9 @@
 | 12 | `mcp_create_edit_proposal` | 场景、剪辑、玩法、设定提案 | 只保存提案 |
 | 13 | `mcp_create_asset_proposal` | 重命名/归档素材提案 | 只保存提案 |
 | 14 | `mcp_create_history_proposal` | 撤销/重做提案 | 只保存提案 |
-| 15 | `mcp_get_proposal` | 批准状态、差异与执行回执 | 无 |
+| 15 | `mcp_get_proposal` | 执行状态、差异与执行回执 | 无 |
 | 16 | `mcp_list_proposals` | 断线后找回提案 | 无 |
-| 17 | `mcp_apply_proposal` | 执行已批准的确切业务操作 | 写作品或排生成/发布，依 kind |
+| 17 | `mcp_apply_proposal` | 直接执行准备好的确切业务操作 | 写作品或排生成/发布，依 kind |
 | 18 | `mcp_cancel_proposal` | 撤回 pending/approved 提案 | 不回滚已执行结果 |
 | 19 | `mcp_list_generation_models` | 图片/视频能力目录 | 无 |
 | 20 | `mcp_estimate_generation` | 校验参数、读取预估 | 不排任务、不调用模型 |
@@ -51,7 +65,7 @@
 | 29 | `mcp_freeze_version` | 冻结待发布私有快照 | 创建版本，不公开 |
 | 30 | `mcp_list_versions` | 固定版本列表 | 无 |
 | 31 | `mcp_get_version` | 精确版本、构建状态及产物 | 无 |
-| 32 | `mcp_create_publication_proposal` | 发布/失败构建重试提案 | 批准并 apply 后才排公开构建 |
+| 32 | `mcp_create_publication_proposal` | 发布/失败构建重试提案 | apply 后才排公开构建 |
 | 33 | `mcp_export_project` | 导出私有工程包 | 受限临时产物，不公开 |
 
 以上全部属于本次范围，开发顺序不是“可选工具集”。运行时通过 mcp_get_account 和 tools/list 发现真实部署能力；没有实现或被关闭的功能不能伪报可用。
@@ -95,11 +109,11 @@
 {
   "ok": false,
   "error": {
-    "code": "APPROVAL_REQUIRED",
-    "message": "提案已准备，尚未获得作者批准。",
+    "code": "PAYLOAD_MISMATCH",
+    "message": "提案内容哈希不一致。",
     "retryable": false,
     "details": { "proposalId": "11111111-1111-4111-8111-111111111111" },
-    "nextAction": "open_review"
+    "nextAction": "correct_input"
   },
   "meta": { "apiVersion": "1", "traceId": "trace-example" }
 }
@@ -126,7 +140,7 @@ webUrl 为需登录的网页地址，不是公开媒体直链。只有发布成�
 
 输出 `{user:{id,displayName},authorization:{scope:"user",projectAccess:"all_owned",canCreateProject:true},capabilities,confirmationPolicy,limits}`。
 
-capabilities 包含 enabledTools（本部署真实工具名）、interactionTemplates、mediaInspectionKinds、imageGeneration/videoGeneration、publish/export；确认策略分别为 projectCreation/projectEdit/assetEdit/history/generation/publish 的 web_approval，不能给出宽泛 auto=true。limits 包含 API 数量/大小、上传 MIME/大小/时长、检查帧数与内容上限、导出大小。无需切换用户或项目授权。
+capabilities 包含 enabledTools（本部署真实工具名）、interactionTemplates、mediaInspectionKinds、imageGeneration/videoGeneration、publish/export；确认策略分别为 projectCreation/projectEdit/assetEdit/history/generation/publish 的 agent_managed；接口不替 Agent 决定运行策略。limits 包含 API 数量/大小、上传 MIME/大小/时长、检查帧数与内容上限、导出大小。无需切换用户或项目授权。
 
 ### 4.2 mcp_list_projects
 
@@ -225,7 +239,7 @@ type Proposal = {
 };
 ```
 
-changes 按语义操作归纳≤50项，完整大文本差异在需登录的审阅页显示；不得用摘要代替批准页的真实改动。idMap 过大时拒绝过大提案，不截断身份。canApply 只有获批准且依赖有效才true；读取会反映过期/依赖变化的有效状态，不写作品。
+changes 按语义操作归纳≤50项，完整大文本差异在需登录的审阅页显示；不得用摘要代替批准页的真实改动。idMap 过大时拒绝过大提案，不截断身份。canApply 在 pending/approved、未过期且校验通过时为true，动态依赖在执行时重验；读取会反映过期/依赖变化的有效状态，不写作品。
 
 ApplyResult 是按kind判别的回执：
 
@@ -243,7 +257,7 @@ applied 不是生成/发布成功，也不代表项目仍停在执行时revision
 
 输入 `{idempotencyKey,title,ratio?:"16:9"|"9:16"|"1:1",language?:string}`，默认16:9、zh-CN，language≤20。
 
-输出 Proposal(kind=create_project,pending,projectId=null)。批准并apply后才创建空项目；重试不会再建一个同名项目。后续读取真实projectId，无需重新账号授权。
+输出 Proposal(kind=create_project,pending,projectId=null)。apply 后才创建空项目；重试不会再建一个同名项目。后续读取真实projectId，无需重新账号授权。
 
 ### 6.3 mcp_create_edit_proposal
 
@@ -264,7 +278,7 @@ applied 不是生成/发布成功，也不代表项目仍停在执行时revision
 
 输入 `{idempotencyKey,projectId,baseRevision,direction:"undo"|"redo",expectedCommandId}`；输出 Proposal(kind=history)，展示该一步真实前后差异。
 
-只操作当前栈顶一步，命令ID取 get_project.summary.history。不接受任意历史commandId跳转。作者在批准前后另有修改则stale。生成、素材上传、发布版本及建项目不属于时间线撤销。
+只操作当前栈顶一步，命令ID取 get_project.summary.history。不接受任意历史commandId跳转。准备到执行之间作者另有修改则 stale。生成、素材上传、发布版本及建项目不属于时间线撤销。
 
 ### 6.6 mcp_get_proposal
 
@@ -278,7 +292,7 @@ applied 不是生成/发布成功，也不代表项目仍停在执行时revision
 
 输入 `{proposalId,expectedPayloadHash}`；输出 `{proposalId,status:"applied",result:ApplyResult}`。
 
-没有有效网页批准返回APPROVAL_REQUIRED并附reviewUrl；批准后验证payload、发起Token、到期及该kind依赖，事务提交。任何改动不能夹带在apply中。已applied返回原回执，忽略后来业务状态变化但仍校验当前调用者身份/归属与hash；不再次执行。
+pending/approved 提案均可执行；验证payload、发起Token、到期及该kind依赖后提交，无需网页批准。任何改动不能夹带在apply中。已applied返回原回执，忽略后来业务状态变化但仍校验当前调用者身份/归属与hash；不再次执行。
 
 生成提案调用原confirm服务只排一次job；发布提案调用原requestBuild只排一次构建。不得在工具进程内同步等待模型或构建完成，不接受Agent自行确认参数。网页“批准并执行”走同一服务，并发调用共享回执。
 
@@ -358,7 +372,7 @@ generated_video操作单独一项提案，需本项目succeeded任务且素材re
 
 `interaction.remove:{sceneId,interactionId}`删除完整逻辑互动及其边；choice整组处理。不经media.remove直接删除按钮。未触及样式保留，旧非模板只读，不隐式转为新模板。
 
-`interaction.review:{sceneId,interactionId,expectedReviewFingerprint,note}`为独立单项编辑提案，note说明核对依据（1–500字符）。服务器重验当前指纹；网页必须展示素材/窗口/区域和该说明，作者额外明确确认这一互动后才能approve。普通批量批准不能顺带清除此标记。此操作不改时间/位置，只记录当前状态的人类复核；先修正再重新读取指纹。结构模拟、Agent自报视觉通过不能代替批准。
+`interaction.review:{sceneId,interactionId,expectedReviewFingerprint,note}`记录复核，note说明核对依据（1–500字符）。服务器验证指纹；先修正再重新读取指纹。Agent 可直接准备并执行该操作，不要求人工勾选；是否让作者复核由 Agent 决定。此操作只记录当前状态的复核，不改时间/位置，也不证明视觉质量。
 
 ### 7.4 设定
 
@@ -399,7 +413,7 @@ generated_video操作单独一项提案，需本项目succeeded任务且素材re
 
 输出 `{requestId,version,projectId,messageId,status:"pending",consumption,proposal:Proposal,providerCallStarted:false}`；proposal.kind=generation_submit。消息、请求卡、提案、来源幂等记录同事务保存，不创建job。不依赖工坊持久草稿。
 
-expectedInputHash若提供必须与本次归一化输入一致；最终提案冻结请求版本/输入/模型/媒体/设定快照/预估，网页展示同一内容。估算过期或模型变化必须重新准备和批准。
+expectedInputHash若提供必须与本次归一化输入一致；最终提案冻结请求版本/输入/模型/媒体/设定快照/预估，网页展示同一内容。估算过期或模型变化必须重新准备并执行。
 
 retryOfJobId仅用于原任务服务明确报告canRegenerate=true的确定终态；未知提交、运行、入库未决或可恢复原结果时拒绝。重新生成是新request/提案/确认，不在原任务上重置状态。不给retryOfJobId也不代表允许对未知任务进行隐式重试；Agent必须先查原任务并告知可能重复消费。
 
@@ -439,7 +453,7 @@ requestStatus沿用pending/submitted/cancelled/superseded/expired；input仅去�
 
 输入 `{projectId,expectedRevision,level?:"structure"|"publish"}`，默认structure。
 
-输出 `{projectId,revision,level,passesRequestedCheck,canPublish:boolean|null,issues:Issue[],coverage,previewUrl}`。structure仅共享文档检查，canPublish=null；publish调用真实发布预检，含文件可读/实际类型/时序校验。仍只代表发布约束，不评价剧情、美术或操作体验。检查已保存作品，不把未批准提案混入。
+输出 `{projectId,revision,level,passesRequestedCheck,canPublish:boolean|null,issues:Issue[],coverage,previewUrl}`。structure仅共享文档检查，canPublish=null；publish调用真实发布预检，含文件可读/实际类型/时序校验。仍只代表发布约束，不评价剧情、美术或操作体验。检查已保存作品，不把未执行提案混入。
 
 ### 9.2 mcp_simulate_playthrough
 
@@ -484,9 +498,9 @@ build.status使用现有构建服务枚举，version.status与build.status不互
 
 输入 `{idempotencyKey,projectId,versionId,expectedBuildGeneration,shareScope:"unlisted"}`；输出 Proposal(kind=publish_version)，包含固定版本号/sourceRevision/snapshotHash/素材检查/分享风险。
 
-只允许未构建pending或确定failed且canRetry的版本；building/ready拒绝重复排队。未构建expectedBuildGeneration=0，重试取get_version最新值；排队时+1。执行为mcp_apply_proposal，批准只授权这一个版本和这一次buildGeneration，不能发布最新草稿或切换范围。
+只允许未构建pending或确定failed且canRetry的版本；building/ready拒绝重复排队。未构建expectedBuildGeneration=0，重试取get_version最新值；排队时+1。执行为mcp_apply_proposal，执行只针对这一个版本和这一次 buildGeneration，不能发布最新草稿或切换范围。
 
-批准页明确“任何获得链接的人可以访问”；公开副作用不可被普通编辑批准顺带授权。失败重试是新publication提案、新批准，不更换versionId。旧apply回执仍指向旧构建，不因失败自动再排。此契约不提供撤下已公开版本或修改快照工具。
+提案明确“任何获得链接的人可以访问”；发布必须有独立的 publication 提案，普通编辑不能夹带发布。失败重试是新publication提案、新执行，不更换versionId。旧apply回执仍指向旧构建，不因失败自动再排。此契约不提供撤下已公开版本或修改快照工具。
 
 ### 10.5 mcp_export_project
 
@@ -508,15 +522,15 @@ build.status使用现有构建服务枚举，version.status与build.status不互
 | IDEMPOTENCY_CONFLICT / REQUEST_IN_PROGRESS | 键被异用/同请求在执行 | 查原结果；按retryAfterMs原键等待 |
 | REVISION_CONFLICT / SNAPSHOT_CHANGED | 项目已更新 | 重读，不盲目重放 |
 | TARGET_CHANGED / TARGET_MISSING | 精确对象或指纹失效 | 查目标，不按数组位置替换别的对象 |
-| APPROVAL_REQUIRED / PAYLOAD_MISMATCH | 未批准或内容不一致 | 展示reviewUrl，不自动批准 |
-| PROPOSAL_STALE / PROPOSAL_EXPIRED / PROPOSAL_INVALIDATED | 依赖/有效期/连接失效 | 重读后新提案；旧批准不可沿用 |
+| PAYLOAD_MISMATCH | 内容哈希不一致 | 读取准确提案；不可夹带新内容 |
+| PROPOSAL_STALE / PROPOSAL_EXPIRED / PROPOSAL_INVALIDATED | 依赖/有效期/连接失效 | 重读后新提案；旧提案不可沿用 |
 | PROPOSAL_STATE_CONFLICT | 终态不允许该操作 | 查询已存回执，不伪造取消 |
 | ASSET_UNAVAILABLE / ASSET_IN_USE / REFERENCE_UNAVAILABLE | 素材未就绪或仍引用 | 等处理/选择有效素材；不强制归档 |
 | UPLOAD_BUSY / SIZE_MISMATCH / HASH_MISMATCH / UNSUPPORTED_MEDIA | 文件传输/内容不符 | 查原upload；修正文件，不覆盖ready对象 |
 | INVALID_TIME / INVALID_RECT / INVALID_EXIT / INTERACTION_CONFLICT | 编辑不合法 | 调整确切窗口/区域/出口 |
 | TRACK_LOCKED / AMBIGUOUS_TRACK / UNSUPPORTED_EDIT | 目标锁定/不明确/不能无损改 | 明确trackId或网页处理，不能整份JSON覆盖 |
 | RESULT_TOO_SHORT / REVIEW_REQUIRED | 换片影响 | 明确shorten或换素材；独立复核 |
-| MODEL_CHANGED / MODEL_UNAVAILABLE / ESTIMATE_CHANGED | 生成依赖变化 | 重新获取、准备与批准 |
+| MODEL_CHANGED / MODEL_UNAVAILABLE / ESTIMATE_CHANGED | 生成依赖变化 | 重新获取、准备与执行 |
 | GENERATION_INPUT_INVALID / GENERATION_RETRY_UNSAFE | 不支持输入或可能重复生成 | 按目录修正/核对原任务 |
 | CANCEL_UNSUPPORTED / CANCEL_RESULT_UNKNOWN / INGEST_RETRY_UNAVAILABLE | 当前不能取消/恢复 | 读取真实状态，不称已取消或已退款 |
 | SIMULATION_LIMIT / SIMULATION_INVALID_EVENT | 超过有界测试/事件不合规则 | 缩短路径或修正，不报告游戏通过 |
@@ -530,13 +544,13 @@ build.status使用现有构建服务枚举，version.status与build.status不互
 
 ### 12.1 从故事到可发布游戏
 
-1. get_account → list_projects；需要新项目则create_project_proposal → 网页批准 → apply_proposal → 得到真实projectId。
-2. get_project → create_edit_proposal保存作者原文、场景和出口 → 批准/apply。拆故事的推理由外部Agent完成，不调用虚构的内置编剧。
-3. 有本地素材则create_upload → 客户端PUT → get_upload/get_asset；没有则list_generation_models → estimate_generation → prepare_generation → 批准/apply → get_generation。
+1. get_account → list_projects；需要新项目则create_project_proposal → apply_proposal → 得到真实projectId。
+2. get_project → create_edit_proposal保存作者原文、场景和出口 → apply。拆故事的推理由外部Agent完成，不调用虚构的内置编剧。
+3. 有本地素材则create_upload → 客户端PUT → get_upload/get_asset；没有则list_generation_models → estimate_generation → prepare_generation → apply → get_generation。
 4. inspect_asset查看生成图片 → reference.upsert提案存为设定 → apply；显式取其中文件，准备多模态视频请求并执行。
 5. 视频ready后单独generated_video.insert提案 → apply；重读revision，再批量media/音频/interaction/exit编辑。
 6. validate_project.structure → simulate_playthrough覆盖选择、成功和超时 → get_preview试玩；需要换片则单独采用，再修正和interaction.review。
-7. validate_project.publish → freeze_version → create_publication_proposal → 明确批准公开范围 → apply → get_version直到ready。
+7. validate_project.publish → freeze_version → create_publication_proposal → 指定公开范围 → apply → get_version直到ready。
 8. 如需工程交付则export_project下载。响应丢失查list_proposals/list_generations/list_versions，不从新建项目重新跑一遍。
 
 ### 12.2 生成提交示例
@@ -567,7 +581,7 @@ build.status使用现有构建服务枚举，version.status与build.status不互
 }
 ```
 
-返回pending请求与proposal。作者网页批准后，Agent用真实proposalId和payloadHash调用：
+返回pending请求与proposal。Agent用真实proposalId和payloadHash直接调用：
 
 ```json
 {
@@ -606,7 +620,7 @@ build.status使用现有构建服务枚举，version.status与build.status不互
 }
 ```
 
-这是create_edit_proposal的arguments。预演不是实施；批准/apply后重读真实ID与revision。若随后替换8秒视频，默认RESULT_TOO_SHORT；明确shorten后只缩短该片，互动可能越界，应保留并标出，不自动移动。作者可通过新提案调整窗口，或history提案撤销换片，不丢旧素材及剧情结果。
+这是create_edit_proposal的arguments。预演不是实施；apply后重读真实ID与revision。若随后替换8秒视频，默认RESULT_TOO_SHORT；明确shorten后只缩短该片，互动可能越界，应保留并标出，不自动移动。作者可通过新提案调整窗口，或history提案撤销换片，不丢旧素材及剧情结果。
 
 ## 13. Web 确认与文件传输配套
 
@@ -621,7 +635,7 @@ build.status使用现有构建服务枚举，version.status与build.status不互
 | POST `/api/agent-proposals/:id/apply` | `{expectedPayloadHash,confirmedInteractionIds?}`；批准并执行快捷动作，完整同源/作者校验 |
 | POST `/api/agent-proposals/:id/reject` | `{expectedPayloadHash}`；拒绝未应用提案 |
 
-interaction.review的approve/apply必须显式传入该提案要求的confirmedInteractionIds；未包含则不能批准，不能用全局确认替代。apply普通分支不接受编辑内容；同hash重放原结果。跨Web/MCP同时操作仍由一个事务服务保障。
+可选 Web 路由中，interaction.review 的 approve/apply 必须显式传入该提案要求的confirmedInteractionIds；未包含则不能批准，不能用全局确认替代。apply普通分支不接受编辑内容；同hash重放原结果。跨Web/MCP同时操作仍由一个事务服务保障。
 
 专用文件通道接受MCP Bearer，每次归属/撤销校验；原Web素材路由仍只收Cookie：
 
@@ -637,8 +651,8 @@ interaction.review的approve/apply必须显式传入该提案要求的confirmedI
 
 ## 14. 实现与签收规则
 
-拟新增shared/mcp-contracts.ts为机器契约唯一来源，Zod生成工具Schema、文档示例校验和测试夹具。本文是上线前v0.2设计，apiVersion仍为首个运行契约1；真正对外发布后，破坏性变更必须升级，不静默改单位、字段或批准语义。
+拟新增shared/mcp-contracts.ts为机器契约唯一来源，Zod生成工具Schema、文档示例校验和测试夹具。本文是上线前v0.2设计，apiVersion仍为首个运行契约1；真正对外发布后，破坏性变更必须升级。本次 2026-10-27 明确修订执行策略，保留现有版本路径和字段兼容，通过 confirmationPolicy=agent_managed 声明新行为；不静默改单位和字段。
 
-只读工具annotations.readOnlyHint=true；创建/取消/应用/上传/冻结/导出false。派生媒体虽不改作品但有计算成本，应在description明确。apply可能删除内容或公开发布，destructiveHint=true、openWorldHint=true；受幂等保证的工具声明idempotentHint=true。annotations只是提示，不能替代身份、批准和状态检查。
+只读工具annotations.readOnlyHint=true；创建/取消/应用/上传/冻结/导出false。派生媒体虽不改作品但有计算成本，应在description明确。apply可能删除内容或公开发布，destructiveHint=true、openWorldHint=true；受幂等保证的工具声明idempotentHint=true。annotations只是提示，不能替代身份、依赖和状态检查。
 
-33个工具逐一验证Schema和公共错误；使用同一组跨账号、并发、幂等、版本/依赖变化夹具。端到端至少覆盖“全上传”和“生图→设定→参考生视频→采用→编辑→验证→发布”，加取消/入库恢复/重新生成/撤销/构建重试。对照两文档检查：接口存在、业务可执行、人类批准不能伪造、作品数据同源、模拟与真实证据明确分开。
+33个工具逐一验证Schema和公共错误；使用同一组跨账号、并发、幂等、版本/依赖变化夹具。端到端至少覆盖“全上传”和“生图→设定→参考生视频→采用→编辑→验证→发布”，加取消/入库恢复/重新生成/撤销/构建重试。对照两文档检查：接口存在、业务可执行、Agent 直接执行不伪造人类批准、作品数据同源、模拟与真实证据明确分开。

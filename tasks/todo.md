@@ -1,12 +1,50 @@
 # Infinite Interaction · 开发任务清单
 
-日期：2026-10-05 ｜状态：M4 已完成 11/13；T52/T53/T55/T56 本轮关闭，T54/T57 待补验；完整 P0 尚未验收。
+日期：2026-11-05 ｜状态：首期开发创作者验证已获用户签收通过；M4 已完成 11/13，T54/T57 等原待验专项保持原状态。成就独立增量 ACH01–ACH06 本地实现/机器验证完成，ACH07 待 SVG 选文件补验及人工签收；本次不等同完整 P0 或生产部署验收。
 
-方案与完成标准见 [plan.md](plan.md)。实施约束：所有生产代码仅写入 `InfiniteInteraction/`。2026-10-07 用户确认 `MVPdemo/`、`UXdemo/`、`OpenFMV/` 为历史 Demo/参考项目，解除只读保护，目录内所有文件统一归入 P3（包括文档、样本、依赖、缓存及 Git 元数据）；随后授权按 [归档规格](../docs/specs/11-p2-p3-archive.md) 校验打包后移除原件。原目录保护门禁退役，历史检查记录收入归档，不再作为当前验收要求。用户另授权删除依赖雨夜来电 ZIP 的单条测试及废弃 Electron main 声明，其余四条导入测试不变。恢复见 [归档索引](reports/p2-p3-archive-2026-10-07.md)；该决定不改变任务完成状态。
+方案与完成标准见 [plan.md](plan.md)。实施约束：所有生产代码仅写入 `InfiniteInteraction/`。2026-10-07 用户确认 `MVPdemo/`、`UXdemo/`、`OpenFMV/` 为历史 Demo/参考项目，解除只读保护，目录内所有文件统一归入 P3（包括文档、样本、依赖、缓存及 Git 元数据）；随后授权按 [归档规格](../docs/specs/11-p2-p3-archive.md) 校验打包后移除原件。原目录保护门禁退役，历史检查记录收入归档，不再作为当前验收要求。用户另授权删除依赖雨夜来电 ZIP 的单条测试及废弃 Electron main 声明，其余四条导入测试不变。恢复见 [归档索引](../archive/document-review-2026-12-12/recovery.md#p2-p3-archive-2026-10-07)；该决定不改变任务完成状态。
 
 规格定义见 [specs/04](../docs/specs/04-delivery-and-acceptance.md)。本文件为后续研发执行清单，不是已完成报告。
 
 ## 当前进展
+
+### 2026-11-05：成就数值系统与可视化组件（独立增量）
+
+- [x] ACH01：定义 CRUD、稳定 ID、区间/目标/四位精度、受限 X 公式与整组原子结算。
+- [x] ACH02：静态 SVG 上传核验、私有存储/读取、跨项目拒绝与项目/历史/发布引用保护；浏览器文件选择补验列入 ACH07。
+- [x] ACH03：多指标组件设计、SVG/文字/三种进度、图层拖缩/排序、数值预览、页面撤销/重做与显式保存/离开。
+- [x] ACH04：选择/QTE 成功/失败效果、跨场景数值、一次结算、达成保持与重开复位，共享运行时及 MCP 模拟。
+- [x] ACH05：音频下方组件库、点击/拖入既有时间线、5 秒默认片段、实例布局与编辑/试玩覆盖层。
+- [x] ACH06：发布 v2 冻结并兼容旧格式、SVG 工程往返与素材重映射、既有 MCP 编辑保留字段。
+- [ ] ACH07：593 单元、255 集成通过（1 项既有条件跳过），类型/Lint/构建及主要浏览器流程通过，示例与报告已交付；SVG 浏览器选文件补验和最终人工签收尚未完成。
+
+依赖：ACH01 → ACH02 → ACH03；ACH01 → ACH04；ACH03/ACH04 → ACH05；ACH02/ACH04/ACH05 → ACH06；ACH01–ACH06 → ACH07。不修改既有 T/W/G 等任务签收或计数。Chrome 扩展缺少 file URL 权限，未擅自修改浏览器安全设置；SVG 接口、核验及入库已通过，但不能据此宣称选文件页面实测通过。
+
+规格：[18](../docs/specs/18-achievements.md)；实施：[Plan](plan.md)；[报告及人工步骤](reports/achievements-2026-11-05.md)。
+
+### 2026-11-04：首期开发创作者验证通过
+
+用户明确确认：“首期开发创作者验证通过。”本次记录为首期开发成果的创作者侧人工签收通过。
+
+关联演示为 2026-11-03 的“雨夜档案室”：故事画布、多轨剪辑、互动属性、既有视频素材预览，以及分支试玩至成功结局。录屏约 73 秒，未触发 AI 生成；录制前后工程保持 r21、内容哈希一致，生成任务数均为 14。证据：[演示视频](../InfiniteInteraction/.local/demos/2026-11-03/Infinite-Interaction-core-demo.mp4)、[录制核对](../InfiniteInteraction/.local/demos/2026-11-03/recording.json)。上述为本机私有证据，不随公开仓库提交。
+
+签收边界：本次通过不虚构 T58–T60 所要求的 5–8 位目标创作者对照研究、观察数据与产品判断，也不自动关闭 T54/T57/T78、其他独立增量或 M6 生产部署验收。首期人工签收单列，原 T 系列完成计数不变。
+
+### 2026-10-27：视频片段首尾帧抽取（独立增量）
+
+- [x] TF01：真实帧时间戳定位裁剪/变速/定格片段，输出保留显示尺寸与方向的 PNG。
+- [x] TF02：项目所有者鉴权、版本校验、私有素材入库、操作幂等与失败清理，无新增数据库迁移。
+- [x] TF03：菜单、状态与重试完成，579 单元/250 集成通过（1 项既有条件跳过）；类型、Lint、生产构建及验收文档完成。
+- [ ] 人工签收：在实际故事编辑器验证首尾画面、素材预览与刷新保留；本项不代替既有里程碑签收。
+
+规格：[17](../docs/specs/17-timeline-frame-extraction.md)；证据：[抽帧验收报告](reports/timeline-frame-extraction-2026-10-27.md)。
+
+### 2026-10-27：MCP 取消强制人工审批
+
+- [x] V1/V2 pending 直接 apply，confirmationPolicy=agent_managed，生成 nextAction=apply_proposal。
+- [x] 可选 Web 审阅与历史 approved 兼容；直接执行 approval=null，保留状态/版本/依赖保护。
+- [x] 同步规格、客户端指南与不依赖 Web 会话的验收脚本。
+- [x] 完成单元、隔离集成、类型/Lint/构建、HTTP/外部 Agent 验证；见 [验收记录](reports/mcp-agent-managed-execution-2026-10-27.md)。
 
 **2026-10-05 M4 续验当前结论：** T52/T53/T55/T56 分别核对自身条件后关闭，当前 **62/73**；M4 为 **11/13**。阶段总览和详细任务均已勾选完成。T54 与 T57 保持开放，C18/C19 未整体关闭。见 [本轮收口记录](reports/m4-remaining-acceptance-2026-10-05.md)。
 
@@ -22,7 +60,7 @@
 
 **2026-09-30：G01–G05 通用配置实现与机器验证完成；G06 实际页面验收待人工签收。M2 保持签收，S1 其他遗留不关闭。** 统一证据见 [G 验收报告](reports/generic-model-configuration-2026-09-30.md)。以下旧阶段统计不包含独立的 W/G 编号。
 
-截至 2026-10-04，M1 无 AI 编辑闭环按现有报告标为完成；主观听测、真机触摸、多设备尺寸和原生文件选择器补齐仍按用户此前要求暂停。M0 的 T02 SaaS 边界已按直接证据关闭，T01/T03 保持独立开放。M2 的 T25–T42 已逐项核对自身验收与强依赖，18/18 整项任务完成；C09–C14 关闭，用户已签收 M2 本地阶段。两条真实供应商视频的本地产品链路及按用户授权费率的内部额度终局记账有证据，供应商实扣仍未取得回执。M4 已关闭 T79、T46–T51，发布链路继续验收；M6 已规划但未开始。原 T01–T63 已完成 46 项；S1 已关闭 T64–T66、T69–T76，共 11 项，T67/T68 按用户要求撤销，T78 保持开放；加上 T79，本期完成计数为 58/73（独立 W/G 等系列另记），不代表产品完成率。2026-10-04 已完成 S1 本地浏览器组合演示、全量门禁和新版双参考图真实成功入库；T78 只等待最终用户签收，见 [S1 统一验收记录](reports/s1-reference-image-acceptance.md)。详见 [M1 验收报告](reports/m1-acceptance.md)、[M2 真实链路报告](reports/m2-live-generation-2026-09-26.md)、[M2 逐项收口报告](reports/m2-task-closure-2026-09-27.md)和 [Plan/Spec 进度整理](reports/p2-p3-archive-2026-10-07.md#archived-a4e875654ff73387)。
+截至 2026-10-04，M1 无 AI 编辑闭环按现有报告标为完成；主观听测、真机触摸、多设备尺寸和原生文件选择器补齐仍按用户此前要求暂停。M0 的 T02 SaaS 边界已按直接证据关闭，T01/T03 保持独立开放。M2 的 T25–T42 已逐项核对自身验收与强依赖，18/18 整项任务完成；C09–C14 关闭，用户已签收 M2 本地阶段。两条真实供应商视频的本地产品链路及按用户授权费率的内部额度终局记账有证据，供应商实扣仍未取得回执。M4 已关闭 T79、T46–T51，发布链路继续验收；M6 已规划但未开始。原 T01–T63 已完成 46 项；S1 已关闭 T64–T66、T69–T76，共 11 项，T67/T68 按用户要求撤销，T78 保持开放；加上 T79，本期完成计数为 58/73（独立 W/G 等系列另记），不代表产品完成率。2026-10-04 已完成 S1 本地浏览器组合演示、全量门禁和新版双参考图真实成功入库；T78 只等待最终用户签收，见 [S1 统一验收记录](reports/s1-reference-image-acceptance.md)。详见 [M1 验收报告](../archive/document-review-2026-12-12/recovery.md#m1-acceptance)、[M2 真实链路报告](../archive/document-review-2026-12-12/recovery.md#m2-live-generation-2026-09-26)、[M2 逐项收口报告](../archive/document-review-2026-12-12/recovery.md#m2-task-closure-2026-09-27)和 [Plan/Spec 进度整理](../archive/document-review-2026-12-12/recovery.md#archived-a4e875654ff73387)。
 
 ### 2026-09-29 返修记录（历史）
 
@@ -31,6 +69,39 @@
 - 上传卡住源于开发服务未启动媒体校验 Worker。`npm run dev` 已绑定启动/停止非付费媒体 Worker；原卡住图片已 ready。应用迁移 026，删除关系表及历史列，保留普通设定/素材/任务/文档历史。测试结果见统一报告。
 
 ## 执行约定
+
+## MCP V2 · AI 工坊全流程（2026-10-16）
+
+- [x] V2-Task 1：机器契约与 `/api/mcp/v2` 独立入口
+  - Acceptance：V1 33 工具不变；V2 36 工具及严格输入/输出/错误 Schema；默认关闭可灰度。
+  - Verify：`npm run test:run -- __tests__/unit/mcpV2Contracts.test.ts`；`npm run typecheck`。
+  - Files：`shared/mcp-contracts-v2.ts`、`server/mcp/v2/server.ts`、`app/api/mcp/v2/route.ts`、测试与 env 示例。
+- [x] V2-Task 2：工坊状态与完整模型能力发现
+  - Acceptance：运行/并发/状态统计准确；模型分页、过滤、目录指纹和安全详情完整；无供应商机密。
+  - Verify：状态映射单元测试、模型/工坊 PostgreSQL 集成测试。
+  - Files：`server/mcp/v2/service.ts`、`server/mcp/v2/generation.ts`、测试。
+- [x] V2-Task 3：稳定 preflight、原子准备和请求改版
+  - Acceptance：稳定 hash/HMAC；estimate 零写入；prepare 无孤儿记录；revise v+1/旧提案 stale；幂等可恢复。
+  - Verify：规范化、proof、事务故障、引用、竞态测试。
+  - Files：V2 generation 服务、generation/conversation/proposal helper、迁移、测试。
+- [x] V2-Task 4：原子提交、任务投影和安全恢复
+  - Acceptance：Web/MCP 同一请求最多一个 job；状态/动作/过滤/来源准确；取消和入库重试不重复供应商调用。
+  - Verify：并发、重放、未知提交、恢复及跨账号集成测试。
+  - Files：proposal/generation 服务、V2 查询服务、测试。
+- [x] V2-Task 5：Web 批量审阅与准确工坊定位
+  - Acceptance：最多 20 条具体请求原子批准；失效批次零写入；来源/版本/预估/参考可审阅；定位生效。
+  - Verify：路由/组件测试和浏览器检查。
+  - Files：agent-proposals 路由、Workbench/ExternalAgentDialog、样式、测试。
+- [ ] V2-Task 6：MCP、Agent 与浏览器完整验收
+  - Acceptance：V2-01～V2-17 逐项有证据；图片→参考视频→采用→四互动→试玩→私有交付走通。
+  - Verify：typecheck、lint、unit、integration、MCP HTTP/Agent、client-secrets、build、实际浏览器试玩。
+  - Files：验收脚本、测试、`tasks/reports/mcp-v2-acceptance-2026-10-16.md`、规格/任务状态。
+
+### MCP V2 检查点
+
+- [x] 契约与只读发现通过。
+- [x] 生成生命周期及并发/恢复通过。
+- [ ] Web 审阅和端到端验收（模拟/浏览器通过；真实供应商签收待具体请求批准）。
 
 - 每个 Task 是一个聚焦会话的工作包，预计 S（1–2 文件）或 M（3–5 文件），包含必要测试。文件为预计落点，超过 5 文件或约 2 小时应继续拆分，不靠省略测试压缩范围。
 - 下列路径链接以工作区绝对路径展示；未存在者为计划新增。每项强依赖必须完成；明确标注的参考依赖只提供背景，不阻塞任务收口。未列的相邻任务不构成隐式依赖。
@@ -42,7 +113,7 @@
 
 ## 阶段总览
 
-**更新日期：2026-10-05。** 以下按详细任务的当前勾选状态汇总；完成项数不等于产品完成率，也不代替阶段签收。本期 T 系列共 **73 项，已完成 62 项，未完成 11 项**；T67/T68 已撤销，不计入分母。独立增量另表列示，不混入 T 系列计数。
+**更新日期：2026-11-04。** 本次同步首期开发创作者验证的用户签收；T 系列沿用原任务勾选统计，未重新验收其他任务。完成项数不等于产品完成率，也不代替阶段签收。本期 T 系列共 **73 项，已完成 62 项，未完成 11 项**；T67/T68 已撤销，不计入分母。独立增量另表列示，不混入 T 系列计数。
 
 | 阶段 | 已完成 / 本期任务 | 当前状态与下一验收点 |
 | --- | --- | --- |
@@ -51,10 +122,12 @@
 | M2 · 真实生成闭环 | 18/18 | 本地阶段已完成并获用户签收；生产验证归 M6。 |
 | S1 · 设定与图片生成 | 11/12 | 本地验证、组合演示及新版双参考图真实入库已完成；T78/C26 等待用户最终签收。另有 T67/T68 两项撤销记录。 |
 | M4 · 功能可用性与 Web 发布 | 11/13 | T79、T46–T53、T55/T56 已完成；T54 待真机矩阵与完整运行一致性记录，T57 待双路径汇总及 T78 签收。 |
-| M5 · 创作者验证 | 0/3 | T58–T60 待执行及验收。 |
+| M5 · 创作者验证 | 0/3（对照研究任务） | 首期开发创作者验证已于 2026-11-04 获用户签收通过；T58–T60 多人对照研究仍待执行及验收，不混同两种验证。 |
 | M6 · 生产部署与快速验收 | 0/3 | 已规划、未开始；等待目标环境并按 T61–T63 执行。 |
 
 原 M3 不再作为本期独立阶段；T46–T48 已归 M4，入口收敛由已完成的 T79 承接，不新增或复用历史编号。
+
+独立增量成就系统：ACH01–ACH06 已完成本地实现与对应验证，ACH07 保持开放，等待 SVG 浏览器选文件补验及最终用户签收；不计入以下 T 系列阶段完成数。
 
 ### M0 · 基线与关键风险
 
@@ -64,7 +137,7 @@
 
 ### M1 · 无 AI 编辑闭环
 
-**阶段状态（2026-09-17）：已完成。** 自动化、浏览器证据和暂停的人工验证见 [M1 验收报告](./reports/m1-acceptance.md)。
+**阶段状态（2026-09-17）：已完成。** 自动化、浏览器证据和暂停的人工验证见 [M1 验收报告](../archive/document-review-2026-12-12/recovery.md#m1-acceptance)。
 
 - [x] T04：关闭 SaaS 的本地主机入口
 - [x] T05：接入创作者身份
@@ -90,9 +163,9 @@
 
 ### M2 · 真实生成闭环
 
-**阶段状态（2026-09-27）：已完成并由用户签收本地 M2。** T25–T42 各自的本地验收与强依赖已逐项满足，具体证据与限制见 [逐项收口报告](reports/m2-task-closure-2026-09-27.md)。以下各 Task 较早的“仍缺”“不勾选”仅记录当时快照，不能覆盖当前勾选状态；生产验证仍属 M6。
+**阶段状态（2026-09-27）：已完成并由用户签收本地 M2。** T25–T42 各自的本地验收与强依赖已逐项满足，具体证据与限制见 [逐项收口报告](../archive/document-review-2026-12-12/recovery.md#m2-task-closure-2026-09-27)。以下各 Task 较早的“仍缺”“不勾选”仅记录当时快照，不能覆盖当前勾选状态；生产验证仍属 M6。
 
-**T31–T42 勾选口径：** 这些任务的功能与专项测试在 2026-09-26～27 已分次完成；2026-09-27 因上游任务关闭、且各任务原有三项验收与两项验证均已标记有证据，状态在同一次文档修改中集中改为完成。这次改标没有重新执行 12 项测试，也不表示真实未知提交、失败/取消账单或供应商错误页面得到实测；这些边界按 [收口报告](reports/m2-task-closure-2026-09-27.md)保留。逐项关闭的操作记录过于集中，不能把统一勾选本身当成独立验收证据。
+**T31–T42 勾选口径：** 这些任务的功能与专项测试在 2026-09-26～27 已分次完成；2026-09-27 因上游任务关闭、且各任务原有三项验收与两项验证均已标记有证据，状态在同一次文档修改中集中改为完成。这次改标没有重新执行 12 项测试，也不表示真实未知提交、失败/取消账单或供应商错误页面得到实测；这些边界按 [收口报告](../archive/document-review-2026-12-12/recovery.md#m2-task-closure-2026-09-27)保留。逐项关闭的操作记录过于集中，不能把统一勾选本身当成独立验收证据。
 
 - [x] T25：核验首个视频适配器契约
 - [x] T26：托管管理员模型凭据
@@ -155,6 +228,7 @@
 
 ### M5 · 创作者验证
 
+- [x] 首期开发创作者验证：用户于 2026-11-04 明确签收通过（独立签收记录，不新增 T 编号、不计入 T58–T60 完成数）。
 - [ ] T58：锁定创作者对照验证方案
 - [ ] T59：执行创作者观察与数据整理
 - [ ] T60：形成产品判断与后续修复清单
@@ -514,7 +588,7 @@
 
 **预计涉及文件：**
 
-- [InfiniteInteraction/app/_components/local/AppNavigation.tsx](reports/p2-p3-archive-2026-10-07.md#archived-b6aac883aec8fb26)
+- [InfiniteInteraction/app/_components/local/AppNavigation.tsx](../archive/document-review-2026-12-12/recovery.md#archived-b6aac883aec8fb26)
 - [InfiniteInteraction/app/_components/local/AppWindowFrame.tsx](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_components/local/AppWindowFrame.tsx)
 - [InfiniteInteraction/app/_utils/localePaths.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_utils/localePaths.ts)
 - [InfiniteInteraction/app/globals.css](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/globals.css)
@@ -546,7 +620,7 @@
 **预计涉及文件：**
 
 - [InfiniteInteraction/app/_features/project-commands/scene.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_features/project-commands/scene.ts)
-- [InfiniteInteraction/app/_components/nodes/SceneNode.tsx](reports/p2-p3-archive-2026-10-07.md#archived-32d5d829f79be63d)
+- [InfiniteInteraction/app/_components/nodes/SceneNode.tsx](../archive/document-review-2026-12-12/recovery.md#archived-32d5d829f79be63d)
 - [InfiniteInteraction/app/_components/editor/SceneMenu.tsx](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_components/editor/SceneMenu.tsx)
 - [InfiniteInteraction/app/_server/commands.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_server/commands.ts)
 - [InfiniteInteraction/__tests__/unit/sceneCommands.test.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/__tests__/unit/sceneCommands.test.ts)
@@ -576,9 +650,9 @@
 
 **预计涉及文件：**
 
-- [InfiniteInteraction/app/_components/editor/EditorCanvas.tsx](reports/p2-p3-archive-2026-10-07.md#archived-e7c455d58e3793ea)
+- [InfiniteInteraction/app/_components/editor/EditorCanvas.tsx](../archive/document-review-2026-12-12/recovery.md#archived-e7c455d58e3793ea)
 - [InfiniteInteraction/app/_components/nodes/EditorNodeCardBody.tsx](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_components/nodes/EditorNodeCardBody.tsx)
-- [InfiniteInteraction/app/_components/editor/FloatingToolbar.tsx](reports/p2-p3-archive-2026-10-07.md#archived-2aee6f0ead63941b)
+- [InfiniteInteraction/app/_components/editor/FloatingToolbar.tsx](../archive/document-review-2026-12-12/recovery.md#archived-2aee6f0ead63941b)
 - [InfiniteInteraction/app/_features/editor-session/store.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_features/editor-session/store.ts)
 - [InfiniteInteraction/__tests__/e2e/canvas.spec.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/__tests__/e2e/canvas.spec.ts)
 
@@ -616,7 +690,7 @@
 - [InfiniteInteraction/app/_utils/timelineOutputEdges.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_utils/timelineOutputEdges.ts)
 - [InfiniteInteraction/app/_features/project-session/store.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_features/project-session/store.ts)
 - [InfiniteInteraction/app/_features/project-commands/connections.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_features/project-commands/connections.ts)
-- [InfiniteInteraction/app/_components/editor/canvas/CanvasOverlays.tsx](reports/p2-p3-archive-2026-10-07.md#archived-3973974c0dde6ae9)
+- [InfiniteInteraction/app/_components/editor/canvas/CanvasOverlays.tsx](../archive/document-review-2026-12-12/recovery.md#archived-3973974c0dde6ae9)
 - [InfiniteInteraction/__tests__/unit/outputReferences.test.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/__tests__/unit/outputReferences.test.ts)
 
 **预计范围：** M，约 5 个文件。
@@ -714,7 +788,7 @@
 
 - [InfiniteInteraction/app/_server/assets/query.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_server/assets/query.ts)
 - [InfiniteInteraction/app/api/projects/[id]/assets/[[...path]]/route.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/api/projects/[id]/assets/[[...path]]/route.ts)
-- [InfiniteInteraction/app/_components/assets/AssetStudioClient.tsx](reports/p2-p3-archive-2026-10-07.md#archived-28f05b7f0a137e79)
+- [InfiniteInteraction/app/_components/assets/AssetStudioClient.tsx](../archive/document-review-2026-12-12/recovery.md#archived-28f05b7f0a137e79)
 - [InfiniteInteraction/app/_hooks/useResolvedMediaSrc.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_hooks/useResolvedMediaSrc.ts)
 - [InfiniteInteraction/__tests__/integration/assetLibrary.test.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/__tests__/integration/assetLibrary.test.ts)
 
@@ -743,7 +817,7 @@
 
 **预计涉及文件：**
 
-- [InfiniteInteraction/app/_components/editor/timeline/NodeTimelinePageClient.tsx](reports/p2-p3-archive-2026-10-07.md#archived-c3587f505a44ba31)
+- [InfiniteInteraction/app/_components/editor/timeline/NodeTimelinePageClient.tsx](../archive/document-review-2026-12-12/recovery.md#archived-c3587f505a44ba31)
 - [InfiniteInteraction/app/_features/node-timeline/components/NodeTimelineEditor.tsx](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_features/node-timeline/components/NodeTimelineEditor.tsx)
 - [InfiniteInteraction/app/_features/project-commands/timeline.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_features/project-commands/timeline.ts)
 - [InfiniteInteraction/app/_server/commands.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_server/commands.ts)
@@ -995,13 +1069,13 @@
 
 **实施记录（2026-09-26）：** 已增加兔子 API MiniMax-H3 专用视频协议、独立提交/查询适配器和合成响应测试，见 [video-provider.md](decisions/video-provider.md)。首帧模式现从同项目已核验私有图片构造有大小/哈希校验的内存 data URL，网关文档说明会受控暂存；合成价格与假供应商下的本地 DB/S3 测试已通过。真实账户价格、供应商首帧实测及正式恢复仍待完成；不得复用已耗尽的单次付费许可。
 
-**2026-09-26 真实旧任务只读查询：** 对此前已完成的同一系统任务只做一次 V2 GET，HTTP 200；正式适配器正确解析 `succeeded` 和结果地址。响应报告时长 5 秒但无可用按秒 usage；已有文件实际 5.167 秒，不能据此推断账单。未创建或下载新视频；真实首帧和账户报价仍缺，T25 不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-eb04b1c466b664b3)。
+**2026-09-26 真实旧任务只读查询：** 对此前已完成的同一系统任务只做一次 V2 GET，HTTP 200；正式适配器正确解析 `succeeded` 和结果地址。响应报告时长 5 秒但无可用按秒 usage；已有文件实际 5.167 秒，不能据此推断账单。未创建或下载新视频；真实首帧和账户报价仍缺，T25 不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-eb04b1c466b664b3)。
 
-**2026-09-26 首帧几何限制：** 对照官方图片宽高和长宽比范围，首帧选择、建卡、确认及提交前读取共用资格判断；应用保持 8 MB 内存暂存上限。伪造/变化后的不合格图片在付费 POST 前被拒并按阶段保持或释放额度。全量 317 单元/93 集成、typecheck、lint、build、目录保护通过。真实首帧生成仍缺，T25 不勾选；见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-ae3e878a5e3b742a)。
+**2026-09-26 首帧几何限制：** 对照官方图片宽高和长宽比范围，首帧选择、建卡、确认及提交前读取共用资格判断；应用保持 8 MB 内存暂存上限。伪造/变化后的不合格图片在付费 POST 前被拒并按阶段保持或释放额度。全量 317 单元/93 集成、typecheck、lint、build、目录保护通过。真实首帧生成仍缺，T25 不勾选；见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-ae3e878a5e3b742a)。
 
 **2026-09-26 账户只读查询：** 已用“兔子测试”已存凭据调用一次价格 GET 和一次模型目录 GET，均为 HTTP 200；MiniMax-H3 对该 Key 可见，但价格返回与公开字段一致，未给出有效计费分组或原任务最终扣费。不能据此填入账户价格合同或开启付费确认。详见 [供应商决策](decisions/video-provider.md)。
 
-**2026-09-27 真实契约与整项收口：** 在用户给定的账号费率与总上限内，产品 Job 实际完成文生和首帧各一条；网关任务 ID、5 秒报告时长、结果格式、私有媒体元数据、单次提交及不支持的取消/用量回执均已记录。供应商实扣仍未知，因此内部账本只按授权上限估算。T25 的三项技术条件、U 与回归证据均已核对；强依赖 T15 已完成、T02 本轮关闭，故 T25 独立判定完成。见 [真实链路报告](reports/m2-live-generation-2026-09-26.md)与 [供应商决策](decisions/video-provider.md)。
+**2026-09-27 真实契约与整项收口：** 在用户给定的账号费率与总上限内，产品 Job 实际完成文生和首帧各一条；网关任务 ID、5 秒报告时长、结果格式、私有媒体元数据、单次提交及不支持的取消/用量回执均已记录。供应商实扣仍未知，因此内部账本只按授权上限估算。T25 的三项技术条件、U 与回归证据均已核对；强依赖 T15 已完成、T02 本轮关闭，故 T25 独立判定完成。见 [真实链路报告](../archive/document-review-2026-12-12/recovery.md#m2-live-generation-2026-09-26)与 [供应商决策](decisions/video-provider.md)。
 
 **说明：** 按实际可用账号与官方资料选择一个适配器，定义能力、估算、提交、查询、结果及可选取消接口。
 
@@ -1039,7 +1113,7 @@
 
 **2026-09-26 首次播种补强：** 新增显式 `models:seed` 命令与不含明文密钥的示例配置；首次按稳定 ID 建立加密连接，重跑会跳过数据库已有 ID，页面修改后的版本不被文件覆盖，已有默认也不会被抢占。独立 CLI 进程及真实 PostgreSQL 集成测试通过。尚未在生产环境执行首次播种、secret 管理器备份/恢复及部署日志审计，任务仍未完成。
 
-**2026-09-26 恢复检查命令：** 新增只读 `models:verify-credentials`。当前本机数据库 8 个引用版本/2 份密文全部可解；临时空 keyring 下全部无法读取且命令退出 1，未改库或打印 Key。全量 323 单元/100 集成、typecheck、lint、build、目录保护通过。生产备份/恢复及日志审计仍缺，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-ecaae8acfdab59fd)。
+**2026-09-26 恢复检查命令：** 新增只读 `models:verify-credentials`。当前本机数据库 8 个引用版本/2 份密文全部可解；临时空 keyring 下全部无法读取且命令退出 1，未改库或打印 Key。全量 323 单元/100 集成、typecheck、lint、build、目录保护通过。生产备份/恢复及日志审计仍缺，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-ecaae8acfdab59fd)。
 
 **2026-09-26 阶段边界调整：** M2 只验本地凭据加密、版本恢复、播种幂等及泄漏边界；生产 secret 管理器备份/恢复、首次播种和部署日志审计移至 T62。上方历史记录保留当时判断，不再作为 M2 退出条件。
 
@@ -1082,9 +1156,9 @@
 
 **2026-09-26 补验：** 集成测试覆盖旧 key 暂时缺失后恢复读取原版本；生成提交与查询测试覆盖配置轮换后任务继续引用固定的原版本/原凭据。生产 keyring 备份、轮换演练与活动任务归档策略尚缺外部环境证据，任务保持未完成。
 
-**2026-09-26 活动任务归档修复：** 失败集成用例复现连接已停用但仍有 `preparing` Job 时可被归档；服务端现对全部非终态 Job 拒绝归档，待任务终态后仍可归档并保留旧版本。全量 319 单元/98 集成、typecheck、lint、build、受保护目录检查通过；轮询测试的主机/数据库时钟比较已改为同一数据库时钟。生产凭据恢复仍缺，T27 不勾选。见 [专项报告](reports/p2-p3-archive-2026-10-07.md#archived-4284cf63513d538b)。
+**2026-09-26 活动任务归档修复：** 失败集成用例复现连接已停用但仍有 `preparing` Job 时可被归档；服务端现对全部非终态 Job 拒绝归档，待任务终态后仍可归档并保留旧版本。全量 319 单元/98 集成、typecheck、lint、build、受保护目录检查通过；轮询测试的主机/数据库时钟比较已改为同一数据库时钟。生产凭据恢复仍缺，T27 不勾选。见 [专项报告](../archive/document-review-2026-12-12/recovery.md#archived-4284cf63513d538b)。
 
-**2026-09-26 凭据版本检查：** `models:verify-credentials` 已验证本机全部被配置版本引用的密文，包括旧版本；移除进程 keyring 时明确失败，恢复现有 keyring 则通过。尚未在目标部署环境恢复并让旧活动任务继续运行，T27 不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-ecaae8acfdab59fd)。
+**2026-09-26 凭据版本检查：** `models:verify-credentials` 已验证本机全部被配置版本引用的密文，包括旧版本；移除进程 keyring 时明确失败，恢复现有 keyring 则通过。尚未在目标部署环境恢复并让旧活动任务继续运行，T27 不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-ecaae8acfdab59fd)。
 
 **2026-09-26 阶段边界调整：** 生产 keyring 轮换、目标环境恢复及旧活动任务续跑移至 T62；M2 保留本机版本钉住、轮换和活动任务保护验收。
 
@@ -1129,13 +1203,13 @@
 
 **实施记录（2026-09-16）：** 实际页面为 `InfiniteInteraction/app/infinite/ModelConnectionsPage.tsx`，由 Workbench 的模型路由挂载；共享契约为 `shared/model-connections.ts`。已有桌面浏览器新增、编辑、启停、默认和 Escape 焦点证据；字段逐项定位、创作者浏览器及四屏宽验收尚待完成。
 
-**2026-09-26 补验：** Base URL 在提交前拒绝非 HTTPS、本地/IP、凭据、查询和 fragment；服务端白名单 400 也把焦点返回 Base URL。隔离管理员浏览器已核对这两种错误及 320/768/1024/1440 宽弹窗按钮可达；302 单元、83 集成、typecheck、lint、build 和受保护目录检查通过。其余字段、创作者深链和完整 CRUD 验收仍未关闭，详见 [表单校验报告](reports/p2-p3-archive-2026-10-07.md#archived-4859541c66d4abc6)。
+**2026-09-26 补验：** Base URL 在提交前拒绝非 HTTPS、本地/IP、凭据、查询和 fragment；服务端白名单 400 也把焦点返回 Base URL。隔离管理员浏览器已核对这两种错误及 320/768/1024/1440 宽弹窗按钮可达；302 单元、83 集成、typecheck、lint、build 和受保护目录检查通过。其余字段、创作者深链和完整 CRUD 验收仍未关闭，详见 [表单校验报告](../archive/document-review-2026-12-12/recovery.md#archived-4859541c66d4abc6)。
 
-**2026-09-26 生命周期补验：** 隔离创作者深链无权限；隔离管理员页面完成新增、编辑、启用、默认、停用及非法 JSON 定位。归档未成功确认（数据库仍未归档），Escape/焦点返回与必填/数值浏览器复核仍缺。测试数据已清理，见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-6fac676eed8bce58)。
+**2026-09-26 生命周期补验：** 隔离创作者深链无权限；隔离管理员页面完成新增、编辑、启用、默认、停用及非法 JSON 定位。归档未成功确认（数据库仍未归档），Escape/焦点返回与必填/数值浏览器复核仍缺。测试数据已清理，见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-6fac676eed8bce58)。
 
-**2026-09-26 归档确认修复与补验：** 改用页面内归档和未保存修改确认。隔离浏览器已核对归档取消/确认、列表消失、数据库 v2 已归档，以及未修改/修改表单的 Escape 与焦点返回；304 单元、83 集成、typecheck、lint、build、目录保护通过。四宽归档弹窗与完整字段矩阵仍待验收，T27 依赖未关闭。详见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-4805812e05b756fa)。
+**2026-09-26 归档确认修复与补验：** 改用页面内归档和未保存修改确认。隔离浏览器已核对归档取消/确认、列表消失、数据库 v2 已归档，以及未修改/修改表单的 Escape 与焦点返回；304 单元、83 集成、typecheck、lint、build、目录保护通过。四宽归档弹窗与完整字段矩阵仍待验收，T27 依赖未关闭。详见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-4805812e05b756fa)。
 
-**2026-09-26 字段与四宽补验：** 320/768/1024/1440 宽归档弹窗及确认按钮均在视口内；浏览器核对名称、URL、Model 必填焦点，非法/非空 JSON 与未启用默认错误定位，禁用数值字段；服务端集成测试拒绝伪造 `temperature`。隔离数据清理，详见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-1a445908687d674a)。三项行为验收及 E 专项已获证据，整项仍等 T27 依赖关闭。
+**2026-09-26 字段与四宽补验：** 320/768/1024/1440 宽归档弹窗及确认按钮均在视口内；浏览器核对名称、URL、Model 必填焦点，非法/非空 JSON 与未启用默认错误定位，禁用数值字段；服务端集成测试拒绝伪造 `temperature`。隔离数据清理，详见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-1a445908687d674a)。三项行为验收及 E 专项已获证据，整项仍等 T27 依赖关闭。
 
 **2026-09-27 T28 独立收口：** T10/T27 已完成。后续页面专项已补齐管理员 CRUD、创作者深链拒绝、归档确认与取消、Escape 焦点、字段错误和四宽证据；服务端拒绝伪造禁用字段。自身三项验收与 E 验证满足。
 
@@ -1174,13 +1248,13 @@
 
 **2026-09-26 地址边界补强：** 已补拒 IPv4 `240.0.0.0/4` 保留段和 IPv6 NAT64/6to4/Teredo 转换前缀；先用失败单测复现 `240.0.0.1` 被放行，再修复。290 单元、83 集成、typecheck、lint、build、受保护目录检查通过；生产网络出站及浏览器错误脱敏仍待验收。依据见 [egress-policy.md](decisions/egress-policy.md)。
 
-**2026-09-26 本机真实网络只读核验：** 正式固定 DNS/IP HTTPS 传输带已存 Key 只读获取供应商模型目录，HTTP 200、MiniMax-H3 可见；先前唯一结果的域名通过公共地址过滤和原域名 TLS 证书验证。没有生成、下载或启用付费开关。部署层防火墙、浏览器错误脱敏及实际结果下载仍缺，T29 不勾选；见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-f84de0699c8fb3aa)。
+**2026-09-26 本机真实网络只读核验：** 正式固定 DNS/IP HTTPS 传输带已存 Key 只读获取供应商模型目录，HTTP 200、MiniMax-H3 可见；先前唯一结果的域名通过公共地址过滤和原域名 TLS 证书验证。没有生成、下载或启用付费开关。部署层防火墙、浏览器错误脱敏及实际结果下载仍缺，T29 不勾选；见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-f84de0699c8fb3aa)。
 
-**2026-09-26 总量边界补强：** HTTPS 请求现让全部 DNS/重定向跳数共用一个墙钟截止时间，并把每跳响应体计入整次字节上限，避免合法跳数叠加突破配置。全量 323 单元/100 集成、typecheck、lint、build、目录保护通过；没有供应商请求。部署网络策略及浏览器错误脱敏仍缺，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-d649b7d0037c4dc5)。
+**2026-09-26 总量边界补强：** HTTPS 请求现让全部 DNS/重定向跳数共用一个墙钟截止时间，并把每跳响应体计入整次字节上限，避免合法跳数叠加突破配置。全量 323 单元/100 集成、typecheck、lint、build、目录保护通过；没有供应商请求。部署网络策略及浏览器错误脱敏仍缺，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-d649b7d0037c4dc5)。
 
 **2026-09-27 本地边界核对：** 真实两条结果已通过精确 HTTPS 来源白名单、固定 DNS/IP 与 TLS、下载限额及媒体探测入库；适配器不接受 `extraBody` 覆盖视频请求，管理配置只接受空对象，供应商错误体不反射 Key 的单测已存在。部署防火墙归 T62；创作者页面上的错误脱敏仍受本轮浏览器工具策略阻止，保留单独验收，T29 不关闭。
 
-**2026-09-27 创作者错误脱敏补验：** 用户确认现有两条真实视频的正常页面路径中未出现供应商错误，故不将其记为错误页面实测。隔离假供应商提交抛出含测试 Key 与 `169.254.169.254` 内部地址的错误后，真实创作者 GET 任务列表仅返回固定 `SUBMIT_RESULT_UNKNOWN`，响应体不含这两段敏感内容；正式页面只呈现任务状态码。定向集成 41 通过、1 可选跳过，typecheck 与定向 lint 通过，未产生付费请求。T29 本地技术验收条件已有证据；T25 已关闭、T27 尚未整项退出，T29 保持未完成。见 [M2 退出审计](reports/m2-audit-2026-09-27.md)。
+**2026-09-27 创作者错误脱敏补验：** 用户确认现有两条真实视频的正常页面路径中未出现供应商错误，故不将其记为错误页面实测。隔离假供应商提交抛出含测试 Key 与 `169.254.169.254` 内部地址的错误后，真实创作者 GET 任务列表仅返回固定 `SUBMIT_RESULT_UNKNOWN`，响应体不含这两段敏感内容；正式页面只呈现任务状态码。定向集成 41 通过、1 可选跳过，typecheck 与定向 lint 通过，未产生付费请求。T29 本地技术验收条件已有证据；T25 已关闭、T27 尚未整项退出，T29 保持未完成。见 [M2 退出审计](../archive/document-review-2026-12-12/recovery.md#m2-audit-2026-09-27)。
 
 **2026-09-27 T29 独立收口：** T25/T27 已完成。复核 `server/network/safe-request.ts`、地址策略和出站专项：固定 DNS/IP/TLS、逐跳重定向和整次时间/字节上限、字段白名单、真实结果下载及创作者接口敏感错误隔离均符合本地验收。真实供应商错误页面未出现，仅能记为接口与页面数据流证据；生产防火墙归 T62。
 
@@ -1254,17 +1328,17 @@
 
 **实施记录（2026-09-26）：** 已增加 migration 009、`server/generation/requests.ts`、项目 API 与工坊请求卡基础界面。项目消息可创建/修改/取消不可变版本，服务端固定描述、参数、参考图身份、目标、项目 revision 和视频连接版本；保存阶段不调用供应商或预留额度。工坊现在可选当前项目已核验图片为首帧；没有真实价格合同时卡片仍显示估算不可用并禁用确认。真实 PostgreSQL 定向集成覆盖幂等、并发替代、权限和快照独立性。发送自动建卡的后续验收见下方；有效真实估价及完整浏览器路径仍待完成。
 
-**2026-09-26 自动建卡补强：** 工坊消息持久化后自动创建固定项目/场景范围的待确认卡，丢失卡片回包时读取持久状态，不误建 Job。隔离浏览器发送后 1 消息/1 pending 卡/0 Job/0 预留，刷新不变；明确确认后 1 queued Job/120 分预留，排队取消后归零。全量 312 单元/86 集成、typecheck、lint、build、目录保护通过，临时数据清理。真实估价、首帧和依赖未关闭，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-ffe007ce4fe11751)。
+**2026-09-26 自动建卡补强：** 工坊消息持久化后自动创建固定项目/场景范围的待确认卡，丢失卡片回包时读取持久状态，不误建 Job。隔离浏览器发送后 1 消息/1 pending 卡/0 Job/0 预留，刷新不变；明确确认后 1 queued Job/120 分预留，排队取消后归零。全量 312 单元/86 集成、typecheck、lint、build、目录保护通过，临时数据清理。真实估价、首帧和依赖未关闭，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-ffe007ce4fe11751)。
 
-**2026-09-26 快照失效续验：** 真实 PostgreSQL 测试把卡片估价推进到过期，并在另一用例将默认视频连接从 A 切到 B；旧卡分别被 `ESTIMATE_STALE` / `VIDEO_CONNECTION_CHANGED` 拒绝，保持 pending，零 Job/零新增预留。全量 88 集成及 typecheck、lint、build、目录保护通过。真实账户价格和浏览器失效提示仍缺，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-efeb2bbe86725b96)。
+**2026-09-26 快照失效续验：** 真实 PostgreSQL 测试把卡片估价推进到过期，并在另一用例将默认视频连接从 A 切到 B；旧卡分别被 `ESTIMATE_STALE` / `VIDEO_CONNECTION_CHANGED` 拒绝，保持 pending，零 Job/零新增预留。全量 88 集成及 typecheck、lint、build、目录保护通过。真实账户价格和浏览器失效提示仍缺，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-efeb2bbe86725b96)。
 
 **2026-09-26 失效提示补强：** 过期估价的卡片在界面明确提示重新保存并禁用确认；默认连接变化被服务端拒绝时提示作者重新保存、核对新估价和配置。对应组件测试已通过；全量 315 单元/89 集成、typecheck、lint、build 通过。真实浏览器及真实价格仍待验收，整项不勾选。
 
-**2026-09-26 外发范围补验：** 请求卡现列明首帧素材与目标场景的名称和稳定 ID、模型配置版本及外发范围；隔离浏览器用私有图片和合成估价验证显示，未确认或调用供应商。全量 321 单元/100 集成、typecheck、lint、build、目录保护通过；一次性数据残留 0。真实计价及供应商图生链路仍缺，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-3e9228e2f9624d7f)。
+**2026-09-26 外发范围补验：** 请求卡现列明首帧素材与目标场景的名称和稳定 ID、模型配置版本及外发范围；隔离浏览器用私有图片和合成估价验证显示，未确认或调用供应商。全量 321 单元/100 集成、typecheck、lint、build、目录保护通过；一次性数据残留 0。真实计价及供应商图生链路仍缺，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-3e9228e2f9624d7f)。
 
-**2026-09-26 首帧有效画幅校正：** 首帧报价与确认卡统一使用实际外发的 `adaptive` 画幅；文生固定画幅仅在文生模式生效。定向 24 单元、47 集成通过（1 可选跳过），typecheck、lint、build、目录保护通过。旧的固定画幅首帧价格合同需重审；真实账户价格和首帧生成仍缺，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-823b985ff272c6da)。
+**2026-09-26 首帧有效画幅校正：** 首帧报价与确认卡统一使用实际外发的 `adaptive` 画幅；文生固定画幅仅在文生模式生效。定向 24 单元、47 集成通过（1 可选跳过），typecheck、lint、build、目录保护通过。旧的固定画幅首帧价格合同需重审；真实账户价格和首帧生成仍缺，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-823b985ff272c6da)。
 
-**2026-09-27 证据归并：** 两条真实 Job 的原请求卡均明确确认后才提交，文生与首帧有效画幅、参考/目标身份和各 125 分报价均随快照持久化；历史卡片、过期/替代、取消与零预留的既有隔离证据仍适用。常规本地环境无价格合同和付费开关，防止本轮授权后继续产生费用。技术验收条件已获证据；T25/T30 已关闭，T27 尚未整项退出，T31 保持未完成。见 [M2 退出审计](reports/m2-audit-2026-09-27.md)。
+**2026-09-27 证据归并：** 两条真实 Job 的原请求卡均明确确认后才提交，文生与首帧有效画幅、参考/目标身份和各 125 分报价均随快照持久化；历史卡片、过期/替代、取消与零预留的既有隔离证据仍适用。常规本地环境无价格合同和付费开关，防止本轮授权后继续产生费用。技术验收条件已获证据；T25/T30 已关闭，T27 尚未整项退出，T31 保持未完成。见 [M2 退出审计](../archive/document-review-2026-12-12/recovery.md#m2-audit-2026-09-27)。
 
 **说明：** 以确定性整理建立不可变 requestSnapshot、适用估价和配置版本，支持修改/取消/替代；旧 contextSnapshot 仅作历史兼容。
 
@@ -1299,9 +1373,9 @@
 
 **实施记录（2026-09-26）：** 已增加 migration 010、精确价格合同校验、项目额度账本和 `server/generation/confirm.ts`。合成价格下的真实 PostgreSQL 测试验证并发确认只产生一个 Job/预留、重传返回同 Job、超额及估价/配置失效拒绝、确认与替代竞争。后续已接入参考图受控暂存、Worker、内部额度结算及合成计价浏览器确认路径；产品环境仍缺真实账户价格，默认确认/供应商开关关闭。完整事务故障注入、真实价格与账单及产品内真实闭环仍需验收。
 
-**2026-09-26 估价与默认切换补验：** 到期报价或默认连接由 A 改 B 后，确认旧卡保持 pending，数据库无 Job 或新增预留；禁止静默改供应商或沿用过期金额。全量 88 集成、typecheck、lint、build、目录保护通过，未调用供应商。生产价格合同、故障注入与依赖仍缺，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-efeb2bbe86725b96)。
+**2026-09-26 估价与默认切换补验：** 到期报价或默认连接由 A 改 B 后，确认旧卡保持 pending，数据库无 Job 或新增预留；禁止静默改供应商或沿用过期金额。全量 88 集成、typecheck、lint、build、目录保护通过，未调用供应商。生产价格合同、故障注入与依赖仍缺，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-efeb2bbe86725b96)。
 
-**2026-09-26 事务故障注入：** 在预留账本插入时人为抛错，确认事务完整回滚请求状态、Job、命令和额度；撤除故障后同一确认命令可成功重试并只写一条预留事件。全量 90 集成、typecheck、lint 通过。真实价格与产品内付费路径仍缺，T32 不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-c7632a488383835c)。
+**2026-09-26 事务故障注入：** 在预留账本插入时人为抛错，确认事务完整回滚请求状态、Job、命令和额度；撤除故障后同一确认命令可成功重试并只写一条预留事件。全量 90 集成、typecheck、lint 通过。真实价格与产品内付费路径仍缺，T32 不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-c7632a488383835c)。
 
 **2026-09-27 真实额度核对：** 两条产品 Job 的 5 秒授权报价各为 125 分，确认后各有唯一预留；成功后按明确的 `approved_ceiling` 内部依据各结算 125 分，项目预留归零，已用 250/500 分。并发、超额、报价/配置失效、事务中断与重传用例均有真实 PostgreSQL 证据。技术验收条件已满足，T29/T31 依赖尚未整项退出，T32 暂不勾选。
 
@@ -1342,7 +1416,7 @@
 
 **2026-09-26 提交前租约恢复补验：** 增加独立 `preparing` 状态及 migration 017；在供应商 POST 前中断的租约可重排，POST 边界之后继续保留 `submit_unknown`，并允许作者取消仍在提交前检查的任务。独立子进程终止、旧 Worker 隔离、同一 Job 续交与提交前取消在本地 PostgreSQL 集成测试通过。本轮 319 单元（含提交前取消按钮）、97 集成、typecheck、lint、build、目录保护通过。生产部署的 Worker 恢复和真实供应商对账仍缺，T33 不计完成。没有真实付费请求。
 
-**2026-09-26 提交前取消浏览器补验：** 创作者在工坊“进行中”筛选看到同一 `preparing` Job，取消后刷新仍为 `cancelled`，历史显示结算 0/释放 120 分。数据库证明 `attempt=0`、无 providerTaskId、租约清空、唯一 Job、额度账户归零；一次性数据残留 0。生产恢复与真实供应商边界仍缺，T33/T36/T38 不关闭。见 [专项报告](reports/p2-p3-archive-2026-10-07.md#archived-ae6ca496148d849c)。
+**2026-09-26 提交前取消浏览器补验：** 创作者在工坊“进行中”筛选看到同一 `preparing` Job，取消后刷新仍为 `cancelled`，历史显示结算 0/释放 120 分。数据库证明 `attempt=0`、无 providerTaskId、租约清空、唯一 Job、额度账户归零；一次性数据残留 0。生产恢复与真实供应商边界仍缺，T33/T36/T38 不关闭。见 [专项报告](../archive/document-review-2026-12-12/recovery.md#archived-ae6ca496148d849c)。
 
 **2026-09-27 真实提交核对：** 文生与首帧两个原产品 Job 各有一个供应商 task ID、`attempt=1`，OrbStack 中断后按原 ID 查询和入库，没有第二次 POST。兔子网关未提供可信客户端幂等契约，故提交后未知状态仍保留待核实，不宣称 exactly-once；部署级 Worker 运行归 M6。技术验收条件与故障注入有证据；T25 已关闭，T29/T32 尚未整项退出，T33 暂不勾选。
 
@@ -1385,21 +1459,21 @@
 
 **2026-09-26 实施记录：** 已新增 `012_generation_polling.sql`、`013_generation_reconciliation.sql`、服务端轮询 Worker 和管理员手工对账入口。轮询只对已知 taskId 执行 GET，使用固定连接版本、持久下次查询时间和可过期租约；成功进入 `ingesting`，不直接标记素材 ready。未知提交不自动重发 POST；管理员须提供证据编号并核查供应商 taskId，操作写入审计表。合成供应商与 PostgreSQL 集成测试覆盖查询失败、退避、并发领取、旧租约晚到、凭据轮换和手工对账。仍需实际进程重启验收、产品端对账操作及 T42 真实供应商复核，整项保持未完成。
 
-**2026-09-26 独立进程恢复补验：** 假供应商返回原 taskId 后，查询子进程领取租约并在响应前被终止；新进程在租约过期后用固定旧凭据查询，任务进入 `ingesting`。即使当前连接已轮换并停用，同一 requestId 仍仅一条 Job、一次提交，原额度不变。全量 85 集成、typecheck、lint 和目录保护通过；真实供应商与产品端未知提交对账尚缺，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-01005c90f5299f37)。
+**2026-09-26 独立进程恢复补验：** 假供应商返回原 taskId 后，查询子进程领取租约并在响应前被终止；新进程在租约过期后用固定旧凭据查询，任务进入 `ingesting`。即使当前连接已轮换并停用，同一 requestId 仍仅一条 Job、一次提交，原额度不变。全量 85 集成、typecheck、lint 和目录保护通过；真实供应商与产品端未知提交对账尚缺，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-01005c90f5299f37)。
 
-**2026-09-26 真实查询协议补验：** 对唯一已完成的真实系统任务执行一次 V2 只读 GET，正式适配器识别成功与结果地址；无新提交。该任务不是产品 Job，不能证明 Worker 的真实重启与对账路径；T34 不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-eb04b1c466b664b3)。
+**2026-09-26 真实查询协议补验：** 对唯一已完成的真实系统任务执行一次 V2 只读 GET，正式适配器识别成功与结果地址；无新提交。该任务不是产品 Job，不能证明 Worker 的真实重启与对账路径；T34 不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-eb04b1c466b664b3)。
 
-**2026-09-26 管理员入口补强：** 模型 API 管理页新增未知提交清单和手工证据表单，服务端管理员 GET 仅列最小任务信息；创作者被拒。手动提交仍须用原任务固定凭据查询供应商并写入审计，不自动付费重试。全量 309 单元/85 集成、typecheck、lint、build、目录保护通过。真实待核实任务的浏览器操作与供应商对账仍待验收，T34 不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-050d0d77dc0839ce)。
+**2026-09-26 管理员入口补强：** 模型 API 管理页新增未知提交清单和手工证据表单，服务端管理员 GET 仅列最小任务信息；创作者被拒。手动提交仍须用原任务固定凭据查询供应商并写入审计，不自动付费重试。全量 309 单元/85 集成、typecheck、lint、build、目录保护通过。真实待核实任务的浏览器操作与供应商对账仍待验收，T34 不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-050d0d77dc0839ce)。
 
-**2026-09-26 管理员浏览器补验：** 一次性管理员实际看到合成未知提交 Job；证据表单未填时按钮禁用，填满后启用，取消不改变原 `submit_unknown` Job。数据库核对 taskId 仍空、无对账审计，测试账号/项目/连接清理。真实供应商任务关联仍待有可靠证据时验收，T34 不勾选。见同一[报告](reports/p2-p3-archive-2026-10-07.md#archived-050d0d77dc0839ce)。
+**2026-09-26 管理员浏览器补验：** 一次性管理员实际看到合成未知提交 Job；证据表单未填时按钮禁用，填满后启用，取消不改变原 `submit_unknown` Job。数据库核对 taskId 仍空、无对账审计，测试账号/项目/连接清理。真实供应商任务关联仍待有可靠证据时验收，T34 不勾选。见同一[报告](../archive/document-review-2026-12-12/recovery.md#archived-050d0d77dc0839ce)。
 
-**2026-09-26 网关任务身份补强：** 两个隔离连接曾可把同一供应商系统任务 ID 关联到不同 Job。migration 018 改为当前单网关范围内全局唯一；对账在供应商 GET 前拒绝已关联 ID，并串行处理同 ID 的并发人工关联。全量 319 单元/99 集成、typecheck、lint、build、目录保护通过。真实未知任务归属仍需后台证据，T34 不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-18732ecc9ef63ebe)。
+**2026-09-26 网关任务身份补强：** 两个隔离连接曾可把同一供应商系统任务 ID 关联到不同 Job。migration 018 改为当前单网关范围内全局唯一；对账在供应商 GET 前拒绝已关联 ID，并串行处理同 ID 的并发人工关联。全量 319 单元/99 集成、typecheck、lint、build、目录保护通过。真实未知任务归属仍需后台证据，T34 不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-18732ecc9ef63ebe)。
 
-**2026-09-26 终态对账补强：** 管理员手工关联时，已核验的成功响应直接入库待处理，失败／取消响应直接进入终态和待账单清单，不再统一回到 `running` 等第二次 GET。审计与状态推进同事务；合成成功/失败/取消的真实 PostgreSQL 用例通过。全量 320 单元/100 集成、typecheck、lint、build、目录保护通过，无供应商请求。真实未知任务证据仍缺，T34 不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-d9ac506cf217f7fc)。
+**2026-09-26 终态对账补强：** 管理员手工关联时，已核验的成功响应直接入库待处理，失败／取消响应直接进入终态和待账单清单，不再统一回到 `running` 等第二次 GET。审计与状态推进同事务；合成成功/失败/取消的真实 PostgreSQL 用例通过。全量 320 单元/100 集成、typecheck、lint、build、目录保护通过，无供应商请求。真实未知任务证据仍缺，T34 不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-d9ac506cf217f7fc)。
 
 **2026-09-27 真实恢复核对：** 原两条产品 Job 在本机容器停顿后只按已持久化的 task ID 与固定连接版本恢复查询及入库，`attempt=1`。未知提交的人工关联与旧响应隔离由故障注入验证；真实“已接受但丢 task ID”事件没有样例，不能主动制造付费事故或声称网关 exactly-once。当前供应商无回调契约，使用轮询。T33 依赖未整项关闭，T34 保持未完成。
 
-**2026-09-27 限流补验完成：** 本机休眠导致的 OrbStack 停顿解除后，既有轮询集成用例的 429 分支已在真实 PostgreSQL 上通过：先超时、再收到适配器归一化的 HTTP 429，均保持同一任务运行并延后只读查询，最终仍用原 taskId 进入入库；提交 mock 仅调用一次。适配器单测核对错误体不反射 Key。定向集成 40 通过、1 可选跳过；全量 324 单元、101 集成通过、1 可选跳过。未调用付费供应商。见 [M2 退出审计](reports/m2-audit-2026-09-27.md)。
+**2026-09-27 限流补验完成：** 本机休眠导致的 OrbStack 停顿解除后，既有轮询集成用例的 429 分支已在真实 PostgreSQL 上通过：先超时、再收到适配器归一化的 HTTP 429，均保持同一任务运行并延后只读查询，最终仍用原 taskId 进入入库；提交 mock 仅调用一次。适配器单测核对错误体不反射 Key。定向集成 40 通过、1 可选跳过；全量 324 单元、101 集成通过、1 可选跳过。未调用付费供应商。见 [M2 退出审计](../archive/document-review-2026-12-12/recovery.md#m2-audit-2026-09-27)。
 
 **说明：** 实现持久轮询、退避和重启恢复，按供应商实际能力核实提交状态及真实终态。
 
@@ -1434,7 +1508,7 @@
 
 **2026-09-26 实施记录：** 已新增 `014_generation_results.sql` 和受控结果入库 Worker。任务在 `ingesting` 时固定唯一 asset ID，下载只接受配置的 HTTPS 来源并经公共地址检查；媒体用现有 ffprobe/ffmpeg 核验后写入私有对象存储，完成时原子创建 ready Asset 并把 job 置为 succeeded。合成下载、本地真实 MP4、PostgreSQL/对象存储集成测试覆盖并发领取、下载中断、对象写入失败、无效媒体、伪造来源，以及原 taskId 查询刷新过期结果 URL。独立进程恢复见下方续验；真实远端结果仍需验收，整项保持未完成。默认 `VIDEO_RESULT_INGEST_ENABLED=false`。
 
-**2026-09-26 下载中崩溃续验：** 第一个独立进程领取原 Job 入库租约并开始下载后被 `SIGKILL`；第二个进程在租约过期后恢复同一 Job，完成唯一 Asset 和一次内部额度结算。全量 86 集成、typecheck、lint、build、目录保护通过，未调用供应商。真实远端结果与 T34 依赖仍未关闭，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-23296ad3c9bfe321)。
+**2026-09-26 下载中崩溃续验：** 第一个独立进程领取原 Job 入库租约并开始下载后被 `SIGKILL`；第二个进程在租约过期后恢复同一 Job，完成唯一 Asset 和一次内部额度结算。全量 86 集成、typecheck、lint、build、目录保护通过，未调用供应商。真实远端结果与 T34 依赖仍未关闭，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-23296ad3c9bfe321)。
 
 **2026-09-27 真实结果核对：** 两条真实远端结果由正式入库 Worker 下载，按媒体字节探测 1344×768、5.207 秒 H.264/AAC，哈希与私有 Range 可复核；无场景的 Job 先成为 ready Asset，后由作者命令明确采用。故障注入证明同一 Asset ID 续入库而不重发付费 POST。技术验收条件均已有证据，T29/T34 依赖未整项关闭，T35 保持未完成。
 
@@ -1471,19 +1545,19 @@
 
 **2026-09-26 初版实施记录：** 已新增排队任务的幂等取消与额度释放；初版成功入库时曾将冻结报价上限记为内部额度消耗（下方新记录已修正）。供应商失败/取消后预留先保留，管理员凭账单证据录入实际金额才结算或释放，重复录入拒绝；已应用 015/016 迁移并通过 PostgreSQL 集成测试。失败任务现可从工坊或历史创建新的待确认卡，固定原输入与连接，沿用新请求/命令身份；重复请求不会多建卡，未知提交不允许重试，确认后才另行预留额度。创作者端显示运行中取消限制和旧费用不会自动退还。仍需浏览器全路径、真实供应商取消能力与账单证据核验，整项未完成。
 
-**2026-09-26 成功账单语义修正：** 成功入库现在只使素材 ready，预留额度继续待核；管理员可在模型 API 页查看成功/失败/取消的待对账任务，按供应商账单证据录入实际扣费、释放差额，重复结算被拒。真实 PostgreSQL/对象存储测试覆盖成功待核、75/45 分结算、权限、重复录入和 Worker 崩溃恢复后不提前结算；全量 318 单元/93 集成、typecheck、lint、build、目录保护通过。本地旧 `internal_ceiling` 事件为 0；真实账户账单和浏览器操作仍未验收，T36 不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-f62f58ff719a5902)。
+**2026-09-26 成功账单语义修正：** 成功入库现在只使素材 ready，预留额度继续待核；管理员可在模型 API 页查看成功/失败/取消的待对账任务，按供应商账单证据录入实际扣费、释放差额，重复结算被拒。真实 PostgreSQL/对象存储测试覆盖成功待核、75/45 分结算、权限、重复录入和 Worker 崩溃恢复后不提前结算；全量 318 单元/93 集成、typecheck、lint、build、目录保护通过。本地旧 `internal_ceiling` 事件为 0；真实账户账单和浏览器操作仍未验收，T36 不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-f62f58ff719a5902)。
 
-**2026-09-26 HTTP 与已有结果重放：** 管理员账单 GET/POST 的真实会话、创作者拒绝、错误 Origin、超额、按凭证结算与重复 409 已在隔离 PostgreSQL 路由集成测试通过。此前唯一获准生成的 MP4 仅从本地保存文件重放，经产品入库 Worker 成为私有 ready Asset，实测元数据 5.167 秒、1344×768，再由明确项目命令插入；额度仍预留，未调用供应商或下载，隔离数据残留 0。整项仍缺真实账单与浏览器/部署验收。见 [本地重放报告](reports/p2-p3-archive-2026-10-07.md#archived-554a14779d936f5c)。
+**2026-09-26 HTTP 与已有结果重放：** 管理员账单 GET/POST 的真实会话、创作者拒绝、错误 Origin、超额、按凭证结算与重复 409 已在隔离 PostgreSQL 路由集成测试通过。此前唯一获准生成的 MP4 仅从本地保存文件重放，经产品入库 Worker 成为私有 ready Asset，实测元数据 5.167 秒、1344×768，再由明确项目命令插入；额度仍预留，未调用供应商或下载，隔离数据残留 0。整项仍缺真实账单与浏览器/部署验收。见 [本地重放报告](../archive/document-review-2026-12-12/recovery.md#archived-554a14779d936f5c)。
 
-**2026-09-26 管理员账单浏览器补验：** 一次性管理员在模型 API 页看到合成成功任务与预留上限，超额输入不能提交；模拟回执按 75/45 分完成结算和释放，页面、真实 HTTP、持久账本和审计一致。测试用户/项目/Job/连接残留 0，没有供应商请求。真实账户账单和生产部署仍缺，T36 不勾选。见 [专项报告](reports/p2-p3-archive-2026-10-07.md#archived-fa0d510012fa0f4f)。
+**2026-09-26 管理员账单浏览器补验：** 一次性管理员在模型 API 页看到合成成功任务与预留上限，超额输入不能提交；模拟回执按 75/45 分完成结算和释放，页面、真实 HTTP、持久账本和审计一致。测试用户/项目/Job/连接残留 0，没有供应商请求。真实账户账单和生产部署仍缺，T36 不勾选。见 [专项报告](../archive/document-review-2026-12-12/recovery.md#archived-fa0d510012fa0f4f)。
 
-**2026-09-27 授权上限记账：** 用户明确按 MiniMax-H3 768P 每秒 0.25 元自行计算，无需供应商金额回执。新增独立 `approved_ceiling` 审计依据，只允许管理员结算成功任务且金额固定为已确认上限；失败/取消仍需回执。原两条真实 5 秒 Job 各记入 125 分，项目预留归零、已记入 250 分，限额 500 分。UI 明示非供应商实扣；集成测试覆盖失败、越权、任意金额及重复操作。全量 324 单元/101 集成（1 可选跳过）、typecheck、lint、build、目录保护通过。T36 的未知、取消及失败真实账单边界尚未整项验收，仍不勾选。见 [真实链路报告](reports/m2-live-generation-2026-09-26.md)。
+**2026-09-27 授权上限记账：** 用户明确按 MiniMax-H3 768P 每秒 0.25 元自行计算，无需供应商金额回执。新增独立 `approved_ceiling` 审计依据，只允许管理员结算成功任务且金额固定为已确认上限；失败/取消仍需回执。原两条真实 5 秒 Job 各记入 125 分，项目预留归零、已记入 250 分，限额 500 分。UI 明示非供应商实扣；集成测试覆盖失败、越权、任意金额及重复操作。全量 324 单元/101 集成（1 可选跳过）、typecheck、lint、build、目录保护通过。T36 的未知、取消及失败真实账单边界尚未整项验收，仍不勾选。见 [真实链路报告](../archive/document-review-2026-12-12/recovery.md#m2-live-generation-2026-09-26)。
 
-**2026-09-27 技术条件复核：** 当前适配器 `supportsCancel:false`，运行中取消成功竞态不适用；提交后不提供取消按钮，也不承诺停止或退款。排队/提交前取消、未知提交保留预留、失败按模拟供应商回执结算、成功按用户授权上限记账、重复回执拒绝、失败新确认卡与原任务入库重试均已有 PostgreSQL 证据；旧费不因新卡取消而自动退还。技术条件及 I 回归可判通过，但真实失败/取消的供应商账单样例不存在，且 T31/T32/T34/T35 依赖未关闭，T36 整项仍未完成。见 [M2 退出审计](reports/m2-audit-2026-09-27.md)。
+**2026-09-27 技术条件复核：** 当前适配器 `supportsCancel:false`，运行中取消成功竞态不适用；提交后不提供取消按钮，也不承诺停止或退款。排队/提交前取消、未知提交保留预留、失败按模拟供应商回执结算、成功按用户授权上限记账、重复回执拒绝、失败新确认卡与原任务入库重试均已有 PostgreSQL 证据；旧费不因新卡取消而自动退还。技术条件及 I 回归可判通过，但真实失败/取消的供应商账单样例不存在，且 T31/T32/T34/T35 依赖未关闭，T36 整项仍未完成。见 [M2 退出审计](../archive/document-review-2026-12-12/recovery.md#m2-audit-2026-09-27)。
 
 **2026-09-26 入库失败补强：** 供应商已成功但结果入库重试耗尽时，工坊和历史改为“重试入库（不再次生成）”；服务端只允许原 Job 恢复 `ingesting`，沿用原 taskId/result URL/assetId，清零入库尝试次数，不增加额度预留。新付费重试卡的创建及既有卡的确认均会拒绝已有供应商结果的来源。79 项 PostgreSQL/对象存储集成测试和 289 项单元测试通过，含 5 次下载失败后恢复、幂等、所有权、旧卡拦截和无供应商 POST 的用例；typecheck、lint、build、受保护目录检查通过。真实 Worker 进程重启及浏览器操作仍待验收，任务保持未完成。
 
-**2026-09-26 续验：** 已用全新 Worker 进程领取前一进程的过期入库租约，从同一私有对象完成原 Job；隔离浏览器实际点击入库重试，页面和历史改为“结果入库中”，数据库核对仅一条 Job/一条命令、额度预留不变。全量集成增至 80 项通过。详见 [原任务入库重试验收](reports/p2-p3-archive-2026-10-07.md#archived-352e8bd2a776f70a)。仍缺真实远端结果及完整产品付费链路，T35/T36 不勾选。
+**2026-09-26 续验：** 已用全新 Worker 进程领取前一进程的过期入库租约，从同一私有对象完成原 Job；隔离浏览器实际点击入库重试，页面和历史改为“结果入库中”，数据库核对仅一条 Job/一条命令、额度预留不变。全量集成增至 80 项通过。详见 [原任务入库重试验收](../archive/document-review-2026-12-12/recovery.md#archived-352e8bd2a776f70a)。仍缺真实远端结果及完整产品付费链路，T35/T36 不勾选。
 
 **说明：** 按真实供应商能力处理取消/失败和账本，重试回到新的待确认卡并显示额外消耗。
 
@@ -1524,17 +1598,17 @@
 
 **2026-09-26 实施记录：** 工坊对话卡已接入明确确认命令、项目 job 状态轮询、排队取消和 ready 视频候选预览；确认按钮仅在有效计价存在时可用，发送描述本身仍不创建任务。首帧参考图可从项目已核验图片选择，并以独立价格模式估价。失败任务可从工坊/历史生成新确认卡；单元测试覆盖确认或重试回包丢失时复用原命令身份。仍缺浏览器全路径、真实计价与供应商首帧验收，整项未完成。
 
-**2026-09-26 工坊浏览器续验：** 一次性项目以合成计价验证发送消息不建 Job、v1 项目范围请求卡不预留额度、编辑形成 v2 并使 v1 失效、明确确认后才产生唯一排队 Job 与 120 分预留。修复编辑项目范围卡时被当前场景覆盖的缺陷，单元测试及浏览器复核均通过。取消后预留释放，未调用供应商。参考图真实提交、失败新卡浏览器路径、真实价格及前置依赖仍缺，整项不勾选。见 [专项报告](reports/p2-p3-archive-2026-10-07.md#archived-db5577be28915f4d)。
+**2026-09-26 工坊浏览器续验：** 一次性项目以合成计价验证发送消息不建 Job、v1 项目范围请求卡不预留额度、编辑形成 v2 并使 v1 失效、明确确认后才产生唯一排队 Job 与 120 分预留。修复编辑项目范围卡时被当前场景覆盖的缺陷，单元测试及浏览器复核均通过。取消后预留释放，未调用供应商。参考图真实提交、失败新卡浏览器路径、真实价格及前置依赖仍缺，整项不勾选。见 [专项报告](../archive/document-review-2026-12-12/recovery.md#archived-db5577be28915f4d)。
 
-**2026-09-26 发送自动建卡续验：** 不再要求作者在发送消息后另点“准备视频请求”才看到第一张请求卡；系统自动保存默认设置的 pending 卡，作者仍须明确确认才生成排队任务。回包丢失与刷新恢复有单测和隔离浏览器证据，未调用供应商。前置依赖与真实首帧/价格仍缺，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-ffe007ce4fe11751)。
+**2026-09-26 发送自动建卡续验：** 不再要求作者在发送消息后另点“准备视频请求”才看到第一张请求卡；系统自动保存默认设置的 pending 卡，作者仍须明确确认才生成排队任务。回包丢失与刷新恢复有单测和隔离浏览器证据，未调用供应商。前置依赖与真实首帧/价格仍缺，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-ffe007ce4fe11751)。
 
-**2026-09-26 键盘补强：** 工坊输入框支持 Enter 发送、Shift+Enter 换行，中文输入法组合期间 Enter 不提交；组件测试覆盖。全量 313 单元/88 集成、typecheck、lint、build、目录保护通过。真机 IME、历史滚动及 T46 的完整键盘/焦点验收仍待完成，T37 不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-ffe007ce4fe11751)。
+**2026-09-26 键盘补强：** 工坊输入框支持 Enter 发送、Shift+Enter 换行，中文输入法组合期间 Enter 不提交；组件测试覆盖。全量 313 单元/88 集成、typecheck、lint、build、目录保护通过。真机 IME、历史滚动及 T46 的完整键盘/焦点验收仍待完成，T37 不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-ffe007ce4fe11751)。
 
-**2026-09-26 请求卡浏览器补验：** 首帧素材、目标场景及视频配置的身份在确认前可见；无参考图或来源删除时有明确回退文案。使用合成数据且未点击确认，T37 的真实价格、供应商首帧和前置依赖未关闭。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-3e9228e2f9624d7f)。
+**2026-09-26 请求卡浏览器补验：** 首帧素材、目标场景及视频配置的身份在确认前可见；无参考图或来源删除时有明确回退文案。使用合成数据且未点击确认，T37 的真实价格、供应商首帧和前置依赖未关闭。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-3e9228e2f9624d7f)。
 
-**2026-09-26 首帧确认/取消续验：** 隔离浏览器用私有已核验 PNG 与合成计价从请求卡明确确认到唯一排队 Job，再取消；数据库核对 1 Job、无供应商 taskId、预留/支出均 0 分、释放 180 分，一次性数据清理。供应商提交开关关闭，真实首帧和价格仍缺，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-99309a4ba2f78279)。
+**2026-09-26 首帧确认/取消续验：** 隔离浏览器用私有已核验 PNG 与合成计价从请求卡明确确认到唯一排队 Job，再取消；数据库核对 1 Job、无供应商 taskId、预留/支出均 0 分、释放 180 分，一次性数据清理。供应商提交开关关闭，真实首帧和价格仍缺，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-99309a4ba2f78279)。
 
-**2026-09-26 失败重试浏览器续验：** 合成失败 Job 生成新的待确认卡，保留原首帧与目标，刷新后仍为 1 旧 Job/1 pending 卡；取消新卡后旧任务预留 180 分不变。修正已提交/取消请求卡仍提示“确认后才创建任务”的文案。全量 323 单元/100 集成、typecheck、lint、build、目录保护通过。真实失败回执与账单未验收，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-a103ac136af36517)。
+**2026-09-26 失败重试浏览器续验：** 合成失败 Job 生成新的待确认卡，保留原首帧与目标，刷新后仍为 1 旧 Job/1 pending 卡；取消新卡后旧任务预留 180 分不变。修正已提交/取消请求卡仍提示“确认后才创建任务”的文案。全量 323 单元/100 集成、typecheck、lint、build、目录保护通过。真实失败回执与账单未验收，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-a103ac136af36517)。
 
 **2026-09-27 真实路径与人工复核：** 两条真实产品 Job 已由文生/首帧请求卡明确确认；用户在现有本地页面确认历史任务状态、额度与预览成功，采用后试玩与撤销成功。此前隔离浏览器覆盖旧卡失效、取消、失败新卡及参数校验；创作者接口错误脱敏由假供应商专项证明，真实供应商错误未在页面出现。技术验收条件及 E 回归已具证据，T28/T31/T32/T36 依赖未整项退出，T37 保持未完成。
 
@@ -1560,7 +1634,7 @@
 - [InfiniteInteraction/app/_components/workshop/ConversationView.tsx](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_components/workshop/ConversationView.tsx)
 - [InfiniteInteraction/app/_components/workshop/RequestCard.tsx](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_components/workshop/RequestCard.tsx)
 - [InfiniteInteraction/app/_components/workshop/GenerationComposer.tsx](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/app/_components/workshop/GenerationComposer.tsx)
-- [InfiniteInteraction/app/_components/assets/AssetStudioClient.tsx](reports/p2-p3-archive-2026-10-07.md#archived-28f05b7f0a137e79)
+- [InfiniteInteraction/app/_components/assets/AssetStudioClient.tsx](../archive/document-review-2026-12-12/recovery.md#archived-28f05b7f0a137e79)
 - [InfiniteInteraction/__tests__/e2e/workshopConversation.spec.ts](/Users/haon.hsu/Developer/VideoGame/InfiniteInteraction/__tests__/e2e/workshopConversation.spec.ts)
 
 **预计范围：** M，约 5 个文件。
@@ -1571,17 +1645,17 @@
 
 **2026-09-26 实施记录：** 服务端 job 列表现返回脱敏的冻结输入/目标快照、实际回报用量、错误代码和记账状态；工坊历史页提供全部/进行中/失败/完成/取消筛选，以及 ready 视频的私有预览。历史页现可跳转到同一 Asset 的素材库条目查看名称与使用位置；素材可重命名，生成历史引用的候选禁止归档，避免历史预览失效。页面单测覆盖筛选与跳转，真实 PostgreSQL/对象存储集成测试覆盖重命名及归档保护。仍需浏览器操作和来源删除后的历史复核，整项未完成。
 
-**2026-09-26 来源删除补验：** 历史页增加仍存在的来源场景定位，来源片段或场景删除后明确显示状态且保留候选入口；页面单测和真实 PostgreSQL 集成测试核对同一 Job、冻结来源、ready Asset、生成历史使用记录和禁止归档。全量 308 单元/84 集成、typecheck、lint、build、目录保护通过。删除后的浏览器刷新/私有预览仍待专项，T35/T36/T37 依赖未关闭，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-8dd546b45a8a634a)。
+**2026-09-26 来源删除补验：** 历史页增加仍存在的来源场景定位，来源片段或场景删除后明确显示状态且保留候选入口；页面单测和真实 PostgreSQL 集成测试核对同一 Job、冻结来源、ready Asset、生成历史使用记录和禁止归档。全量 308 单元/84 集成、typecheck、lint、build、目录保护通过。删除后的浏览器刷新/私有预览仍待专项，T35/T36/T37 依赖未关闭，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-8dd546b45a8a634a)。
 
-**2026-09-26 隔离浏览器续验：** 一次性项目先从历史定位来源场景，再以项目命令删除来源并在新浏览器页打开 r2。原 Job、删除提示、私有候选预览和素材库生成历史引用仍在；视频可解码为实际 3 秒/640×360，私有内容接口 `206`，移除被禁用。测试账号/项目/连接/素材/对象清理，固定项目/Job/Asset 残留为 0；无付费请求。完整筛选/任务数量矩阵及 T35/T36/T37 依赖仍缺，整项不勾选。详见同一[报告](reports/p2-p3-archive-2026-10-07.md#archived-8dd546b45a8a634a)。
+**2026-09-26 隔离浏览器续验：** 一次性项目先从历史定位来源场景，再以项目命令删除来源并在新浏览器页打开 r2。原 Job、删除提示、私有候选预览和素材库生成历史引用仍在；视频可解码为实际 3 秒/640×360，私有内容接口 `206`，移除被禁用。测试账号/项目/连接/素材/对象清理，固定项目/Job/Asset 残留为 0；无付费请求。完整筛选/任务数量矩阵及 T35/T36/T37 依赖仍缺，整项不勾选。详见同一[报告](../archive/document-review-2026-12-12/recovery.md#archived-8dd546b45a8a634a)。
 
-**2026-09-26 排队与取消历史续验：** 隔离浏览器中“全部/进行中”显示同一排队 Job；新开页面后仍为同一 Job。取消后“取消”筛选显示该 Job，数据库证实额度预留归零且支出为零。其余状态矩阵及 T35/T36/T37 依赖未关闭，整项不勾选。见 [专项报告](reports/p2-p3-archive-2026-10-07.md#archived-db5577be28915f4d)。
+**2026-09-26 排队与取消历史续验：** 隔离浏览器中“全部/进行中”显示同一排队 Job；新开页面后仍为同一 Job。取消后“取消”筛选显示该 Job，数据库证实额度预留归零且支出为零。其余状态矩阵及 T35/T36/T37 依赖未关闭，整项不勾选。见 [专项报告](../archive/document-review-2026-12-12/recovery.md#archived-db5577be28915f4d)。
 
-**2026-09-26 额度明细修复：** 历史页原先把排队取消的全额释放笼统称为“已记账”；现在按 Job 用量事件分别显示结算与释放金额。此时成功任务仍按内部报价上限结算，随后已按 [成功账单修正](reports/p2-p3-archive-2026-10-07.md#archived-f62f58ff719a5902)改为保留预留至真实账单对账。真实 PostgreSQL 核对排队取消 0/120 分、管理员按回执处理失败任务 30/90 分；组件测试覆盖未知提交仍待核对。全量 311 单元/86 集成及 typecheck、lint、build、目录保护通过。浏览器和完整状态矩阵仍待复核，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-b00c9ca7e87b807a)。
+**2026-09-26 额度明细修复：** 历史页原先把排队取消的全额释放笼统称为“已记账”；现在按 Job 用量事件分别显示结算与释放金额。此时成功任务仍按内部报价上限结算，随后已按 [成功账单修正](../archive/document-review-2026-12-12/recovery.md#archived-f62f58ff719a5902)改为保留预留至真实账单对账。真实 PostgreSQL 核对排队取消 0/120 分、管理员按回执处理失败任务 30/90 分；组件测试覆盖未知提交仍待核对。全量 311 单元/86 集成及 typecheck、lint、build、目录保护通过。浏览器和完整状态矩阵仍待复核，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-b00c9ca7e87b807a)。
 
-**2026-09-26 六状态浏览器续验：** 一次性项目中六个合成 Job 覆盖排队、运行、提交待核实、成功、失败和取消；“全部/进行中/失败/完成/取消”分别显示 6/3/1/1/1 条。新页面打开后 ID 和额度明细保持；取消 0/120 分、失败 30/90 分、成功内部上限 120/0 分，未知/运行中仍预留待核对。一次性数据残留 0，供应商开关关闭。`submitting`/`ingesting`/`cancel_requested` 浏览器状态、真实回执及前置依赖未关闭，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-966d97b7d5ecd589)。
+**2026-09-26 六状态浏览器续验：** 一次性项目中六个合成 Job 覆盖排队、运行、提交待核实、成功、失败和取消；“全部/进行中/失败/完成/取消”分别显示 6/3/1/1/1 条。新页面打开后 ID 和额度明细保持；取消 0/120 分、失败 30/90 分、成功内部上限 120/0 分，未知/运行中仍预留待核对。一次性数据残留 0，供应商开关关闭。`submitting`/`ingesting`/`cancel_requested` 浏览器状态、真实回执及前置依赖未关闭，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-966d97b7d5ecd589)。
 
-**2026-09-26 三种中间状态续验：** 隔离浏览器核对 `submitting`、`ingesting`、`cancel_requested` 的标签、进行中筛选、额度预留和刷新后原 Job 身份；修正入库与取消待确认的阶段说明。全量 320 单元/99 集成、typecheck、lint、build、受保护目录检查通过。合成数据已清理，无供应商请求。真实回执和 T35/T36/T37 前置依赖仍缺，T38 不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-051315c5d2f2a952)。
+**2026-09-26 三种中间状态续验：** 隔离浏览器核对 `submitting`、`ingesting`、`cancel_requested` 的标签、进行中筛选、额度预留和刷新后原 Job 身份；修正入库与取消待确认的阶段说明。全量 320 单元/99 集成、typecheck、lint、build、受保护目录检查通过。合成数据已清理，无供应商请求。真实回执和 T35/T36/T37 前置依赖仍缺，T38 不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-051315c5d2f2a952)。
 
 **2026-09-27 真实页面人工复核：** 用户在本地现有两条真实视频任务中确认历史任务状态、额度和预览均成功；采用后试玩与撤销成功。此前隔离浏览器覆盖全状态筛选、来源删除、重命名/使用记录及刷新，PostgreSQL 覆盖读取权限。技术验收条件与 E/I 验证可判通过；T35/T36/T37 依赖未整项退出，T38 保持未完成。
 
@@ -1618,7 +1692,7 @@
 
 **2026-09-26 实施记录：** 已为项目命令增加 `generation.insert`，服务端在项目事务中校验 job 成功、结果 Asset ready/同项目、实际时长和目标场景，并复用 NodeTimeline 插入。工坊提供场景与实际秒数的显式确认；生成成功本身不更改工程。PostgreSQL/对象存储集成测试验证同一 commandId 重传、再次主动插入、撤销后素材保留、非 ready 和跨项目拒绝；组件测试验证不会在作者确认前采用。仍需浏览器全路径与冲突恢复验收，整项未完成。
 
-**2026-09-26 重复主动插入浏览器补验：** 项目范围的 ready 候选在作者采用前未改工程；第一次明确选择空场景 0 秒插入到 r2，第二次对同一 Job 明确选择该场景 3 秒再次插入到 r3。两个不同 clipId 引用同一 Asset，素材使用记录有两处；Job 与合成额度不变。指定 I/E 行为已有证据，但 T35/T38 依赖未关闭，整项仍不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-9d53a5b99bd62fc2)。
+**2026-09-26 重复主动插入浏览器补验：** 项目范围的 ready 候选在作者采用前未改工程；第一次明确选择空场景 0 秒插入到 r2，第二次对同一 Job 明确选择该场景 3 秒再次插入到 r3。两个不同 clipId 引用同一 Asset，素材使用记录有两处；Job 与合成额度不变。指定 I/E 行为已有证据，但 T35/T38 依赖未关闭，整项仍不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-9d53a5b99bd62fc2)。
 
 **说明：** 从工坊候选发起项目命令，显示当前目标场景与插入位置，复用素材/时间线插入能力。
 
@@ -1659,17 +1733,17 @@
 
 **2026-09-26 实施记录：** 已新增 `generation.replace` 项目命令：服务端要求成功且 ready 的同项目结果，并对目标片段完整快照做过期检查；相容替换保留 clipId、时间线起点、占用长度和原播放速度，改从新素材 0 秒播放。新素材不足时默认拒绝，只有作者明确勾选缩短才缩短片段，不移动后续片段。工坊显示旧/新时长及缩短区间重叠的互动窗口。替换后，对关联互动和重叠的固定区域点击写入持久“待核对位置”标记；剪辑器可查看并手动清除，作品检查将其作为警告，关联互动超出媒体时长则报错。集成测试覆盖持久化、清除、撤销与未受影响互动。尚未验证浏览器完整操作，整项未完成。
 
-**2026-09-26 浏览器补验：** 6 秒原片/3 秒候选的替换表单显示时长与 1 个受影响互动，未勾选缩短时提交禁用。隔离浏览器连接在重新载入后不稳定，成功替换与互动标记操作仍待完成；见 [补验报告](reports/p2-p3-archive-2026-10-07.md#archived-6f5403c050b85440)。
+**2026-09-26 浏览器补验：** 6 秒原片/3 秒候选的替换表单显示时长与 1 个受影响互动，未勾选缩短时提交禁用。隔离浏览器连接在重新载入后不稳定，成功替换与互动标记操作仍待完成；见 [补验报告](../archive/document-review-2026-12-12/recovery.md#archived-6f5403c050b85440)。
 
-**2026-09-26 完整短片路径续验：** 隔离浏览器中 6 秒原片/3 秒候选经目标冲突 409、显式重新选择与再次缩短确认后成功替换；剪辑器显示待核对互动，手动清除、撤销两次、重做两次及 DB 片段/Job/额度均核对。仅覆盖一个相关互动，兼容长度与无关互动浏览器对照仍缺。详见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-d60bd817fe3e6b98)。
+**2026-09-26 完整短片路径续验：** 隔离浏览器中 6 秒原片/3 秒候选经目标冲突 409、显式重新选择与再次缩短确认后成功替换；剪辑器显示待核对互动，手动清除、撤销两次、重做两次及 DB 片段/Job/额度均核对。仅覆盖一个相关互动，兼容长度与无关互动浏览器对照仍缺。详见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-d60bd817fe3e6b98)。
 
-**2026-09-26 相容长度对照：** 隔离浏览器用 3 秒原片与 6 秒合成候选完成替换，持久结果保留 clipId、起点、3 秒占用长度和播放速度，源入点为 0；相关固定区域互动显示待核对，6 秒处的无关互动没有标记，原片和候选仍在素材库。故事出口与真实时间越界尚未专项核对，整项仍未完成。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-37b7b049ad521ac2)。
+**2026-09-26 相容长度对照：** 隔离浏览器用 3 秒原片与 6 秒合成候选完成替换，持久结果保留 clipId、起点、3 秒占用长度和播放速度，源入点为 0；相关固定区域互动显示待核对，6 秒处的无关互动没有标记，原片和候选仍在素材库。故事出口与真实时间越界尚未专项核对，整项仍未完成。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-37b7b049ad521ac2)。
 
-**2026-09-26 出口与时间边界补验：** 相容替换的真实项目命令保留默认故事出口的连线 ID、sourceHandle 和结局目标；作品检查补齐关联互动早于媒体起点、晚于终点以及关联媒体不可用三种硬错误。全量 306 单元/83 集成、typecheck、lint、build、目录保护通过。浏览器“仅保留素材”和完整影响预览及 T39 依赖未关闭；见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-c1c1e6040a7e871f)。
+**2026-09-26 出口与时间边界补验：** 相容替换的真实项目命令保留默认故事出口的连线 ID、sourceHandle 和结局目标；作品检查补齐关联互动早于媒体起点、晚于终点以及关联媒体不可用三种硬错误。全量 306 单元/83 集成、typecheck、lint、build、目录保护通过。浏览器“仅保留素材”和完整影响预览及 T39 依赖未关闭；见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-c1c1e6040a7e871f)。
 
-**2026-09-26 影响预览修复：** 工坊替换表单与服务端持久标记共用相关互动判定；相容替换也预告待核对区域，过短替换把位置核对与关联互动越过新视频终点分开提示，不再把普通选择误算为区域影响。全量 307 单元/83 集成、typecheck、lint、build、目录保护通过。新增预览文案仍待浏览器专项复核；T39 依赖未关闭，整项不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-59480d1410ee7e31)。
+**2026-09-26 影响预览修复：** 工坊替换表单与服务端持久标记共用相关互动判定；相容替换也预告待核对区域，过短替换把位置核对与关联互动越过新视频终点分开提示，不再把普通选择误算为区域影响。全量 307 单元/83 集成、typecheck、lint、build、目录保护通过。新增预览文案仍待浏览器专项复核；T39 依赖未关闭，整项不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-59480d1410ee7e31)。
 
-**2026-09-26 影响预览浏览器复核：** 隔离项目中 A 相容替换只列相关区域，无缩短确认；B 过短替换分列位置核对和关联互动越过新终点，无关普通点击未误报，缩短确认按钮门槛正确。点击“仅保留为素材”后工程 revision、片段和互动标记不变。结合此前成功替换/撤销浏览器路径及完整回归，T40 指定 U/E 条件已有证据；T39 依赖仍未关闭。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-0df8573cccbdceae)。
+**2026-09-26 影响预览浏览器复核：** 隔离项目中 A 相容替换只列相关区域，无缩短确认；B 过短替换分列位置核对和关联互动越过新终点，无关普通点击未误报，缩短确认按钮门槛正确。点击“仅保留为素材”后工程 revision、片段和互动标记不变。结合此前成功替换/撤销浏览器路径及完整回归，T40 指定 U/E 条件已有证据；T39 依赖仍未关闭。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-0df8573cccbdceae)。
 
 **说明：** 提供旧/新媒体时长对比与显式调整，保留片段身份和出口，计算受影响互动。
 
@@ -1702,19 +1776,19 @@
 
 - [x] **任务完成**
 
-**2026-09-26 A/B 范围浏览器补验：** 隔离合成 Job 固定来源 A，运行中作者在 B 剪辑器加入视频并保存 r2；候选就绪后作者明确插入 A 至 r3，B 保留。撤销 r4 只移除 A，重做 r5 恢复同一素材；Job/ready Asset 和 120 分合成预留均不被改写。测试项目/账号/媒体清理计数为零，未调用供应商。结合此前目标删除、无关 revision 和旧媒体恢复的 I/E 证据，本任务指定 I/E 验证已补齐；依赖 T39/T40 尚未整项关闭，T41 保持未勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-b62cd5458763b06c)。
+**2026-09-26 A/B 范围浏览器补验：** 隔离合成 Job 固定来源 A，运行中作者在 B 剪辑器加入视频并保存 r2；候选就绪后作者明确插入 A 至 r3，B 保留。撤销 r4 只移除 A，重做 r5 恢复同一素材；Job/ready Asset 和 120 分合成预留均不被改写。测试项目/账号/媒体清理计数为零，未调用供应商。结合此前目标删除、无关 revision 和旧媒体恢复的 I/E 证据，本任务指定 I/E 验证已补齐；依赖 T39/T40 尚未整项关闭，T41 保持未勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-b62cd5458763b06c)。
 
 **2026-09-26 实施记录：** 替换命令同时核对目标片段与作者打开确认表单时看到的整条目标场景时间线；表单保存该快照，页面收到新项目状态也不会悄悄替换作者已确认的目标。PostgreSQL 集成测试覆盖目标场景其他片段变化、目标片段删除、无关场景 revision 变化、撤销/重做后结果 Asset/Job/预算不变；组件测试覆盖表单快照冻结。另已验证替换后原视频素材被移除时，撤销以 `ASSET_UNAVAILABLE` 拒绝且工程 revision 不变。跨标签重新选择、浏览器完整采用及反馈仍需验收，整项未完成。
 
-**2026-09-26 浏览器补验：** 表单开启时另一进程修改目标，旧表单提交返回 409；持久工程仍保留原片，生成候选和额度不变。重新载入后重新选择及成功采用未通过浏览器复验；见 [补验报告](reports/p2-p3-archive-2026-10-07.md#archived-6f5403c050b85440)。
+**2026-09-26 浏览器补验：** 表单开启时另一进程修改目标，旧表单提交返回 409；持久工程仍保留原片，生成候选和额度不变。重新载入后重新选择及成功采用未通过浏览器复验；见 [补验报告](../archive/document-review-2026-12-12/recovery.md#archived-6f5403c050b85440)。
 
-**2026-09-26 目标变化恢复补强：** 项目重新载入后，已打开的替换表单会识别目标片段/场景时间线变化，禁用旧提交；显式重新选择才取新快照，目标删除可选择别的片段或保留素材。工作台重新载入改为页面内确认。隔离浏览器制造旧页 r1 与另一进程 r2 冲突，409 后取消/确认重新载入均符合预期，数据库未写入旧页修改。该样例没有 ready Job，完整重新替换和互动核对仍待浏览器验收。详见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-60d1958faac4bf65)。
+**2026-09-26 目标变化恢复补强：** 项目重新载入后，已打开的替换表单会识别目标片段/场景时间线变化，禁用旧提交；显式重新选择才取新快照，目标删除可选择别的片段或保留素材。工作台重新载入改为页面内确认。隔离浏览器制造旧页 r1 与另一进程 r2 冲突，409 后取消/确认重新载入均符合预期，数据库未写入旧页修改。该样例没有 ready Job，完整重新替换和互动核对仍待浏览器验收。详见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-60d1958faac4bf65)。
 
-**2026-09-26 候选采用续验：** 同一隔离候选实际经历 409、重新载入、显式重选、成功短片替换、互动标记清除、两次撤销及两次重做；Job、素材与合成额度保持独立。目标删除/无关场景变化仅有组件和集成证据，仍待浏览器专项。见 [完整短片路径报告](reports/p2-p3-archive-2026-10-07.md#archived-d60bd817fe3e6b98)。
+**2026-09-26 候选采用续验：** 同一隔离候选实际经历 409、重新载入、显式重选、成功短片替换、互动标记清除、两次撤销及两次重做；Job、素材与合成额度保持独立。目标删除/无关场景变化仅有组件和集成证据，仍待浏览器专项。见 [完整短片路径报告](../archive/document-review-2026-12-12/recovery.md#archived-d60bd817fe3e6b98)。
 
-**2026-09-26 无关 revision 浏览器对照：** 工坊 r2 打开相容替换表单后，另一进程只新增无关场景至 r3。旧页提交被 409 拒绝；页面内重新载入后仍选择原片，目标时间线未变，不要求重新选择，直接确认到 r4。候选 Job 和合成额度不受采用命令影响。目标删除后改选仍待浏览器专项；详见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-37b7b049ad521ac2)。
+**2026-09-26 无关 revision 浏览器对照：** 工坊 r2 打开相容替换表单后，另一进程只新增无关场景至 r3。旧页提交被 409 拒绝；页面内重新载入后仍选择原片，目标时间线未变，不要求重新选择，直接确认到 r4。候选 Job 和合成额度不受采用命令影响。目标删除后改选仍待浏览器专项；详见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-37b7b049ad521ac2)。
 
-**2026-09-26 删除目标浏览器对照：** 另一进程删除原目标 A 后，旧表单 409，重新载入显示禁用旧目标与确认按钮；作者显式改选 B 后成功替换，只修改 B。再次删除最后一个目标后，旧页仍 409，重新载入可点“仅保留为素材”；工程 revision 不变，候选 Job、素材与合成额度保持。详见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-cbbefba501926584)。T39/T40 依赖及完整阶段验收仍未关闭。
+**2026-09-26 删除目标浏览器对照：** 另一进程删除原目标 A 后，旧表单 409，重新载入显示禁用旧目标与确认按钮；作者显式改选 B 后成功替换，只修改 B。再次删除最后一个目标后，旧页仍 409，重新载入可点“仅保留为素材”；工程 revision 不变，候选 Job、素材与合成额度保持。详见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-cbbefba501926584)。T39/T40 依赖及完整阶段验收仍未关闭。
 
 **说明：** 补齐目标指纹检查、无关 revision 变化重校验与采用撤销，覆盖生成期间继续编辑。
 
@@ -1747,15 +1821,15 @@
 
 - [x] **任务完成**
 
-**2026-09-26 本地全链路补验：** 使用假供应商、真实 PostgreSQL/私有对象存储及媒体探测，文字与项目私有首帧各走完确认、提交、查询、入库、ready 历史和明确插入。每条仅一笔提交及结算；全量 289 单元/81 集成测试通过。见 [本地全链路报告](reports/p2-p3-archive-2026-10-07.md#archived-7b48e3265216bfa7)。真实供应商经产品链路的文生/图生视频仍未授权或验收，本任务保持未完成。
+**2026-09-26 本地全链路补验：** 使用假供应商、真实 PostgreSQL/私有对象存储及媒体探测，文字与项目私有首帧各走完确认、提交、查询、入库、ready 历史和明确插入。每条仅一笔提交及结算；全量 289 单元/81 集成测试通过。见 [本地全链路报告](../archive/document-review-2026-12-12/recovery.md#archived-7b48e3265216bfa7)。真实供应商经产品链路的文生/图生视频仍未授权或验收，本任务保持未完成。
 
-**2026-09-26 既有真实视频本地回放：** 将唯一已授权生成并保存的 5.167 秒原始文件注入隔离任务的结果下载响应，正式入库 Worker 得到 ready 私有素材；作者内容 Range 返回 206，显式插入后片段引用该素材。未访问供应商或新计费。可选定向集成 1/1 通过；常规全量 323 单元/100 集成（可选项跳过）、typecheck、lint、build、目录保护通过。产品真实提交/下载、首帧和账单仍缺，T42 不勾选。见 [报告](reports/p2-p3-archive-2026-10-07.md#archived-bb5a4ccd7971cd9d)。
+**2026-09-26 既有真实视频本地回放：** 将唯一已授权生成并保存的 5.167 秒原始文件注入隔离任务的结果下载响应，正式入库 Worker 得到 ready 私有素材；作者内容 Range 返回 206，显式插入后片段引用该素材。未访问供应商或新计费。可选定向集成 1/1 通过；常规全量 323 单元/100 集成（可选项跳过）、typecheck、lint、build、目录保护通过。产品真实提交/下载、首帧和账单仍缺，T42 不勾选。见 [报告](../archive/document-review-2026-12-12/recovery.md#archived-bb5a4ccd7971cd9d)。
 
 **2026-09-26 新预算：** 用户授权本轮 MiniMax-H3 768P 总花费不超过人民币 5 元，不限制条数或时长；用户给出的价格为每秒 0.25 元、画幅比例不影响计费。先计划本地文生与首帧各 5 秒，预计合计 2.50 元；每笔提交只执行一次并记录，核对实际费用后才继续。超出 5 元必须先说明理由并另行申请。
 
-**2026-09-26 本地真实闭环：** 文生与合成首帧各一条 5 秒请求均由产品持久 Job 各提交 1 次，供应商成功后经正式查询/私有入库/浏览器播放/场景插入，并以真实候选完成替换和撤销。用户明确要求按 0.25 元/秒自行计算，不依赖金额回执；合计 2.50 元、余量 2.50 元。产品账本仍预留 250 分、尚未最终结算，不伪造账单。OrbStack 两次无响应后仅按既有 task ID 续查，未重发 POST。323 单元、100 集成（1 可选跳过）、typecheck、lint、build、目录保护通过。详见 [真实链路报告](reports/m2-live-generation-2026-09-26.md)；T42 与 M2 尚未整项关闭。
+**2026-09-26 本地真实闭环：** 文生与合成首帧各一条 5 秒请求均由产品持久 Job 各提交 1 次，供应商成功后经正式查询/私有入库/浏览器播放/场景插入，并以真实候选完成替换和撤销。用户明确要求按 0.25 元/秒自行计算，不依赖金额回执；合计 2.50 元、余量 2.50 元。产品账本仍预留 250 分、尚未最终结算，不伪造账单。OrbStack 两次无响应后仅按既有 task ID 续查，未重发 POST。323 单元、100 集成（1 可选跳过）、typecheck、lint、build、目录保护通过。详见 [真实链路报告](../archive/document-review-2026-12-12/recovery.md#m2-live-generation-2026-09-26)；T42 与 M2 尚未整项关闭。
 
-**2026-09-27 账本补验：** 原两条真实 Job 已按 `approved_ceiling` 内部依据各记入 125 分、预留归零；供应商实扣仍未知，不以本次计算值冒充回执。T42 真实任务/媒体/恢复证据已形成，但前置 T25–T41 的本地验收和工坊试玩尚未全部关闭，T42 保持未完成。见 [真实链路报告](reports/m2-live-generation-2026-09-26.md)。
+**2026-09-27 账本补验：** 原两条真实 Job 已按 `approved_ceiling` 内部依据各记入 125 分、预留归零；供应商实扣仍未知，不以本次计算值冒充回执。T42 真实任务/媒体/恢复证据已形成，但前置 T25–T41 的本地验收和工坊试玩尚未全部关闭，T42 保持未完成。见 [真实链路报告](../archive/document-review-2026-12-12/recovery.md#m2-live-generation-2026-09-26)。
 
 **2026-09-27 人工试玩与安全补验：** 用户在保留的本地真实任务页面确认历史状态/额度/预览、采用后试玩及撤销均成功。用户第 3 项答复为成功，但进一步确认其间并未实际出现供应商错误，不能记作错误页面实测；隔离假供应商错误通过创作者任务 GET 的脱敏专项。真实 taskId、供应商未返回 usage 秒数、耗时含本机停顿、恢复与不支持取消均在真实链路报告中明示；故障注入和真实付费冒烟分开。T42 指定 R/I/E 条件已有证据，但前置整项与检查点未全部退出，仍不勾选。
 
@@ -1789,7 +1863,7 @@
 - [x] 上述任务的依赖与验收条件已满足，相关自动化和主操作路径有实际证据。
 - [x] 本检查点有代码变更时：相关测试通过，lint/build 通过；本次仅文档收口，复核既有产物。
 - [x] 记录存量失败、新回归、外部阻塞；授权费率内部账本与供应商实扣分开、真实错误/未知账单样例缺口明确。
-- [x] 用户已签收 M2 本地阶段；退出演示与 AC 证据见 [收口报告](reports/m2-task-closure-2026-09-27.md)，保留真实未知提交/失败账单样例及供应商错误页面的证据边界。
+- [x] 用户已签收 M2 本地阶段；退出演示与 AC 证据见 [收口报告](../archive/document-review-2026-12-12/recovery.md#m2-task-closure-2026-09-27)，保留真实未知提交/失败账单样例及供应商错误页面的证据边界。
 
 ### S1 · 多文件设定库与图片生成（承接 M2；实施与验收中）
 
@@ -2699,6 +2773,8 @@
 
 ### M5 · 创作者验证
 
+**2026-11-04 首期签收：** 首期开发创作者验证已通过，依据为用户在本对话的明确确认；相关“雨夜档案室”功能演示和录制核对见本页“当前进展”。以下 T58–T60 保留原多人对照研究条件；本次人工签收不代替参与者记录、对照指标或生产验收。
+
 ## Task 58：锁定创作者对照验证方案
 
 - [ ] **任务完成**
@@ -2947,7 +3023,7 @@ T57 汇总本地验收，T63 汇总生产验收，但不能代替以下任务的
 - [x] 修复并复验 JSON/不支持参数/未启用默认配置的字段错误定位。
 - [x] 唯一授权视频已生成、下载、解码并抽帧；授权失效。实际时长 5.167 秒，精确 5 秒要求存在供应商偏差，见报告。
 
-详细证据：[兔子测试验收](reports/tuzi-acceptance-2026-09-23.md)。整项任务状态不因部分通过而勾选。
+详细证据：[兔子测试验收](../archive/document-review-2026-12-12/recovery.md#tuzi-acceptance-2026-09-23)。整项任务状态不因部分通过而勾选。
 
 ## 2026-09-27：M2 后工坊输入区增量 W01–W06
 
@@ -3147,3 +3223,83 @@ J 验收证据及统一清单：[J01–J04 报告](reports/model-config-j01-j04-
 2026-10-05 RH04a 完成：524 单元、185 集成通过（1 既有跳过），类型/Lint/构建/85,161 文件保护检查通过；隔离浏览器只有 1 张既有测试卡、0 个生成任务、0 笔流水，未调用真实供应商。参数与协议对齐不代表已解除价格阻断，详见 [RH 报告](reports/runninghub-minimax-h3-2026-10-04.md#2026-10-05rh04a-参数对齐与模拟验收)。
 
 2026-10-06 RH04b 完成：528 单元、185 集成通过（1 既有跳过），类型/Lint/构建/85,161 文件保护检查通过；隔离浏览器确认 768P/5 秒为 ¥2.4，2K/15 秒为 ¥11.55，且无任务、预算账户、流水或真实供应商请求。
+
+## MCP01–MCP06：外部 Agent MCP（2026-10-11 独立增量）
+
+- [x] MCP01 协议与鉴权：官方 TypeScript SDK、Streamable HTTP、用户级 Bearer Token、Host/Origin/HTTPS/大小与账号级限流。
+- [x] MCP02 读取与文件：项目、场景、素材、设定读取，摘要校验上传，私有素材/导出通道和受限图片/视频帧/音频检查。
+- [x] MCP03 审批与编辑：不可变提案、网页登录批准/拒绝/执行、稳定 ID、revision/素材版本冲突、幂等回执，以及场景/剪辑/四类互动/设定/历史操作编译。
+- [x] MCP04 生成闭环：模型目录、预估、请求准备、批准后排队、查询/取消/入库恢复及生成视频采用；未发起真实付费调用。
+- [x] MCP05 验证与交付：结构/发布预检、有界 runtime 模拟、私有试玩定位、固定版本、发布提案/构建重试与私有工程导出。
+- [x] MCP06 机器验收：typecheck、Lint、531 单元、187 集成（1 个既有可选用例跳过）、生产构建、官方客户端 HTTP 握手/33 工具发现/调用、桌面浏览器连接入口、本机 Codex Agent 审批执行闭环均通过。
+- [ ] MCP 人工与生产验收：用户体验签收、目标域名 HTTPS/Origin/Token 运维、生产部署及真实付费生成另行执行，不由本地机器结果代签。
+
+规格：[12](../docs/specs/12-external-agent-mcp-implementation.md)、[13](../docs/specs/13-external-agent-mcp-api.md)；证据：[MCP 实施报告](reports/mcp-implementation-2026-10-11.md)。
+
+
+## 2026-10-22：旧生成任务并发恢复
+
+- [x] 明确拒绝收尾、未知任务维护解除占用、统一并发计数及回归检查。
+- [x] 真实旧 F0 保留 unknown 审计，解除唯一槽位占用；新 F0 已通过网页审批并经 MCP 排队。
+- [ ] 雨夜档案室四帧三视频素材、连续性及玩法最终验收。
+
+2026-10-23补充：四张图片已目视验收；V1四次额度用尽仍存在末段回退。V2/V3各两次提交被拒绝，最新HTTP403诊断为余额或配额；停止模型调用，分别保留两次。r4五场景私有玩法预览、结构检查、三路径模拟及网页玩法已完成，V2/V3明确为待生成静帧，整体未通过。572单元、238隔离集成通过及1既有跳过，类型/Lint/build通过；待供应商恢复额度后继续。
+
+证据：[修复报告](reports/generation-concurrency-repair-2026-10-22.md)。
+
+## DG01–DG03：AI 工坊一次点击直接生成（2026-10-27）
+
+- [x] DG01 前台流程：点击“生成”立即创建任务；新流程不展示检查、编辑或二次确认请求卡。
+- [x] DG02 服务端一致性：消息、快照和任务原子创建；相同消息／请求／启动标识重试只返回一个任务。
+- [x] DG03 验收收口：类型、Lint、构建、18 项工坊单元和 38 项通用模型集成通过；浏览器复验旧入口均为 0，新生成入口与任务状态文案正确。
+
+旧待确认卡和确认接口仅保留历史兼容，不作为新工坊入口。规格：[16](../docs/specs/16-workshop-direct-generation.md)；证据：[DG 验收报告](../archive/document-review-2026-12-12/recovery.md#workshop-direct-generation-2026-10-27)。
+
+## WUI01：AI 工坊 UI 整理（2026-11-05）
+
+- [x] 参考即梦创作页整理输入区、参数栏、任务状态和历史层级，保留现有业务功能。
+- [x] 长描述展开／收起、生成详情折叠、弹层 Esc 和焦点返回，补充交互回归测试。
+- [x] 595 单元、255 集成通过（1 项既有跳过），类型、Lint、构建通过；桌面及窄屏浏览器检查完成。
+
+证据：[工坊 UI 验收记录](../archive/document-review-2026-12-12/recovery.md#workshop-ui-2026-11-05)。未调用真实模型，未提交 Git。
+
+## UUI01：非故事模块共享 UI（2026-11-05）
+
+- [x] 共享组件、Lucide 规格、深色橙色主题与 Portal 作用域隔离。
+- [x] 公共框架及非故事模块迁移，保留故事／时间线／播放器／用户作品内容。
+- [x] 素材输入与确认弹窗、发布确认、失败保留、焦点回归、重复提交及离开取消回归。
+- [x] 605 单元、255 集成通过（1 项既有跳过），类型／Lint／构建通过；四断点、保护文件与浏览器隔离检查通过。
+
+证据：[共享 UI 验收记录](../archive/document-review-2026-12-12/recovery.md#ui-unification-2026-11-05)。未发起真实生成或公开发布，未提交 Git。
+
+## UUI02：衍生表单与剪辑外围补齐（2026-11-05）
+
+- [x] 新建设定分类／素材选择／上传、导入补齐文件、成就效果和遗留表单统一。
+- [x] 场景资料、剪辑工具栏、视频／玩法属性、样式浮层及窄屏布局统一。
+- [x] 保留故事画布卡片、作品矩形与渲染、时间线状态逻辑；补充 IME、焦点与分类回归。
+- [x] 609 单元、255 集成通过（1 项既有跳过），类型／Lint／构建及四断点检查完成。
+
+证据：[UUI02 报告](../archive/document-review-2026-12-12/recovery.md#ui-followup-2026-11-05)。未触发真实生成／发布，未提交 Git。
+
+## MCP19 完成审计（2026-11-05）
+
+- [x] 成就/组件读写、实例挂载、互动样式与效果、共享文字渲染、模拟断言基础闭环。
+- [x] 本地双结局示例及真实播放器成功/超时/重开、390px 覆盖层检查。
+- [x] HTTP 39 工具发现、模拟供应商工坊生成与参考图选择闭环、生产构建。
+- [x] 新增操作分页、历史与全部负向契约覆盖审计。
+- [x] 四类设定的 MCP 关联读写覆盖。
+- [x] 数值边界、交付往返/发布播放器测试覆盖逐项审计。
+- [x] 最新全量门禁与全部交付文档收口。详见 reports/mcp19-2026-11-05.md。
+
+### 2026-11-08 布局改造
+- [x] Sidebar 保存状态与撤销重做迁移；移除展示性署名。
+- [x] 画布竖向工具、原生点阵、平移与组合键缩放。
+- [x] 统一结果墙、历史请求兼容、比例排列与渐进加载。
+- [x] Radix 大预览详情、原有任务操作与紧凑输入区。
+- [x] 四档宽度截图、隔离比例样例、类型／Lint／单元／集成／构建验收。
+
+### MCP19 补充回归（2026-11-08）
+- [x] 按真实 source/output 统计覆盖，避免同目标出口合并和结局伪边。
+- [x] 规范化成就前后状态，去除未变化指标。
+- [x] 默认/显式/重置有效样式与实际播放器、编辑预览 computed style 对照。
+- [x] 隔离协议测试、真实 r35 只读复验、门禁与接口文档更新；范围见 reports/mcp19-regression-2026-11-08.md。

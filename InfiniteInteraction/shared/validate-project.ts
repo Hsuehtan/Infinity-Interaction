@@ -1,3 +1,7 @@
+import {missingResources} from './component';
+import {temporalDiagnostics} from './temporal';
+import {activityReferences,activitySchema,activityAssets} from './activity';
+import { achievementSystemSchema, emptyAchievements, componentAchievementIds, componentAssetIds, achievementActionsSchema, type AchievementSystem } from './achievements';
 import type { OpenFMVAsset, OpenFMVGraph, TimelineInteractionClip } from '../app/_types';
 import { getNodeOutputs } from '../app/_utils/timelineOutputEdges';
 export type ProjectIssue = { code:string; message:string; nodeId?:string; clipId?:string; severity:'error'|'warning' };
@@ -13,13 +17,23 @@ export function reachableNodeIds(graph: OpenFMVGraph, entryNodeId?: string | nul
   }
   return reachable;
 }
-export function validateProject(graph: OpenFMVGraph, assets: OpenFMVAsset[], entryNodeId?:string|null): ProjectIssue[] {
+export function validateProject(graph: OpenFMVGraph, assets: OpenFMVAsset[], entryNodeId?:string|null, achievementSystem?:AchievementSystem): ProjectIssue[] {
   const issues:ProjectIssue[] = [];
+  const system=achievementSystem??emptyAchievements();
+  const parsedSystem=achievementSystemSchema.safeParse({version:system.version,definitions:system.definitions,components:system.components});
+  if(!parsedSystem.success)return parsedSystem.error.issues.map(issue=>({code:'ACHIEVEMENT_SCHEMA',severity:'error' as const,message:`成就配置 ${issue.path.join('.')}: ${issue.message}`}));
+  const definitionIds=new Set(system.definitions.map(d=>d.id));
+  if(definitionIds.size!==system.definitions.length||new Set(system.components.map(c=>c.id)).size!==system.components.length)issues.push({code:'ACHIEVEMENT_DUPLICATE',severity:'error',message:'成就或组件身份重复。'});
+  for(const component of system.components){
+    if(componentAchievementIds(component).some(id=>!definitionIds.has(id)))issues.push({code:'ACHIEVEMENT_BINDING',severity:'error',message:`组件 ${component.name} 引用不存在的成就。`});
+    if(componentAssetIds(component).some(id=>!assets.some(asset=>asset.id===id&&asset.metadata?.mime==='image/svg+xml')))issues.push({code:'ACHIEVEMENT_ASSET',severity:'error',message:`组件 ${component.name} 的 SVG 素材不可用。`});
+  }
   const nodes = new Map(graph.nodes.map(n=>[n.id,n])), ready = new Map(assets.map(a=>[a.id,a]));
   const starts = graph.nodes.filter(n=>n.type==='start');
   const entry = entryNodeId ? nodes.get(entryNodeId) : starts[0];
-  if (!entry || (!entryNodeId && starts.length!==1)) return [{code:'ENTRY',message:'作品需要一个明确的开始场景。',severity:'error'}];
+  if (!entry || (!entryNodeId && starts.length!==1)) return [...issues,{code:'ENTRY',message:'作品需要一个明确的开始场景。',severity:'error'}];
   const reachable = reachableNodeIds(graph, entry.id);
+  issues.push(...activityReferences(entryNodeId ? graph.nodes : graph.nodes.filter(n=>reachable.has(n.id)),true).filter(issue=>reachable.has(issue.nodeId)));
   for (const id of reachable) {
     const node=nodes.get(id)!; const title=node.data.title || '未命名场景';
     const add=(code:string,message:string,clipId?:string,severity:'error'|'warning'='error')=>issues.push({code,message:`${title}：${message}`,nodeId:id,clipId,severity});
@@ -30,8 +44,35 @@ export function validateProject(graph: OpenFMVGraph, assets: OpenFMVAsset[], ent
     if (node.data.timeline && (!Number.isFinite(duration) || duration! < 0)) add('TIME', '场景时长无效。');
     for(const clip of clips) {
       if (!Number.isFinite(clip.startTime) || clip.startTime < 0 || !Number.isFinite(clip.duration) || clip.duration <= 0 || clip.startTime + clip.duration > (duration ?? 0) + 0.001) add('TIME', '片段时间超出场景范围。', clip.id);
-      if(clip.type!=='button') { if(!clip.assetId || !ready.has(clip.assetId)) add('ASSET','片段引用的素材不可用。',clip.id); }
+      if(clip.type==='achievement') {
+        const component=system.components.find(c=>c.id===clip.componentId);
+        if(!component)add('COMPONENT','成就组件不存在。',clip.id);
+        else {
+          if(componentAchievementIds(component).some(id=>!system.definitions.some(d=>d.id===id)))add('ACHIEVEMENT','组件的成就绑定已失效。',clip.id);
+          if(componentAssetIds(component).some(id=>!ready.has(id)||ready.get(id)?.metadata?.mime!=='image/svg+xml'))add('ASSET','组件的 SVG 素材不可用。',clip.id);
+        }
+      } else if(clip.type!=='button') { if(!clip.assetId || !ready.has(clip.assetId)) add('ASSET','片段引用的素材不可用。',clip.id); }
       else {
+        if(clip.activity){
+          const parsed=activitySchema.safeParse(clip.activity);
+          if(!parsed.success)for(const issue of parsed.error.issues)add('ACTIVITY',issue.path.join('.')+' '+issue.message,clip.id);
+          else {
+            const a=parsed.data;
+            for(const item of activityAssets(a))if(ready.get(item.id)?.type!==item.type)add('ACTIVITY_ASSET','互动素材不可用 '+item.id,clip.id);
+            if(a.effects?.some(e=>!definitionIds.has(e.achievementId)))add('ACTIVITY_EFFECT','互动引用的成就不存在',clip.id);
+            if(a.version===2){
+              if(a.kind==='component'){
+                for(const slot of missingResources(a))add('COMPONENT_RESOURCE','请绑定组件资源 '+slot,clip.id);
+                for(const slot of Object.keys(a.manifest.inputs??{}))if(!a.inputs[slot])add('COMPONENT_INPUT','请绑定输入 '+slot,clip.id);
+              }
+              else for(const message of temporalDiagnostics(a,clip.duration,clip.startTime))add('TEMPORAL',message,clip.id);
+            }else for(const [i,t] of a.targets.entries())for(const other of a.targets.slice(i+1)){
+              const r=t.rect,s=other.rect;
+              if(!(t.when&&other.when&&t.when.field===other.when.field&&t.when.equals!==other.when.equals)&&t.kind!=='display'&&other.kind!=='display'&&Math.min(r.x+r.width,s.x+s.width)>Math.max(r.x,s.x)&&Math.min(r.y+r.height,s.y+s.height)>Math.max(r.y,s.y))add('ACTIVITY_OVERLAP',t.name+' 与 '+other.name+' 热区重叠',clip.id,'warning');
+            }
+          }
+        }
+        if(clip.achievementActions){const actions=achievementActionsSchema.safeParse(clip.achievementActions);if(!actions.success)add('ACHIEVEMENT_FORMULA','成就公式无效。',clip.id);else if([...actions.data.success,...actions.data.timeout].some(e=>!system.definitions.some(d=>d.id===e.achievementId)))add('ACHIEVEMENT','互动的成就绑定已失效。',clip.id);}
         if(!clip.label.trim()) add('LABEL','请填写互动提示或选项文字。',clip.id);
         if(clip.reviewRequired==='position') add('MEDIA_REVIEW','关联视频已替换，请核对互动区域位置与时机。',clip.id);
         const related=clip.relatedMediaClipId?mediaById.get(clip.relatedMediaClipId):undefined;
@@ -53,7 +94,7 @@ export function validateProject(graph: OpenFMVGraph, assets: OpenFMVAsset[], ent
       if(Math.max(a.startTime,b.startTime)<Math.min(a.startTime+a.duration,b.startTime+b.duration)-0.001) add('OVERLAP',`“${a.label}”与“${b.label}”的操作窗口重叠，请调整。`,a.id);
     }
     const outputs=getNodeOutputs(node), edges=graph.edges.filter(e=>e.source===id);
-    const hasWaiting=interactions.some(c=>c.pauseOnShow && c.mode!=='qte');
+    const hasWaiting=interactions.some(c=>c.activity?!c.activity.exits.some(r=>r.resume)&&!('cancel' in c.activity&&c.activity.cancel?.resume)&&!(c.activity.version===2&&c.activity.timeout?.resume):c.pauseOnShow && c.mode!=='qte');
     for(const output of outputs) {
       const matches=edges.filter(e=>e.sourceHandle===output.id);
       if(output.kind==='default' && hasWaiting && !matches.length) continue;

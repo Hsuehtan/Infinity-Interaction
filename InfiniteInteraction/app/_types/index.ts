@@ -1,3 +1,4 @@
+import type { AchievementActions, AchievementSystem } from '../../shared/achievements';
 import { Node, Edge } from '@xyflow/react';
 
 export type NodeType = 'start' | 'scene' | 'end';
@@ -24,6 +25,7 @@ export interface OpenFMVProject {
   graphData: OpenFMVGraph;
   assets: OpenFMVAsset[];
   metadata: {
+    achievementSystem?: AchievementSystem;
     description?: string;
     coverImage?: string;
     entryNodeId?: string;
@@ -138,7 +140,7 @@ export interface NodeTimeline {
   zoom?: number;
 }
 
-export type TimelineTrackType = 'media' | 'interaction';
+export type TimelineTrackType = 'media' | 'interaction' | 'achievement';
 
 export interface TimelineBookmark {
   id: string;
@@ -161,7 +163,7 @@ export interface TimelineTrack {
 
 export type TimelineMediaClipType = 'video' | 'image' | 'audio';
 export type TimelineInteractionClipType = 'button';
-export type TimelineClipType = TimelineMediaClipType | TimelineInteractionClipType;
+export type TimelineClipType = TimelineMediaClipType | TimelineInteractionClipType | 'achievement';
 export type TimelineKeyframeProperty = 'opacity' | 'rotation' | 'x' | 'y' | 'width' | 'height' | 'volume';
 export type TimelineKeyframeInterpolation = 'linear' | 'hold';
 export type ButtonMode = 'normal' | 'qte';
@@ -179,7 +181,8 @@ export interface TimelineClipKeyframe {
   interpolation?: TimelineKeyframeInterpolation;
 }
 
-export type TimelineClip = TimelineMediaClip | TimelineInteractionClip;
+export interface TimelineAchievementClip extends BaseTimelineClip { type: 'achievement'; componentId: string; rect: OverlayRect; }
+export type TimelineClip = TimelineMediaClip | TimelineInteractionClip | TimelineAchievementClip;
 
 export interface BaseTimelineClip {
   id: string;
@@ -231,6 +234,18 @@ export interface ButtonQteConfig {
 }
 
 export interface ButtonStyleConfig {
+  fontSize?: number;
+  fontWeight?: number;
+  textAlign?: 'left' | 'center' | 'right';
+  lineHeight?: number;
+  textWrap?: 'nowrap' | 'wrap';
+  counterFontSize?: number;
+  counterColor?: string;
+  cueFontSize?: number;
+  cueColor?: string;
+  countdownColor?: string;
+  countdownTrackColor?: string;
+
   preset?: ButtonStylePreset;
   shape?: ButtonStyleShape;
   fillColor?: string;
@@ -246,6 +261,8 @@ export interface ButtonStyleConfig {
 }
 
 export interface ButtonChoiceClip extends BaseTimelineClip {
+  activity?: import('../../shared/activity').Activity;
+  achievementActions?: AchievementActions;
   template?: 'choice' | 'timed_click' | 'rapid_click' | 'region';
   choiceGroupId?: string;
   relatedMediaClipId?: string;

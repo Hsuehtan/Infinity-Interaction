@@ -14,7 +14,7 @@
 | 项目概况 | 项目名、媒体/场景/任务数、最小设置、JSON 导出 | 数量来自真实服务；导出不含密钥，保存失败可恢复 | P-01 / AC-24、28 |
 | 故事画布 | OpenFMV 风格节点、单击进入剪辑、标题拖动、端口连接、框选与悬浮工具 | 复用实际组件/命令，验证端口语义与键盘路径，不复制独立图内核 | P-02 / AC-04、40 |
 | 场景剪辑 | 上传预览、视频/图像/音频及四种互动，内部属性区，原型时间线操作 | NodeTimeline v2 和现有编辑命令；属性独立可达；预览/发布语义一致 | P-03/P-04 / AC-06～11；AC-42 按 04 最新范围 |
-| AI 工坊生成 | 项目对话、确认卡、固定输入区、本地规则整理 | 唯一创作 AI 界面；组件内当前输入、持久消息/卡片/任务及二次确认；费用按 09 | P-06/P-08 / AC-13、32、36 |
+| AI 工坊生成 | 项目对话、生成快照、固定输入区、本地规则整理 | 唯一创作 AI 界面；组件内当前输入，点击生成后原子创建持久消息、快照和任务；费用按 09 | P-06/P-08 / AC-13、32、36 |
 | AI 工坊历史 | 模拟任务状态、取消/失败/重试、候选与采用 | 持久 Worker、状态对账、结果入库、幂等、实际用量 | P-08/P-09 / AC-16～23 |
 | 素材 | 本地对象 URL 可预览；刷新需重选文件；模拟视频为占位 | 私有对象存储、元数据核验、有效素材地址、引用管理；刷新不丢已上传文件 | P-05 / AC-12、22 |
 | 设定 | 人物/场景/音色/其他名称与说明，可编辑和撤销 | 图片/音频多文件、道具分类及显式文件引用；保留旧文字/other；已撤销关系及持久表单草稿，普通跳转工坊 | P-12 / AC 按 04/06 有效范围 |
@@ -37,7 +37,7 @@
 
 ## 3. 视觉审查与待定方案
 
-来源：[展示审查](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-fb31bbef3e3b7b0a)。该报告是问题证据与建议，不是已批准的布局重做。
+来源：[展示审查](../../archive/document-review-2026-12-12/recovery.md#archived-fb31bbef3e3b7b0a)。该报告是问题证据与建议，不是已批准的布局重做。
 
 | 观察 | 本版规格处理 | 当前状态 |
 | --- | --- | --- |
@@ -54,12 +54,12 @@
 
 | 原型测试 | 覆盖方向 | 不能证明 |
 | --- | --- | --- |
-| [v06-model.test.cjs](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-4847904c5bdbd4df) | 模板、媒体采用、迁移、边界与幂等模型 | 正式 NodeTimeline 命令集成 |
-| [canvas-browser.cjs](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-eea8786d1d725fff) | 节点/端口/视口、设定、剪辑入口及本地流程 | 云存储/运行时完整等价 |
-| [no-header-browser.cjs](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-8842cf939a093070) | 无顶部栏、入口、焦点、响应式 | 整站可访问性达标 |
-| [chat-browser.cjs](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-23dbe4043a3278bd) | 工坊、确认、模拟任务、刷新与 IME | 真实质量、服务端竞态与计费 |
-| [model-config-browser.cjs](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-42812b142699dda6) | 配置增改删、默认、Key 不落盘、无外部调用 | 生产密钥托管、个人归属/来源门控与 SSRF 防护 |
-| [brand-browser.cjs](../../tasks/reports/p2-p3-archive-2026-10-07.md#archived-1c8dd4d5ffe265e9) | 品牌、侧栏、九页面和四屏宽 | 对比度/性能/真人易用性全面通过 |
+| [v06-model.test.cjs](../../archive/document-review-2026-12-12/recovery.md#archived-4847904c5bdbd4df) | 模板、媒体采用、迁移、边界与幂等模型 | 正式 NodeTimeline 命令集成 |
+| [canvas-browser.cjs](../../archive/document-review-2026-12-12/recovery.md#archived-eea8786d1d725fff) | 节点/端口/视口、设定、剪辑入口及本地流程 | 云存储/运行时完整等价 |
+| [no-header-browser.cjs](../../archive/document-review-2026-12-12/recovery.md#archived-8842cf939a093070) | 无顶部栏、入口、焦点、响应式 | 整站可访问性达标 |
+| [chat-browser.cjs](../../archive/document-review-2026-12-12/recovery.md#archived-23dbe4043a3278bd) | 工坊、确认、模拟任务、刷新与 IME | 真实质量、服务端竞态与计费 |
+| [model-config-browser.cjs](../../archive/document-review-2026-12-12/recovery.md#archived-42812b142699dda6) | 配置增改删、默认、Key 不落盘、无外部调用 | 生产密钥托管、个人归属/来源门控与 SSRF 防护 |
+| [brand-browser.cjs](../../archive/document-review-2026-12-12/recovery.md#archived-1c8dd4d5ffe265e9) | 品牌、侧栏、九页面和四屏宽 | 对比度/性能/真人易用性全面通过 |
 
 M0 重新记录真实源码 revision、脏工作树、依赖和测试基线。测试报告必须明确运行的是 UXdemo 还是生产代码，不把前者的通过状态转移给后者。
 

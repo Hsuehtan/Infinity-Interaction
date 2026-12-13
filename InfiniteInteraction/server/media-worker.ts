@@ -1,5 +1,6 @@
+import { validateSvg } from './svg';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, readFile } from 'node:fs/promises';
 import { createWriteStream } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,7 +25,9 @@ export async function processNextMedia() {
     await pipeline(object.Body as never, limiter, createWriteStream(file, { flags: 'wx' }), { signal: AbortSignal.timeout(120_000) });
     requireCondition(bytes === Number(asset.expected_bytes), 415, 'SIZE_MISMATCH', '存储文件不完整。');
     let metadata;
-    try { metadata = await probeMedia(file, asset.type, bytes); }
+    try {
+      metadata = asset.declared_mime==='image/svg+xml' ? validateSvg(await readFile(file)).metadata : await probeMedia(file, asset.type, bytes);
+    }
     catch (error) { if (error instanceof AppError) throw error; throw new AppError(415, 'INVALID_MEDIA', '文件损坏或无法识别，请上传受支持的媒体文件。'); }
     await database().query("UPDATE assets SET status='ready',metadata=$3,error=NULL,lease_token=NULL,lease_until=NULL,updated_at=now() WHERE id=$1 AND status='processing' AND lease_token=$2", [asset.id, token, metadata]);
   } catch (error) {

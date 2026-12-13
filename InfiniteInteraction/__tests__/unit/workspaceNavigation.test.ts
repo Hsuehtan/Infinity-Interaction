@@ -1,6 +1,6 @@
 import {describe,it,expect,vi} from 'vitest';
 import {blankDocument,type CloudProject} from '../../app/infinite/model';
-import {WorkspaceNavigator,readWorkspaceRoute,resolveWorkspaceRoute,workspaceHref,type WorkspaceRoute} from '../../app/infinite/navigation';
+import {WorkspaceNavigator,proposalReviewHref,proposalReviewId,readWorkspaceRoute,resolveWorkspaceRoute,workspaceHref,type WorkspaceRoute} from '../../app/infinite/navigation';
 const project=(id='one'):CloudProject=>({...blankDocument(id),id,revision:0,createdAt:'',updatedAt:'',assets:[],canUndo:false,canRedo:false,graph:{nodes:[{id:'start',type:'start',position:{x:0,y:0},data:{type:'start',title:'Start'}}],edges:[]}});
 const deferred=<T>()=>{let resolve!:(v:T)=>void;const promise=new Promise<T>(r=>{resolve=r;});return{promise,resolve};};
 function harness(){
@@ -9,6 +9,11 @@ function harness(){
  return{ports,router:new WorkspaceNavigator(ports),setCurrent:(p:CloudProject)=>{current=p;}};
 }
 describe('workspace locations',()=>{
+ it('preserves a proposal review deep link across workspace URL normalization',()=>{
+  const initial='http://127.0.0.1:3100/?proposal=22222222-2222-4222-8222-222222222222#agent-review';
+  expect(proposalReviewId(initial)).toBe('22222222-2222-4222-8222-222222222222');
+  expect(proposalReviewHref('/',proposalReviewId(initial)!)).toBe('/?proposal=22222222-2222-4222-8222-222222222222#agent-review');
+ });
  it('deep links the same project job to workshop history across reload',()=>{
   const route:WorkspaceRoute={projectId:'one',view:'workshop',workshopTab:'history',jobId:'job-1'};
   expect(readWorkspaceRoute(workspaceHref(route))).toEqual(route);

@@ -102,4 +102,15 @@ describe('deployment provider credentials independent of personal configuration'
   }
   process.env.MODEL_CONFIGURATION_ENABLED='false';
  });
+ it('reports an unreadable latest binding as unavailable before a request can be prepared',async()=>{
+  const keys=process.env.MODEL_CREDENTIAL_KEYS_JSON,active=process.env.MODEL_CREDENTIAL_ACTIVE_KEY;
+  await saveKey('synthetic-unreadable-after-key-removal');
+  process.env.MODEL_CREDENTIAL_KEYS_JSON=JSON.stringify({different:randomBytes(32).toString('base64')});
+  process.env.MODEL_CREDENTIAL_ACTIVE_KEY='different';
+  try{
+   const list=await catalog(actor,project,'video'),model=list.models.find(m=>m.id===runningHubMiniMaxH3V2.modelId);
+   expect(model?.status).toMatchObject({available:false,code:'CREDENTIAL_MISSING'});
+   await expect(transaction(c=>pinBuiltin(c,runningHubMiniMaxH3V2.modelId,actor))).rejects.toMatchObject({code:'CREDENTIAL_UNAVAILABLE'});
+  }finally{process.env.MODEL_CREDENTIAL_KEYS_JSON=keys;process.env.MODEL_CREDENTIAL_ACTIVE_KEY=active;}
+ });
 });

@@ -1,3 +1,9 @@
+import {unpackPackages,storePackage,packageClosure} from './interaction-packages';
+import {checkpointPolicySchema,validCheckpoints} from '../shared/checkpoint-policy';
+import {activityReferences,activityAssets,activitySchema} from '../shared/activity';
+import { validateSvg } from './svg';
+import { achievementSystemSchema, componentAssetIds } from '../shared/achievements';
+import { validateAchievements } from './achievements';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -92,6 +98,7 @@ function parseSource(source:Uint8Array,sourceName:string,relinks:Map<string,Impo
   requireCondition(manifest&&typeof manifest==='object'&&!Array.isArray(manifest),400,'INVALID_MANIFEST','工程清单格式不正确。');
   const graph=manifest.graphData as Record<string,unknown>|undefined, nodes=Array.isArray(graph?.nodes)?graph.nodes:[], edges=Array.isArray(graph?.edges)?graph.edges:[], assets=Array.isArray(manifest.assets)?structuredClone(manifest.assets) as LegacyAsset[]:[];
   manifest.assets=assets;
+  unpackPackages(entries);
   const issues:ImportIssue[]=[];
   const required=new Map<string,{assetId:string;name:string;type:'image'|'video'|'audio';location:string}>();
   const schemaVersion=Number(manifest.schemaVersion);
@@ -101,6 +108,10 @@ function parseSource(source:Uint8Array,sourceName:string,relinks:Map<string,Impo
   if(edges.length>5000)issues.push({severity:'error',code:'EDGE_LIMIT',message:'故事连线数量超过 5000 条。',location:'graphData.edges'});
   nodes.forEach((raw,index)=>{const n=raw as Record<string,unknown>;if(!supportedNodeTypes.has(String(n.type)))issues.push({severity:'warning',code:'UNSUPPORTED_NODE',message:`场景类型“${String(n.type)}”会作为兼容记录只读保留，不进入可执行故事图。`,location:`graphData.nodes[${index}]`});const timeline=(n.data as Record<string,unknown>|undefined)?.timeline;if(timeline&&Number((timeline as Record<string,unknown>).version)!==2)issues.push({severity:'warning',code:'TIMELINE_VERSION',message:'非 NodeTimeline v2 场景会作为兼容记录只读保留。',location:`graphData.nodes[${index}].data.timeline`});});
   const assetIds=new Set(assets.map(a=>String((a as Record<string,unknown>).id)));
+  const rawCheckpoints=(manifest.metadata as Record<string,unknown>|undefined)?.checkpoints;
+  if(rawCheckpoints!==undefined&&!checkpointPolicySchema.safeParse(rawCheckpoints).success)issues.push({severity:'error',code:'INVALID_CHECKPOINT',message:'存档策略无法识别，请使用兼容版本。'});
+  const rawAchievements=(manifest.metadata as Record<string,unknown>|undefined)?.achievements;
+  if(rawAchievements!==undefined){const checked=achievementSystemSchema.safeParse(rawAchievements);if(!checked.success)issues.push({severity:'error',code:'INVALID_ACHIEVEMENTS',message:'成就或组件配置无效。'});else for(const id of checked.data.components.flatMap(componentAssetIds))if(!assetIds.has(id))issues.push({severity:'error',code:'MISSING_COMPONENT_ASSET',message:`组件 SVG 素材 ${id} 缺失。`});}
   const importedReferences=(manifest.metadata as Record<string,unknown>|undefined)?.references;
   if(Array.isArray(importedReferences))importedReferences.forEach((raw,index)=>{
     const parsed=importedReferenceSchema.safeParse(raw);if(!parsed.success)return;
@@ -112,7 +123,13 @@ function parseSource(source:Uint8Array,sourceName:string,relinks:Map<string,Impo
       issues.push({severity:'error',code:'MISSING_REFERENCE_ASSET',message:`设定“${parsed.data.name}”引用的素材 ${assetId} 缺失。`,location:`metadata.references[${index}]`});
     });
   });
-  nodes.forEach((raw,index)=>{const tracks=(((raw as Record<string,unknown>).data as Record<string,unknown>|undefined)?.timeline as NodeTimeline|undefined)?.tracks??[];for(const track of tracks)for(const clip of track.clips){if(clip.type==='button'||!clip.assetId)continue;const type=mediaType(clip.type);if(!type)continue;if(!assetIds.has(clip.assetId)){required.set(clip.assetId,{assetId:clip.assetId,name:clip.name||clip.id,type,location:`graphData.nodes[${index}].data.timeline`});if(relinks.has(clip.assetId)){assets.push({id:clip.assetId,type,name:relinks.get(clip.assetId)!.name});assetIds.add(clip.assetId);}}}});
+  nodes.forEach((raw,index)=>{const tracks=(((raw as Record<string,unknown>).data as Record<string,unknown>|undefined)?.timeline as NodeTimeline|undefined)?.tracks??[];for(const track of tracks)for(const clip of track.clips){if(clip.type==='button'&&clip.activity){
+ const parsed=activitySchema.safeParse(clip.activity);
+ const location='graphData.nodes['+index+'].'+clip.id;
+ if(!parsed.success)issues.push({severity:'error',code:'INVALID_ACTIVITY',message:parsed.error.issues[0].message,location});
+ else for(const ref of activityAssets(parsed.data))if(!assetIds.has(ref.id))issues.push({severity:'error',code:'MISSING_ASSET',message:'缺少互动素材 '+ref.id,location});
+}
+if(clip.type==='button'||clip.type==='achievement'||!clip.assetId)continue;const type=mediaType(clip.type);if(!type)continue;if(!assetIds.has(clip.assetId)){required.set(clip.assetId,{assetId:clip.assetId,name:clip.name||clip.id,type,location:`graphData.nodes[${index}].data.timeline`});if(relinks.has(clip.assetId)){assets.push({id:clip.assetId,type,name:relinks.get(clip.assetId)!.name});assetIds.add(clip.assetId);}}}});
   for(const asset of assets){const type=mediaType(asset.type);if(!type)continue;const value=asset.relativePath||asset.path||'';let present=value.startsWith('data:');if(!present&&value)present=[...entries.keys()].some(name=>name===value||name.endsWith(`/${value}`));if(!present&&!relinks.has(asset.id))required.set(asset.id,{assetId:asset.id,name:asset.name||asset.id,type,location:`assets[${assets.indexOf(asset)}]`});}
   for(const item of required.values())if(!relinks.has(item.assetId))issues.push({severity:'error',code:'MISSING_ASSET',message:`素材“${item.name}”缺失，请选择本机文件补齐后重新预检。`,location:item.location});
   const report={title:typeof manifest.title==='string'?manifest.title:'未命名工程',schemaVersion,scenes:nodes.length,edges:edges.length,assets:assets.length,sourceName:safeName(sourceName),sourceBytes:source.length,format,issues,canImport:!issues.some(i=>i.severity==='error'),relinks:[...required.values()]};
@@ -143,6 +160,9 @@ async function normalizeAsset(parsed:ParsedImport,asset:LegacyAsset,dir:string){
   requireCondition(['image','video','audio'].includes(asset.type),415,'UNSUPPORTED_ASSET',`素材“${asset.name}”的类型不受支持。`);
   const input=assetBytes(parsed,asset); let bytes=input.bytes,mime=input.mime,name=safeName(asset.name),metadata:Record<string,unknown>;
   if(asset.type==='image'){
+    if(mime==='image/svg+xml'&&(parsed.manifest.metadata as Record<string,unknown>|undefined)?.achievements){
+      const checked=validateSvg(bytes);bytes=checked.bytes;metadata=checked.metadata;
+    }else{
     if(mime==='image/svg+xml'){
       const source=new TextDecoder().decode(bytes);
       const withoutLocalPaint=source.replace(/url\(\s*#[A-Za-z_][\w:.-]*\s*\)/gi,'');
@@ -152,6 +172,8 @@ async function normalizeAsset(parsed:ParsedImport,asset:LegacyAsset,dir:string){
     const info=await image.metadata();
     requireCondition(!!info.width&&!!info.height&&info.width<=8192&&info.height<=8192,415,'INVALID_DIMENSIONS',`图片“${name}”尺寸无效。`);
     bytes=await image.png().toBuffer();mime='image/png';name=name.replace(/\.[^.]+$/, '')+'.png';metadata={size:bytes.length,mime,width:info.width,height:info.height,hasAudio:false,verifiedAt:new Date().toISOString()};
+
+    }
   }else{
     const file=join(dir,randomUUID());await writeFile(file,bytes);
     metadata=await probeMedia(file,asset.type,bytes.length);mime=String(metadata.mime);
@@ -175,7 +197,27 @@ function migrateDocument(parsed:ParsedImport,idMap:Map<string,string>,projectId:
     requireCondition(node.position&&Number.isFinite(node.position.x)&&Number.isFinite(node.position.y),400,'INVALID_NODE','场景位置不正确。');
     const data=node.data as AppNode['data'];
     requireCondition(typeof data?.title==='string'&&data.title.trim().length>0&&data.title.length<=120,400,'INVALID_NODE','场景名称不正确。');
-    const timeline=data.timeline ? structuredClone(data.timeline):undefined;if(timeline){validateTimeline(timeline);delete timeline.playheadTime;delete timeline.zoom;for(const track of timeline.tracks){if(track.type==='interaction'){const buttons=track.clips.filter(clip=>clip.type==='button');const groups=new Map<string,typeof buttons>();for(const clip of buttons){if(clip.choiceGroupId||clip.mode==='qte'||!clip.pauseOnShow)continue;const key=`${clip.startTime}:${clip.duration}`;groups.set(key,[...(groups.get(key)??[]),clip]);}for(const group of groups.values())if(group.length>=2){const groupId=`import-choice-${createHash('sha256').update(group.map(clip=>clip.id).join('\0')).digest('hex').slice(0,16)}`;for(const clip of group)clip.choiceGroupId=groupId;}}for(const clip of track.clips){if(clip.type!=='button'){clip.assetId=idMap.get(clip.assetId||'');requireCondition(clip.assetId,400,'MISSING_ASSET','片段引用的素材无法迁移。');clip.src=`/api/projects/${projectId}/assets/${clip.assetId}/content`;delete clip.poster;}else if(clip.style){const old=clip.style.backgroundImageAssetId;if(old){clip.style.backgroundImageAssetId=idMap.get(old);requireCondition(clip.style.backgroundImageAssetId,400,'MISSING_ASSET','互动背景素材无法迁移。');clip.style.backgroundImageSrc=`/api/projects/${projectId}/assets/${clip.style.backgroundImageAssetId}/content`;}else delete clip.style.backgroundImageSrc;}}}}
+    const timeline=data.timeline ? structuredClone(data.timeline):undefined;if(timeline){
+      if(Array.isArray(timeline.tracks))for(const track of timeline.tracks)if(Array.isArray(track?.clips))for(const c of track.clips){
+        if(c?.type==='button'&&c.mode==='qte'&&Number.isInteger(c.qte?.clickCount)&&c.qte!.clickCount!>20){
+          c.qte!.clickCount=20;
+          compatibility.push({nodeId:node.id,nodeType:String(node.type),title:data.title,location:c.id,reason:'旧版播放器连点上限为 20，导入副本沿用 20 次。'});
+        }
+      }
+      validateTimeline(timeline);delete timeline.playheadTime;delete timeline.zoom;for(const track of timeline.tracks){if(track.type==='interaction'){const buttons=track.clips.filter(clip=>clip.type==='button');const groups=new Map<string,typeof buttons>();for(const clip of buttons){if(clip.activity||clip.choiceGroupId||clip.mode==='qte'||!clip.pauseOnShow)continue;const key=`${clip.startTime}:${clip.duration}`;groups.set(key,[...(groups.get(key)??[]),clip]);}for(const group of groups.values())if(group.length>=2){const groupId=`import-choice-${createHash('sha256').update(group.map(clip=>clip.id).join('\0')).digest('hex').slice(0,16)}`;for(const clip of group)clip.choiceGroupId=groupId;}}for(const clip of track.clips){
+      if(clip.type==='button'&&clip.activity?.version===2){
+        const a=clip.activity;
+        for(const ref of a.kind==='component'?Object.values(a.resources):a.targets)if(ref.assetId){
+          const mapped=idMap.get(ref.assetId);
+          requireCondition(mapped,400,'MISSING_ASSET','互动资源缺失 '+clip.id);ref.assetId=mapped;
+        }
+      }
+      if(clip.type==='button'&&clip.activity?.version===1)for(const t of clip.activity.targets)for(const ref of [t,...(t.options??[]).flatMap(o=>o.transition?[o,o.transition]:[o])])if(ref.assetId){
+        const mapped=idMap.get(ref.assetId);
+        requireCondition(mapped,400,'MISSING_ASSET','互动目标 '+t.name+' 缺少素材');
+        ref.assetId=mapped;
+      }
+      if(clip.type!=='button'&&clip.type!=='achievement'){clip.assetId=idMap.get(clip.assetId||'');requireCondition(clip.assetId,400,'MISSING_ASSET','片段引用的素材无法迁移。');clip.src=`/api/projects/${projectId}/assets/${clip.assetId}/content`;delete clip.poster;}else if(clip.type==='button'&&clip.style){const old=clip.style.backgroundImageAssetId;if(old){clip.style.backgroundImageAssetId=idMap.get(old);requireCondition(clip.style.backgroundImageAssetId,400,'MISSING_ASSET','互动背景素材无法迁移。');clip.style.backgroundImageSrc=`/api/projects/${projectId}/assets/${clip.style.backgroundImageAssetId}/content`;}else delete clip.style.backgroundImageSrc;}}}}
     return {id:node.id,type:node.type,position:{x:node.position.x,y:node.position.y},data:{type:node.type,title:data.title.trim(),bodyText:typeof data.bodyText==='string'?data.bodyText.slice(0,100000):'',...(timeline?{timeline}:{})}} as AppNode;
   });
   const nodeIds=new Set(nodes.map(n=>n.id)),edgeIds=new Set<string>();
@@ -192,7 +234,11 @@ function migrateDocument(parsed:ParsedImport,idMap:Map<string,string>,projectId:
     requireCondition(parsed.success,400,'INVALID_REFERENCE','导入工程中的设定格式不正确。');
     references.push(parsed.data);
   }
-  return {title:String(manifest.title).trim(),graph:{nodes,edges},settings:{ratio:['16:9','9:16','1:1'].includes(String(metadata.ratio))?metadata.ratio as '16:9'|'9:16'|'1:1':'16:9',language:typeof metadata.language==='string'?metadata.language.slice(0,20):'zh-CN'},references,...(compatibility.length?{importCompatibility:compatibility}:{})};
+  const achievements=metadata.achievements?achievementSystemSchema.parse(metadata.achievements):undefined;
+  if(achievements)for(const component of achievements.components)for(const layer of component.layers)if(layer.type==='svg'){const mapped=idMap.get(layer.assetId);requireCondition(mapped,400,'MISSING_ASSET','组件 SVG 无法迁移。');layer.assetId=mapped;}
+  const checkpoints=metadata.checkpoints===undefined?undefined:checkpointPolicySchema.parse(metadata.checkpoints);
+  requireCondition(!checkpoints||validCheckpoints(checkpoints,{nodes,edges}),400,'INVALID_CHECKPOINT','导入工程中的检查点已失效。');
+  return {...(checkpoints?{checkpoints}:{}),...(achievements?{achievements}:{}),title:String(manifest.title).trim(),graph:{nodes,edges},settings:{ratio:['16:9','9:16','1:1'].includes(String(metadata.ratio))?metadata.ratio as '16:9'|'9:16'|'1:1':'16:9',language:typeof metadata.language==='string'?metadata.language.slice(0,20):'zh-CN'},references,...(compatibility.length?{importCompatibility:compatibility}:{})};
 }
 function serialize(row:Record<string,any>,assets:AssetRow[],sourceName?:string):CloudProject{return {...row.document,id:row.id,revision:row.revision,createdAt:new Date(row.created_at).toISOString(),updatedAt:new Date(row.updated_at).toISOString(),assets:assets.map(asset=>assetView(asset)),canUndo:false,canRedo:false,...(sourceName?{importSourceName:sourceName}:{})};}
 export async function commitProjectImport(actor:Actor,source:Uint8Array,sourceName:string,commandId:string,relinks?:Map<string,ImportRelink>){
@@ -206,11 +252,20 @@ export async function commitProjectImport(actor:Actor,source:Uint8Array,sourceNa
     const legacyAssets=(parsed.manifest.assets as LegacyAsset[]);requireCondition(legacyAssets.length<=500,400,'ASSET_LIMIT','素材数量超过 500 个。');
     const prepared:PreparedAsset[]=[];for(const asset of legacyAssets){requireCondition(typeof asset.id==='string'&&asset.id.length<=100&&!prepared.some(a=>a.legacyId===asset.id),400,'INVALID_ASSET','素材身份缺失或重复。');const item=await normalizeAsset(parsed,asset,dir);prepared.push(item);stored.push(item.row.storageKey);}
     const projectId=randomUUID(),idMap=new Map(prepared.map(item=>[item.legacyId,item.row.id])),document=migrateDocument(parsed,idMap,projectId);
+    const invalid=activityReferences(document.graph.nodes);
+    requireCondition(!invalid.length,400,'ACTIVITY_BINDING',invalid[0]?.message??'');
+    for(const n of document.graph.nodes)for(const track of n.data.timeline?.tracks??[])for(const c of track.clips)if(c.type==='button'&&c.activity)
+      for(const ref of activityAssets(c.activity))requireCondition(prepared.some(p=>p.row.id===ref.id&&p.row.type===ref.type),400,'ACTIVITY_ASSET','互动素材不匹配 '+c.id);
     return await transaction(async client=>{
       const {rows:[existing]}=await client.query('SELECT p.*,i.source_hash FROM project_imports i JOIN projects p ON p.id=i.project_id WHERE i.owner_id=$1 AND i.command_id=$2',[actor.id,commandId]);
       if(existing){requireCondition(existing.source_hash===sourceHash,409,'IDEMPOTENCY_CONFLICT','相同导入标识不能用于不同文件。');const {rows:assets}=await client.query<AssetRow>('SELECT * FROM assets WHERE project_id=$1 ORDER BY created_at',[existing.id]);await Promise.allSettled(stored.map(deleteMedia));stored.length=0;return serialize(existing,assets,parsed.sourceName);}
       const {rows:[project]}=await client.query('INSERT INTO projects(id,owner_id,title,document) VALUES($1,$2,$3,$4) RETURNING *',[projectId,actor.id,document.title,document]);
       const assetRows:AssetRow[]=[];for(const item of prepared){const r=item.row;const {rows:[asset]}=await client.query<AssetRow>(`INSERT INTO assets(id,project_id,name,type,status,storage_key,metadata,expected_bytes,declared_mime,request_hash,content_hash) VALUES($1,$2,$3,$4,'ready',$5,$6,$7,$8,$9,$9) RETURNING *`,[r.id,projectId,r.name,r.type,r.storageKey,r.metadata,r.size,r.mime,r.contentHash]);assetRows.push(asset);}
+      const packages=unpackPackages(parsed.entries);
+      for(const [digest,pkg] of packages)await storePackage(client,projectId,pkg,digest);
+      const used=await packageClosure(client,projectId,document.graph.nodes);
+      requireCondition(used.size===packages.size,400,'UNUSED_PACKAGE','工程含未引用组件');
+      await validateAchievements(client,projectId,document);
       await client.query('INSERT INTO project_imports(project_id,command_id,owner_id,source_name,source_hash,source_bytes,report) VALUES($1,$2,$3,$4,$5,$6,$7)',[projectId,commandId,actor.id,parsed.sourceName,sourceHash,Buffer.from(source),parsed.report]);
       return serialize(project,assetRows,parsed.sourceName);
     });

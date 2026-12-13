@@ -1,3 +1,4 @@
+import {activityRoutes} from '../../shared/activity';
 import type { Connection } from '@xyflow/react';
 
 import { AppEdge, AppNode, TimelineInteractionClip } from '../_types';
@@ -51,6 +52,11 @@ export const getNodeOutputs = (node: AppNode): NodeOutput[] => {
     if (track.hidden || track.type !== 'interaction') return;
     track.clips.forEach((clip) => {
       if (!isEnabledButtonClip(clip)) return;
+      if(clip.activity){
+        for(const route of activityRoutes(clip.activity))if(!route.resume)
+          outputs.push({id:'activity:'+clip.id+':'+route.id,label:route.name,kind:'buttonClick',clipId:clip.id});
+        return;
+      }
       const label = getButtonLabel(clip);
       outputs.push({
         id: getButtonClickOutputId(clip.id),

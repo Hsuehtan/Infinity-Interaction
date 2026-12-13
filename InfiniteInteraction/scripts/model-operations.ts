@@ -8,6 +8,7 @@ import {setBuiltinProviderKey} from './lib/builtin-provider-key';
 import {activeAdapters} from '../server/models/adapters/registry';
 import {readHiddenInput} from './lib/hidden-input';
 import {unknownGeneric,reconcileGeneric} from '../server/models/generic/reconcile';
+import {inspectGenericRecovery,recoverGenericResult} from '../server/models/generic/worker';
 import {listUnknownGenerationJobs,reconcileUnknownGeneration} from '../server/generation/reconcile';
 import {listUnknownImageJobs,reconcileUnknownImage} from '../server/generation/image-reconcile';
 import {listPendingGenerationBilling,reconcileGenerationBilling} from '../server/generation/billing';
@@ -33,10 +34,12 @@ async function main(){
   case 'bind-provider':result=await bindBuiltinProvider(actor,arg,extra);break;
   case 'pending':result={generic:await unknownGeneric(actor),video:await listUnknownGenerationJobs(actor),image:await listUnknownImageJobs(actor),billing:await listPendingGenerationBilling(actor)};break;
   case 'reconcile-generic':result=await reconcileGeneric(actor,await input());break;
+  case 'inspect-generic':result=await inspectGenericRecovery(actor,arg);break;
+  case 'recover-generic':result=await recoverGenericResult(actor,await input());break;
   case 'reconcile-video':result=await reconcileUnknownGeneration(actor,await input());break;
   case 'reconcile-image':result=await reconcileUnknownImage(actor,await input());break;
   case 'billing':result=await reconcileGenerationBilling(actor,await input());break;
-  default:throw new Error('Usage: model-operations set-provider-key <provider-key> | model-operations <runtime|set-runtime|bind-provider|pending|reconcile-generic|reconcile-video|reconcile-image|billing> <audit-username> [json-file | provider-key source-provider-id]');
+  default:throw new Error('Usage: model-operations set-provider-key <provider-key> | model-operations <runtime|set-runtime|bind-provider|pending|inspect-generic|recover-generic|reconcile-generic|reconcile-video|reconcile-image|billing> <audit-username> [json-file | job-id | provider-key source-provider-id]');
  }
  console.log(JSON.stringify(result,null,2));
 }

@@ -94,6 +94,17 @@ export const getDefaultButtonStyleConfig = (mode?: ButtonMode): ResolvedButtonSt
   const presetDefaults = getButtonStylePresetDefaults(preset);
   const isQte = mode === 'qte';
   return {
+    fontSize: 12,
+    fontWeight: 700,
+    textAlign: 'center',
+    lineHeight: isQte ? 1.25 : 4 / 3,
+    textWrap: 'nowrap',
+    counterFontSize: 10,
+    counterColor: '#ffffffbf',
+    cueFontSize: 10,
+    cueColor: '#ffffffbf',
+    countdownColor: '#ffffff',
+    countdownTrackColor: '#ffffff2e',
     preset,
     shape: 'rounded',
     fillColor: isQte ? '#06b6d4' : '#f97316',
@@ -115,7 +126,13 @@ export const normalizeButtonStyleConfig = (value: unknown, mode?: ButtonMode): B
   const modeDefaults = getDefaultButtonStyleConfig(mode);
   const preset = isButtonStylePreset(source.preset) ? source.preset : modeDefaults.preset;
   const presetDefaults = getButtonStylePresetDefaults(preset);
-  return {
+  const typography:Partial<ButtonStyleConfig>={};
+  for(const [key,min,max] of [['fontSize',8,120],['fontWeight',100,900],['lineHeight',0.8,3],['cueFontSize',8,80],['counterFontSize',8,80]] as const)if(typeof source[key]==='number'&&Number.isFinite(source[key]))typography[key]=Math.max(min,Math.min(max,source[key] as number));
+  if(['left','center','right'].includes(String(source.textAlign)))typography.textAlign=source.textAlign as ButtonStyleConfig['textAlign'];
+  if(source.textWrap==='wrap'||source.textWrap==='nowrap')typography.textWrap=source.textWrap;
+  for(const key of ['counterColor','cueColor','countdownColor','countdownTrackColor'] as const)if(typeof source[key]==='string'&&/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/.test(source[key] as string))typography[key]=source[key] as string;
+  const normalized: ButtonStyleConfig = {
+    ...typography,
     preset,
     shape: isButtonStyleShape(source.shape) ? source.shape : modeDefaults.shape,
     fillColor: normalizeButtonHexColor(source.fillColor, modeDefaults.fillColor),
@@ -129,12 +146,21 @@ export const normalizeButtonStyleConfig = (value: unknown, mode?: ButtonMode): B
     backgroundImageSrc: normalizeOptionalString(source.backgroundImageSrc),
     backgroundImageFit: isButtonStyleBackgroundFit(source.backgroundImageFit) ? source.backgroundImageFit : modeDefaults.backgroundImageFit,
   };
+  // Persist only explicit overrides. Defaults belong to resolution, not storage.
+  for (const key of Object.keys(normalized) as (keyof ButtonStyleConfig)[]) {
+    if (source[key] === undefined || source[key] === null) delete normalized[key];
+  }
+  return normalized;
 };
 
 export const resolveButtonStyleConfig = (clip: Pick<TimelineInteractionClip, 'mode' | 'style'>): ResolvedButtonStyleConfig => {
+  const defaults = getDefaultButtonStyleConfig(clip.mode === 'qte' ? 'qte' : 'normal');
   return {
-    ...getDefaultButtonStyleConfig(clip.mode === 'qte' ? 'qte' : 'normal'),
+    ...defaults,
+    ...getButtonStylePresetDefaults(clip.style?.preset ?? defaults.preset),
     ...normalizeButtonStyleConfig(clip.style, clip.mode === 'qte' ? 'qte' : 'normal'),
+    counterFontSize: clip.style?.counterFontSize ?? clip.style?.cueFontSize ?? defaults.counterFontSize,
+    counterColor: clip.style?.counterColor ?? clip.style?.cueColor ?? defaults.counterColor,
   };
 };
 
@@ -200,4 +226,22 @@ export const getButtonClipInlineStyle = (clip: Pick<TimelineInteractionClip, 'mo
     color: style.textColor,
     backdropFilter: style.preset === 'glass' ? 'blur(18px)' : undefined,
   };
+};
+
+type TextStyleClip = Pick<TimelineInteractionClip,'style'> & Partial<Pick<TimelineInteractionClip,'mode'>>;
+export const getButtonLabelStyle=(clip:TextStyleClip):CSSProperties=>{
+  const style=resolveButtonStyleConfig(clip);
+  return {fontSize:style.fontSize,fontWeight:style.fontWeight,textAlign:style.textAlign,lineHeight:style.lineHeight,
+    ...(clip.style?.textAlign?{width:'100%'}:{}),
+    whiteSpace:style.textWrap==='wrap'?'normal':'nowrap',
+    ...(style.textWrap==='wrap'?{overflowWrap:'anywhere',textOverflow:'clip',overflow:'visible'}:{}),
+  };
+};
+export const getButtonCueStyle=(clip:TextStyleClip):CSSProperties=>{
+  const style=resolveButtonStyleConfig(clip);
+  return {fontSize:style.cueFontSize,color:style.cueColor,fontWeight:700,lineHeight:'15px',whiteSpace:style.textWrap==='wrap'?'normal':'nowrap',...(style.textWrap==='wrap'?{overflowWrap:'anywhere',textOverflow:'clip'}:{})};
+};
+export const getButtonCounterStyle=(clip:TextStyleClip):CSSProperties=>{
+  const style=resolveButtonStyleConfig(clip);
+  return {...getButtonCueStyle(clip),fontSize:style.counterFontSize,color:style.counterColor,fontWeight:600,lineHeight:1};
 };

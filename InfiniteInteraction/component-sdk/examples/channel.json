@@ -1,0 +1,63 @@
+{
+  "manifest": {
+    "packageKey": "garden-channel",
+    "packageVersion": "1.0.0",
+    "sdkMajor": 1,
+    "entry": "main.js",
+    "modes": [
+      "paused"
+    ],
+    "input": [
+      "pointer",
+      "keyboard",
+      "step"
+    ],
+    "params": {
+      "hint": {
+        "type": "label",
+        "label": "操作说明",
+        "default": "拖动或逐点修渠，方向键定位，回车放点"
+      },
+      "maxPoints": {
+        "type": "integer",
+        "min": 4,
+        "max": 128,
+        "default": 64,
+        "label": "最大点数"
+      }
+    },
+    "resources": {
+      "map": {
+        "type": "image",
+        "label": "地图",
+        "required": true
+      }
+    },
+    "outputs": {
+      "status": {
+        "type": "enum",
+        "values": [
+          "connected",
+          "detour"
+        ]
+      },
+      "lengthBand": {
+        "type": "enum",
+        "values": [
+          "short",
+          "long"
+        ]
+      }
+    },
+    "review": {
+      "type": "pointList",
+      "maxItems": 128
+    }
+  },
+  "files": [
+    {
+      "path": "main.js",
+      "content": "let path = readOnly && review ? review : []\nlet cursor = {x:0.1, y:0.5}\nlet dragging = false\nlet start = -1\nlet band = ''\nlet hint = params.hint\nfunction near(p,x,y) { return Math.hypot(p.x-x,p.y-y)<0.04 }\nfunction add(p) {\n  if(path.length >= params.maxPoints) { hint = \"已达点数上限，撤回一点再试\"; return }\n  if(!path.length) {\n    if(!near(p,0.1,0.5)){ hint=\"请从左侧水源开始\"; return }\n    p = {x:0.1,y:0.5}\n  }\n  if(near(p,0.9,0.5)) p = {x:0.9,y:0.5}\n  if(path.length && near(p,path[path.length-1].x,path[path.length-1].y)) return\n  path.push(p)\n  hint = params.hint\n}\n// Closed box test, including tangencies. Distances use the normalised coordinate system.\nfunction crosses(a,b) {\n  let lo=0\n  let hi=1\n  for(let i=0;i<2;i++) {\n    let s = i===0 ? a.x : a.y\n    let d = (i===0 ? b.x : b.y)-s\n    if(Math.abs(d)<0.000000001) { if(s<0.4 || s>0.6) return false }\n    else {\n      let u=(0.4-s)/d\n      let v=(0.6-s)/d\n      lo=Math.max(lo,Math.min(u,v))\n      hi=Math.min(hi,Math.max(u,v))\n    }\n  }\n  return lo<=hi+0.000000001\n}\nfunction update(e) {\n  let action = e.id\n  if(!readOnly && start<0) {\n    if(e.type===\"down\"||e.type===\"move\"||e.type===\"up\"){\n      if(e.type===\"down\") dragging=true\n      if(dragging && e.x>=0 && e.y>=0 && e.x<=1 && e.y<=1) {\n        cursor={x:e.x,y:e.y}\n        add(cursor)\n      }\n      if(e.type===\"up\") dragging=false\n    }\n    if(e.type===\"cancel\") dragging=false\n    if(e.type===\"key\") {\n      let dx=e.key===\"ArrowLeft\"?-1:e.key===\"ArrowRight\"?1:0\n      let dy=e.key===\"ArrowUp\"?-1:e.key===\"ArrowDown\"?1:0\n      cursor = {x:Math.min(1,Math.max(0,Math.round(cursor.x*20+dx)/20)),y:Math.min(1,Math.max(0,Math.round(cursor.y*20+dy)/20))}\n      if(e.key===\"Enter\"||e.key===\" \") add(cursor)\n      if(e.key===\"Backspace\") action=\"undo\"\n    }\n    if(action===\"undo\"){path.pop();hint=params.hint}\n    if(action===\"reset\"){path=[];hint=params.hint;cursor={x:0.1,y:0.5}}\n    sdk.button(\"undo\",\"撤回一点\")\n    sdk.button(\"reset\",\"重画\")\n    sdk.button(\"send\",\"试水\")\n  }\n  if(e.type===\"reject\") { start=-1; hint=\"未接通，请调整后再试\" }\n  sdk.clear()\n  sdk.image(\"map\",0,0,1,1)\n  sdk.rect(0.4,0.4,0.2,0.2,\"#6a3027\")\n  sdk.text(0.5,0.5,\"保护区\",\"#fff\",13)\n  sdk.circle(0.1,0.5,0.035,\"#78edff\")\n  sdk.circle(0.9,0.5,0.035,\"#cbff80\")\n  sdk.text(0.1,0.36,\"水源\",\"#fff\",14)\n  sdk.text(0.9,0.36,\"苗圃\",\"#fff\",14)\n  let blocked=false\n  let length=0\n  for(let i=1;i<path.length;i++){\n    let a=path[i-1]\n    let b=path[i]\n    let bad=crosses(a,b)\n    if(bad) blocked=true\n    length+=Math.hypot(a.x-b.x,a.y-b.y)\n    sdk.line(a.x,a.y,b.x,b.y,bad?\"#ff5151\":\"#fff6c5\",5)\n  }\n  if(blocked) hint=\"红色线段碰到了保护区，撤回后从外侧绕开\"\n  if(action===\"send\" && !blocked && !readOnly && start<0) {\n    if(path.length<2 || !near(path[path.length-1],0.9,0.5)) hint=\"请把水渠连到右侧苗圃\"\n    else start=e.time\n  }\n  if(start>=0 || readOnly) {\n    band=length<=1.2?\"short\":\"long\"\n    let flow=readOnly?1:Math.min(1,(e.time-start)/1.2)\n    let left=flow*length\n    for(let i=1;i<path.length && left>0;i++){\n      let a=path[i-1]\n      let b=path[i]\n      let d=Math.hypot(a.x-b.x,a.y-b.y)\n      let f=d>0?Math.min(1,left/d):1\n      sdk.line(a.x,a.y,a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f,\"#00bfff\",5)\n      left-=d\n    }\n    hint=path.length?(band===\"short\"?\"短渠 · 溪水直达苗圃\":\"长渠 · 绕行后抵达苗圃\"):\"尚未修渠\"\n    if(flow<1) sdk.frame()\n    else if(!readOnly) sdk.submit({status:band===\"short\"?\"connected\":\"detour\",lengthBand:band},path)\n  } else sdk.circle(cursor.x,cursor.y,0.017,\"#ffb331\")\n  sdk.hint(hint)\n}\n"
+    }
+  ]
+}

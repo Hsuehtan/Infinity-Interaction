@@ -1,7 +1,8 @@
 'use client';
 import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { ReactFlow, Background, Controls, MiniMap, Handle, Position, applyNodeChanges, type NodeProps, type Viewport } from '@xyflow/react';
-import { MoreHorizontal, Film } from 'lucide-react';
+import { ReactFlow, BackgroundVariant, Background, Controls, MiniMap, Handle, Position, applyNodeChanges, type NodeProps, type Viewport } from '@xyflow/react';
+import { MoreHorizontal, Film, Library, Hand, MousePointer2, Plus, LayoutGrid } from 'lucide-react';
+import { Button } from '../_components/ui/button';
 import type { AppNode } from '../_types';
 import type { CloudProject, Operation } from './model';
 import EditorNodeCardBody from '../_components/nodes/EditorNodeCardBody';
@@ -22,7 +23,7 @@ export default function StoryCanvas({ project, disabled, onCommand, onOpen, onVi
 }) {
   const decorate = (items:AppNode[]) => items.map(node=>({...node,dragHandle:'.scene-handle',selected:selectedIds.includes(node.id)}));
   const [nodes, setNodes] = useState<AppNode[]>(()=>decorate(project.graph.nodes));
-  const [panMode,setPanMode] = useState(false);
+  const [panMode,setPanMode] = useState(true);
   const selectionRef = useRef(selectedIds);
   selectionRef.current = selectedIds;
   const selectionChanged = useCallback(({nodes:selection}:{nodes:AppNode[]})=>{
@@ -68,10 +69,10 @@ export default function StoryCanvas({ project, disabled, onCommand, onOpen, onVi
       onConnect={connection => { if (connection.source && connection.target && connection.sourceHandle) void onCommand([{ type: 'edge.connect', id: crypto.randomUUID(), source: connection.source, sourceHandle: connection.sourceHandle, target: connection.target }]); }}
       onNodeClick={(event, node) => { if (event.shiftKey || event.metaKey || event.ctrlKey || (event.target as Element).closest('.scene-handle,.react-flow__handle,button,input')) return; onOpen(node.id); }}
       onMoveEnd={(_, value) => onViewport(value)} defaultViewport={viewport} fitView={!viewport} fitViewOptions={{ maxZoom: 1, padding: 0.25 }}
-      nodesDraggable={!disabled && !panMode} nodesConnectable={!disabled} nodesFocusable={false} deleteKeyCode={null} snapToGrid snapGrid={[15,15]} minZoom={0.2} maxZoom={2} selectionOnDrag={!panMode} multiSelectionKeyCode={['Meta','Control','Shift']} panOnDrag={panMode ? true : [1,2]} zoomOnScroll>
-      <Background color="#30353f" gap={24} size={1} /><Controls showInteractive={false} /><MiniMap nodeColor="#53515c" maskColor="#10131bcc" />
+      nodesDraggable={!disabled} nodesConnectable={!disabled} nodesFocusable={false} deleteKeyCode={null} snapToGrid snapGrid={[15,15]} minZoom={0.2} maxZoom={2} selectionOnDrag={!panMode} multiSelectionKeyCode={['Meta','Control','Shift']} panOnDrag={panMode ? true : [1,2]} panOnScroll zoomOnScroll={false} zoomOnPinch zoomActivationKeyCode={['Meta','Control']} selectionKeyCode="Shift" panActivationKeyCode="Space">
+      <Background variant={BackgroundVariant.Dots} color="#525967" gap={24} size={1.3} /><Controls showInteractive={false} /><MiniMap nodeColor="#53515c" maskColor="#10131bcc" />
     </ReactFlow>
-    <div className="floating-tools"><span>故事画布</span><button onClick={onAssets}>素材</button><button aria-pressed={panMode} onClick={()=>setPanMode(!panMode)}>{panMode?'切换选择':'切换平移'}</button><button disabled={disabled} onClick={() => { const i = nodes.length; void onCommand([{ type: 'scene.create', id: crypto.randomUUID(), kind: i === 0 ? 'start' : 'scene', title: i === 0 ? '开始' : `场景 ${i + 1}`, position: { x: 100 + (i % 3) * 400, y: 100 + Math.floor(i / 3) * 380 } }]); }}>＋ 新增场景</button><button disabled={disabled || !nodes.length} onClick={() => void onCommand(nodes.map((node, i) => ({ type: 'scene.move', id: node.id, position: { x: 100 + (i % 3) * 400, y: 100 + Math.floor(i / 3) * 380 } })))}>自动整理</button></div>
+    <div className="canvas-tool-rail ii-ui" role="toolbar" aria-label="画布工具"><Button size="icon" aria-label="素材" onClick={onAssets}><Library/></Button><Button size="icon" aria-label={panMode?'切换框选':'切换平移'} aria-pressed={panMode} onClick={()=>setPanMode(!panMode)}>{panMode?<Hand/>:<MousePointer2/>}</Button><Button size="icon" aria-label="新增场景" disabled={disabled} onClick={() => { const i = nodes.length; void onCommand([{ type: 'scene.create', id: crypto.randomUUID(), kind: i === 0 ? 'start' : 'scene', title: i === 0 ? '开始' : `场景 ${i + 1}`, position: { x: 100 + (i % 3) * 400, y: 100 + Math.floor(i / 3) * 380 } }]); }}><Plus/></Button><Button size="icon" aria-label="自动整理" disabled={disabled || !nodes.length} onClick={() => void onCommand(nodes.map((node, i) => ({ type: 'scene.move', id: node.id, position: { x: 100 + (i % 3) * 400, y: 100 + Math.floor(i / 3) * 380 } })))}><LayoutGrid/></Button></div>
     {!nodes.length && <div className="canvas-empty"><Film size={32} /><h2>从第一个场景开始</h2><p>先安排故事，再加入视频和互动。</p><button className="primary" disabled={disabled} onClick={() => void onCommand([{ type: 'scene.create', id: crypto.randomUUID(), kind: 'start', title: '开始', position: { x: 100, y: 100 } }])}>创建开始场景</button></div>}
     <span className="canvas-hint">拖动标题移动 · 单击画面剪辑 · 出口连接下一幕</span>
   </div>;

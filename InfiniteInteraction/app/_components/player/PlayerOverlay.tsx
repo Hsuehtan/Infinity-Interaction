@@ -1,5 +1,11 @@
 'use client';
+import {useRestart,SaveControls,useProgress} from '@/app/_features/playback-save/PlayerProgress';
+import {TemporalStage} from './TemporalStage';
+import {ComponentHost} from './ComponentHost';
+import ActivityStage from './ActivityStage';
+import {getButtonLabelStyle,getButtonCueStyle,getButtonCounterStyle} from '@/app/_features/node-timeline/button-style';
 
+import AchievementView from '../../infinite/achievements/AchievementView';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowRight, Info, RotateCcw, X } from 'lucide-react';
@@ -179,6 +185,7 @@ function RuntimeVisualMediaLayer({
   playerRef,
   onAspectRatioReady,
   timelineTime,
+  speed=1,
   paused,
   onBlocked,
 }: {
@@ -188,6 +195,7 @@ function RuntimeVisualMediaLayer({
   playerRef?: React.Ref<HTMLVideoElement>;
   onAspectRatioReady?: (aspectRatio: number) => void;
   timelineTime: number;
+  speed?:number;
   paused: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -215,10 +223,10 @@ function RuntimeVisualMediaLayer({
     if (effect.mediaType !== 'video') return;
     const video = videoRef.current;
     if (!video) return;
-    applyMediaPlaybackOptions(video, effect);
+    applyMediaPlaybackOptions(video, {...effect,playbackRate:playbackRate*speed});
 
     const syncTargetTime = () => {
-      if (Number.isFinite(targetTime) && Math.abs(video.currentTime - targetTime) > 0.25) {
+      if (Number.isFinite(targetTime) && Math.abs(video.currentTime - targetTime) > (paused ? 0.001 : 0.25)) {
         video.currentTime = targetTime;
       }
     };
@@ -233,7 +241,7 @@ function RuntimeVisualMediaLayer({
 
     video.addEventListener('loadedmetadata', syncTargetTime, { once: true });
     return () => video.removeEventListener('loadedmetadata', syncTargetTime);
-  }, [effect, freezeFrameTime, paused, sourceEnded, targetTime, onBlocked]);
+  }, [speed,playbackRate,effect, freezeFrameTime, paused, sourceEnded, targetTime, onBlocked]);
 
   useEffect(() => {
     if (effect.mediaType !== 'video' || !onAspectRatioReady) return;
@@ -275,12 +283,14 @@ function RuntimeVisualMediaLayer({
 function RuntimeAudioMediaLayer({
   effect,
   timelineTime,
+  speed=1,
   paused,
   onBlocked,
 }: {
   effect: AudioMediaEffect;
   onBlocked:(media:HTMLMediaElement)=>void;
   timelineTime: number;
+  speed?:number;
   paused: boolean;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -298,10 +308,10 @@ function RuntimeAudioMediaLayer({
     const audio = audioRef.current;
     if (!audio || !audioSrc) return;
     audio.volume = volume;
-    applyMediaPlaybackOptions(audio, effect);
+    applyMediaPlaybackOptions(audio, {...effect,playbackRate:playbackRate*speed});
 
     const syncTargetTime = () => {
-      if (Number.isFinite(targetTime) && Math.abs(audio.currentTime - targetTime) > 0.25) {
+      if (Number.isFinite(targetTime) && Math.abs(audio.currentTime - targetTime) > (paused ? 0.001 : 0.25)) {
         audio.currentTime = targetTime;
       }
     };
@@ -316,7 +326,7 @@ function RuntimeAudioMediaLayer({
 
     audio.addEventListener('loadedmetadata', syncTargetTime, { once: true });
     return () => audio.removeEventListener('loadedmetadata', syncTargetTime);
-  }, [audioSrc, effect, paused, sourceEnded, targetTime, volume, onBlocked]);
+  }, [speed,playbackRate,audioSrc, effect, paused, sourceEnded, targetTime, volume, onBlocked]);
 
   if (effect.muted) return null;
 
@@ -523,22 +533,23 @@ const TimelineRuntimeOverlay = ({
           >
             {isQte ? (
               <>
-                <span className="flex min-w-0 max-w-full flex-col items-center justify-center gap-0.5 text-center leading-tight">
+                <span style={clip.style?.textAlign?{width:'100%'}:undefined} className="flex min-w-0 max-w-full flex-col items-center justify-center gap-0.5 text-center leading-tight">
+                  {qteConfig.showCueLabel !== false && qteConfig.prompt && <span style={getButtonCueStyle(clip)} className="block max-w-full truncate text-[10px] text-white/75">{qteConfig.prompt}</span>}
                   {qteCueLabel && (
-                    <span className="block max-w-full truncate font-mono text-[10px] font-semibold leading-none text-white/75">
+                    <span style={getButtonCounterStyle(clip)} className="block max-w-full truncate font-mono text-[10px] font-semibold leading-none text-white/75">
                       {qteCueLabel}
                     </span>
                   )}
-                  <span className="block max-w-full truncate">{getTimelineQteDisplayName(clip)}</span>
+                  <span style={getButtonLabelStyle(clip)} className="block max-w-full truncate">{getTimelineQteDisplayName(clip)}</span>
                 </span>
                 {qteConfig.showCountdown !== false && (
-                  <span className="absolute bottom-1 left-2 right-2 h-1 overflow-hidden rounded-full bg-white/18">
-                    <span className="block h-full rounded-full bg-white" style={{ width: `${qteRemainingRatio * 100}%` }} />
+                  <span style={{backgroundColor:clip.style?.countdownTrackColor}} className="absolute bottom-1 left-2 right-2 h-1 overflow-hidden rounded-full bg-white/18">
+                    <span className="block h-full rounded-full bg-white" style={{ width: `${qteRemainingRatio * 100}%`,backgroundColor:clip.style?.countdownColor }} />
                   </span>
                 )}
               </>
             ) : (
-              <span className="truncate">{label}</span>
+              <span style={getButtonLabelStyle(clip)} className="truncate">{label}</span>
             )}
           </button>
         );
@@ -561,15 +572,35 @@ const ContinueControl = ({ effects, dispatch }: { effects: RuntimeEffect[]; disp
   );
 };
 
-export default function PlayerOverlay({aspectRatio}:{aspectRatio?:number}={}) {
+function useMediaClock(videoRef:React.RefObject<HTMLVideoElement|null>, timelineTimeRef:React.RefObject<number>,clock:React.RefObject<{time:number;wall:number}>,master:boolean,activeVideoPlaybackRate:number,activeVideoSourceStart:number,activeVideoTimelineStart:number,videoEnd:number,timelineDuration:number,speed:number){
+  return useCallback(()=>{
+    const video=videoRef.current;
+    if(master){
+      if(!video||video.readyState<1||video.seeking)return timelineTimeRef.current;
+      const time=activeVideoTimelineStart+(video.currentTime-activeVideoSourceStart)/activeVideoPlaybackRate;
+      return Math.max(timelineTimeRef.current,Math.min(videoEnd,time));
+    }
+    const {time,wall}=clock.current;
+    return Math.max(timelineTimeRef.current,wall?Math.min(timelineDuration,time+(performance.now()-wall)*speed/1000):0);
+  },[clock,timelineTimeRef,videoRef,master,activeVideoPlaybackRate,activeVideoSourceStart,activeVideoTimelineStart,videoEnd,timelineDuration,speed]);
+}
+
+export default function PlayerOverlay({aspectRatio,componentBase}:{aspectRatio?:number;componentBase?:string}={}) {
   const t = useTranslations('player');
+  const restart=useRestart();
+  const progress=useProgress();
   const { isPlaying, setIsPlaying, reset } = usePlayerStore();
   const snapshot = useRuntimeSessionStore((state) => state.snapshot);
   const dispatchRuntimeEvent = useRuntimeSessionStore((state) => state.dispatch);
   const stopRuntimeSession = useRuntimeSessionStore((state) => state.stop);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const timelineTimeRef = useRef(0);
-  const [isTimelineClockPaused, setIsTimelineClockPaused] = useState(false);
+  const [manualPause, setIsTimelineClockPaused] = useState(false);
+  const [alternative,setAlternative]=useState(false);
+  const [buffering,setBuffering]=useState(false);
+  const [seekGuard,setSeekGuard]=useState(false);
+  const [userPause,pause]=useState(false);
+  const [videoEnded,setVideoEnded]=useState(false);
   const [isSceneInfoOpen, setIsSceneInfoOpen] = useState(false);
   const blockedMedia=useRef(new Set<HTMLMediaElement>());
   const [mediaBlocked,setMediaBlocked]=useState(false);
@@ -583,6 +614,44 @@ export default function PlayerOverlay({aspectRatio}:{aspectRatio?:number}={}) {
   const effects = snapshot?.effects || [];
   const currentNode = snapshot?.currentNode ?? null;
   const currentNodeId = currentNode?.id ?? null;
+  const timedClips=currentNode?.data.timeline?.tracks.filter(tr=>!tr.hidden&&tr.type==='interaction').flatMap(tr=>tr.clips).filter((c):c is TimelineInteractionClip=>c.type==='button'&&c.activity?.version===2&&c.enabled&&!c.hidden)??[];
+  const timedClip=timedClips.find(c=>c.id===snapshot?.activity?.clipId);
+  const hasTimed=!!timedClips.length;
+  // Hold one decoded frame across a timed cut until the next video can paint.
+  // The canvas lives only inside this player and is never read back or saved.
+  const bridge=useRef<HTMLCanvasElement>(null);
+  const attachPrimary=useCallback((next:HTMLVideoElement|null)=>{
+    const old=videoRef.current;
+    const canvas=bridge.current;
+    videoRef.current=next;
+    if(!canvas)return;
+    if(!next&&hasTimed&&old&&old.readyState>=2&&old.videoWidth&&old.videoHeight){
+      const scale=Math.min(1,1280/Math.max(old.videoWidth,old.videoHeight));
+      canvas.width=Math.round(old.videoWidth*scale);
+      canvas.height=Math.round(old.videoHeight*scale);
+      const context=canvas.getContext('2d');
+      if(!context)return;
+      try{
+        context.drawImage(old,0,0,canvas.width,canvas.height);
+        canvas.style.objectFit=old.classList.contains('object-cover')?'cover':'contain';
+        canvas.hidden=false;
+      }catch{canvas.hidden=true;}
+    }
+    if(!next||canvas.hidden)return;
+    const retire=()=>{
+      if(videoRef.current!==next)return;
+      canvas.hidden=true;
+      canvas.width=canvas.height=1;
+    };
+    if(next.requestVideoFrameCallback)next.requestVideoFrameCallback(retire);
+    else next.addEventListener('loadeddata',retire,{once:true});
+  },[hasTimed]);
+  const speed=snapshot?.practice?0.5:1;
+  const hostPaused=!!progress?.open||manualPause||userPause||mediaBlocked||(hasTimed&&isSceneInfoOpen);
+  const [componentReady,setComponentReady]=useState(''),[componentPaused,setComponentPaused]=useState(false);
+  const component=snapshot?.activity?.component;
+  const componentLive=component?.mode==='playing'&&componentReady===component.channel&&!componentPaused;
+  const isTimelineClockPaused=hostPaused||!!snapshot?.activity&&!componentLive&&snapshot.activity.temporal?.mode!=='playing';
   const sceneEffect = getEffect(effects, 'scene');
   const sceneInfoType = sceneEffect?.nodeType || snapshot?.status || '';
   const sceneInfoTitle = sceneEffect?.title || t('playEnded');
@@ -608,7 +677,11 @@ export default function PlayerOverlay({aspectRatio}:{aspectRatio?:number}={}) {
   const activeVideoPlaybackRate = timelineSyncVideoEffect ? getMediaPlaybackRate(timelineSyncVideoEffect) : 1;
   const activeVideoFreezeFrameTime = timelineSyncVideoEffect && Number.isFinite(Number(timelineSyncVideoEffect.freezeFrameTime)) ? Math.max(0, Number(timelineSyncVideoEffect.freezeFrameTime)) : null;
   const activeVideoSrc = timelineSyncVideoEffect?.src;
-  const shouldUseTimelineIntervalClock = shouldUseRuntimeTimelineIntervalClock({ timelineSyncVideoEffect, timelineTime });
+  const shouldUseTimelineIntervalClock = !hasTimed&&shouldUseRuntimeTimelineIntervalClock({ timelineSyncVideoEffect, timelineTime });
+  const videoEnd=activeVideoTimelineStart+Math.min(timelineSyncVideoEffect?.duration??Infinity,(timelineSyncVideoEffect?.sourceDuration??Infinity)/activeVideoPlaybackRate);
+  const master=hasTimed&&!!activeVideoSrc&&!videoEnded&&activeVideoFreezeFrameTime===null&&timelineTime<videoEnd;
+  const clock=useRef({time:0,wall:0});
+  const mediaTime=useMediaClock(videoRef,timelineTimeRef,clock,master,activeVideoPlaybackRate,activeVideoSourceStart,activeVideoTimelineStart,videoEnd,timelineDuration,speed);
   const [runtimeStageAspectRatio, setRuntimeStageAspectRatio] = useState(DEFAULT_RUNTIME_STAGE_ASPECT_RATIO);
   const runtimeStageStyle = useMemo(() => getRuntimeStageStyle(aspectRatio??runtimeStageAspectRatio), [aspectRatio,runtimeStageAspectRatio]);
   const handleRuntimeStageAspectRatioReady = useCallback((nextAspectRatio: number) => {
@@ -627,7 +700,9 @@ export default function PlayerOverlay({aspectRatio}:{aspectRatio?:number}={}) {
     setIsPlaying(false);
   };
 
+  const [playthrough, setPlaythrough] = useState(0);
   const dispatch = useCallback((event: RuntimeEvent) => {
+    if (event.type === 'restart') setPlaythrough(n => n + 1);
     if (event.type === 'timeline.time.update' && !shouldDispatchTimelineTimeUpdate(timelineTimeRef.current, event.time)) return;
     const scoped = event.type === 'timeline.time.update' || event.type === 'timeline.clip.triggered' || event.type === 'timeline.clip.timeout';
     const nextSnapshot = dispatchRuntimeEvent(scoped ? { ...event,visit:snapshot?.history.length } : event);
@@ -647,7 +722,8 @@ export default function PlayerOverlay({aspectRatio}:{aspectRatio?:number}={}) {
 
   useEffect(() => {
     setIsTimelineClockPaused(false);
-    setIsSceneInfoOpen(false);
+    pause(false);
+    setIsSceneInfoOpen(false);setSeekGuard(false);
     blockedMedia.current.clear();setMediaBlocked(false);
   }, [currentNodeId, snapshot?.history.length]);
 
@@ -656,61 +732,82 @@ export default function PlayerOverlay({aspectRatio}:{aspectRatio?:number}={}) {
     setRuntimeStageAspectRatio(DEFAULT_RUNTIME_STAGE_ASPECT_RATIO);
   }, [stageReferenceVisualMediaEffect]);
 
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !timelineSyncVideoEffect) return;
-    applyMediaPlaybackOptions(video, timelineSyncVideoEffect);
-    const sourceTime = activeVideoFreezeFrameTime ?? activeVideoSourceStart;
-    if (sourceTime > 0) {
-      const syncSourceStart = () => {
-        if (Math.abs(video.currentTime - sourceTime) > 0.25) video.currentTime = sourceTime;
-      };
-      if (video.readyState >= 1) syncSourceStart();
-      video.addEventListener('loadedmetadata', syncSourceStart, { once: true });
-      return () => video.removeEventListener('loadedmetadata', syncSourceStart);
-    }
-  }, [activeVideoFreezeFrameTime, activeVideoPlaybackRate, activeVideoSourceStart, activeVideoSrc, timelineSyncVideoEffect]);
-
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !hasTimelinePlaybackEffect || !hasTimelineSyncVideoEffect || shouldUseTimelineIntervalClock) return;
-    const syncTimelineTime = () => {
-      const nextTime = activeVideoTimelineStart + Math.max(0, (video.currentTime || 0) - activeVideoSourceStart) / activeVideoPlaybackRate;
-      if (shouldDispatchTimelineTimeUpdate(timelineTimeRef.current, nextTime)) {
-        dispatch({ type: 'timeline.time.update', time: nextTime, nodeId: currentNodeId });
+  // A scene with v2 targets uses the decoded media position, including at pointer events.
+  // Stills and frozen tails have no decoder clock; accumulate foreground time there.
+  useLayoutEffect(()=>{if(!activeVideoSrc&&bridge.current)bridge.current.hidden=true;setVideoEnded(false);setBuffering(false);},[activeVideoSrc,activeVideoTimelineStart,currentNodeId,snapshot?.history.length]);
+  useEffect(()=>{
+    if(!hasTimed)return;
+    const interrupt=()=>{pause(true);videoRef.current?.pause();};
+    const hidden=()=>{if(document.hidden)interrupt();};
+    window.addEventListener('blur',interrupt);document.addEventListener('visibilitychange',hidden);
+    return ()=>{window.removeEventListener('blur',interrupt);document.removeEventListener('visibilitychange',hidden);};
+  },[hasTimed]);
+  useEffect(()=>{
+    const video=videoRef.current;
+    if(!video||!hasTimelineSyncVideoEffect||!hasTimelinePlaybackEffect)return;
+    const guard=()=>{
+      if(!master)return;
+      const requested=activeVideoTimelineStart+(video.currentTime-activeVideoSourceStart)/activeVideoPlaybackRate;
+      if(requested<=timelineTimeRef.current+.001)return;
+      const next=dispatchRuntimeEvent({type:'timeline.seek',time:requested,nodeId:currentNodeId,visit:snapshot?.history.length??0});
+      if(!next?.activity?.temporal||requested<=next.timelineTime)return;
+      timelineTimeRef.current=next.timelineTime;
+      video.currentTime=activeVideoSourceStart+Math.max(0,next.timelineTime-activeVideoTimelineStart)*activeVideoPlaybackRate;
+      setSeekGuard(true);pause(true);
+    };
+    video.addEventListener('seeking',guard);
+    const wait=()=>{if(master&&!video.paused)setBuffering(true);};
+    const ready=()=>setBuffering(false);
+    const finish=()=>{
+      if(activeVideoFreezeFrameTime!==null||video.duration<=activeVideoSourceStart)return;
+      const end=Math.min(hasTimed?videoEnd:Infinity,activeVideoTimelineStart+(video.duration-activeVideoSourceStart)/activeVideoPlaybackRate);
+      setVideoEnded(true);ready();
+      if(Number.isFinite(end)&&end>=timelineTimeRef.current)dispatchRuntimeEvent({type:'timeline.time.update',time:end,nodeId:currentNodeId,visit:snapshot?.history.length});
+    };
+    video.addEventListener('waiting',wait);video.addEventListener('playing',ready);
+    video.addEventListener('canplay',ready);video.addEventListener('ended',finish);
+    return ()=>{video.removeEventListener('seeking',guard);video.removeEventListener('waiting',wait);video.removeEventListener('playing',ready);video.removeEventListener('canplay',ready);video.removeEventListener('ended',finish);};
+  },[activeVideoFreezeFrameTime,dispatchRuntimeEvent,snapshot?.history.length,activeVideoPlaybackRate,activeVideoSourceStart,activeVideoTimelineStart,activeVideoSrc,currentNodeId,hasTimelinePlaybackEffect,hasTimelineSyncVideoEffect,hasTimed,master,videoEnd]);
+  useLayoutEffect(()=>{
+    if(!hasTimed||isTimelineClockPaused||buffering||snapshotStatus!=='running')return;
+    clock.current={time:timelineTimeRef.current,wall:performance.now()};
+    let frame=0;
+    const tick=()=>{
+      const time=mediaTime();
+      if(time>timelineTimeRef.current){
+        const next=dispatchRuntimeEvent({type:'timeline.time.update',time,nodeId:currentNodeId,visit:snapshot?.history.length});
+        if(next)timelineTimeRef.current=next.timelineTime;
       }
+      frame=requestAnimationFrame(tick);
     };
-    syncTimelineTime();
-    video.addEventListener('timeupdate', syncTimelineTime);
-    video.addEventListener('seeked', syncTimelineTime);
-    video.addEventListener('loadedmetadata', syncTimelineTime);
-    return () => {
-      video.removeEventListener('timeupdate', syncTimelineTime);
-      video.removeEventListener('seeked', syncTimelineTime);
-      video.removeEventListener('loadedmetadata', syncTimelineTime);
-    };
-  }, [activeVideoPlaybackRate, activeVideoSourceStart, activeVideoTimelineStart, activeVideoSrc, currentNodeId, dispatch, hasTimelinePlaybackEffect, hasTimelineSyncVideoEffect, shouldUseTimelineIntervalClock]);
+    frame=requestAnimationFrame(tick);
+    return ()=>{cancelAnimationFrame(frame);clock.current.wall=0;};
+  },[buffering,dispatchRuntimeEvent,snapshot?.history.length,currentNodeId,hasTimed,isTimelineClockPaused,mediaTime,snapshotStatus]);
 
   useEffect(() => {
     if (!hasTimelinePlaybackEffect || snapshotStatus !== 'running' || isTimelineClockPaused || mediaBlocked || !shouldUseTimelineIntervalClock) return;
     const timer = window.setInterval(() => {
       const nextTime = timelineDuration > 0
-        ? Math.min(timelineDuration, timelineTimeRef.current + 0.1)
-        : timelineTimeRef.current + 0.1;
-      if (shouldDispatchTimelineTimeUpdate(timelineTimeRef.current, nextTime)) {
+        ? Math.min(timelineDuration, Math.round((timelineTimeRef.current + speed*0.1)*1e6)/1e6)
+        : timelineTimeRef.current + speed*0.1;
+      if(nextTime===timelineDuration&&timelineTimeRef.current<nextTime){
+        const after=dispatchRuntimeEvent({type:'timeline.time.update',time:nextTime,nodeId:currentNodeId,visit:snapshot?.history.length});
+        if(after)timelineTimeRef.current=after.timelineTime;
+      }else if (shouldDispatchTimelineTimeUpdate(timelineTimeRef.current, nextTime)) {
         dispatch({ type: 'timeline.time.update', time: nextTime, nodeId: currentNodeId });
       }
     }, 100);
     return () => window.clearInterval(timer);
-  }, [currentNodeId, dispatch, hasTimelinePlaybackEffect, isTimelineClockPaused, mediaBlocked, shouldUseTimelineIntervalClock, snapshotStatus, timelineDuration]);
+  }, [speed,dispatchRuntimeEvent,snapshot?.history.length,currentNodeId, dispatch, hasTimelinePlaybackEffect, isTimelineClockPaused, mediaBlocked, shouldUseTimelineIntervalClock, snapshotStatus, timelineDuration]);
 
   if (!isPlaying || !snapshot) return null;
 
   return (
     <div className="native-player fixed inset-0 z-[100] bg-[linear-gradient(135deg,#090b10,#15110d)] text-white">
-      <div className="absolute left-4 top-4 z-50 flex items-center gap-2">
+      <div className="absolute left-4 top-4 z-50 flex items-center gap-2 tp-host">
         <button type="button" onClick={closePlayer} className="flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.11] px-4 py-2 text-sm font-medium text-white/85 backdrop-blur-3xl transition hover:border-openfmv-accent/70 hover:text-white"><X size={16} />{t('exit')}</button>
-        <button type="button" onClick={() => dispatch({ type: 'restart' })} className="flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.11] px-4 py-2 text-sm font-medium text-white/85 backdrop-blur-3xl transition hover:border-openfmv-accent/70 hover:text-white"><RotateCcw size={16} />{t('replay')}</button>
+        <button type="button" onClick={() => restart(()=>dispatch({ type: 'restart' }))} className="flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.11] px-4 py-2 text-sm font-medium text-white/85 backdrop-blur-3xl transition hover:border-openfmv-accent/70 hover:text-white"><RotateCcw size={16} />{t('replay')}</button>
+        <SaveControls/>
         {hasSceneInfo && (
           <div className="relative">
             <button
@@ -734,6 +831,12 @@ export default function PlayerOverlay({aspectRatio}:{aspectRatio?:number}={}) {
         )}
       </div>
 
+      {hasTimed&&<div className="tp-controls fixed top-3 right-3 z-50">
+        {seekGuard&&<span className="tp-notice" role="status">请先完成互动，已返回窗口起点</span>}
+        <button onClick={()=>{setSeekGuard(false);pause(!userPause);}}>{userPause?'继续播放':'暂停'}</button>
+        {timedClips.some(c=>c.activity?.version===2&&c.activity.kind==='native')&&<button aria-pressed={alternative} onClick={()=>setAlternative(!alternative)}>{alternative?'点按起停 ✓':'点按起停'}</button>}
+        {snapshot.practice&&<span>练习 · 半速</span>}
+      </div>}
       {mediaBlocked&&<div role="alert" className="absolute top-20 inset-x-4 z-[60] rounded-xl bg-black/90 p-4 text-center"><p>播放未启动或媒体暂不可用。</p><button type="button" className="mt-2 rounded-full bg-orange-500 px-5 py-2 text-black" onClick={()=>void retryMedia()}>重试播放与声音</button></div>}
       <div className="absolute inset-0 grid place-items-center bg-black" inert={mediaBlocked}>
         <div
@@ -741,6 +844,7 @@ export default function PlayerOverlay({aspectRatio}:{aspectRatio?:number}={}) {
           data-openfmv-runtime-stage
           style={runtimeStageStyle}
         >
+          <canvas hidden aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1] h-full w-full" ref={bridge}/>
           {visualMediaEffects.length > 0 ? (
             visualMediaEffects.map((effect, index) => (
               <RuntimeVisualMediaLayer
@@ -748,8 +852,8 @@ export default function PlayerOverlay({aspectRatio}:{aspectRatio?:number}={}) {
                 effect={effect}
                 sceneTitle={sceneEffect?.title}
                 onAspectRatioReady={effect === stageReferenceVisualMediaEffect ? handleRuntimeStageAspectRatioReady : undefined}
-                playerRef={effect === timelineSyncVideoEffect ? videoRef : undefined}
-                timelineTime={timelineTime}
+                playerRef={effect === timelineSyncVideoEffect ? attachPrimary : undefined}
+                timelineTime={timelineTime} speed={speed}
                 onBlocked={onMediaBlocked}
                 paused={snapshotStatus !== 'running' || isTimelineClockPaused || mediaBlocked}
               />
@@ -759,7 +863,14 @@ export default function PlayerOverlay({aspectRatio}:{aspectRatio?:number}={}) {
           )}
           <div className="pointer-events-none absolute inset-0 z-10 bg-gradient-to-b from-black/62 via-black/18 to-black/88" />
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1/2 bg-[radial-gradient(circle_at_50%_100%,rgba(249,115,22,0.15),transparent_45%)]" />
-          {timelineEffect && (
+          {snapshot.achievementSystem && snapshot.achievements && currentNode?.data.timeline?.tracks.filter(track=>track.type==='achievement'&&!track.hidden).flatMap(track=>track.clips).filter(clip=>clip.type==='achievement'&&clip.enabled&&!clip.hidden&&timelineTime>=clip.startTime&&timelineTime<clip.startTime+clip.duration).map(clip=>{
+            if(clip.type!=='achievement')return null;const component=snapshot.achievementSystem!.components.find(c=>c.id===clip.componentId);if(!component)return null;
+            return <div key={clip.id} className="absolute pointer-events-none" style={{zIndex:15,left:`${clip.rect.x*100}%`,top:`${clip.rect.y*100}%`,width:`${clip.rect.width*100}%`,height:`${clip.rect.height*100}%`,opacity:clip.opacity??1,transform:`rotate(${clip.rotation??0}deg)`}}><AchievementView component={component} system={snapshot.achievementSystem!} state={snapshot.achievements} assetUrl={id=>snapshot.achievementSystem!.assetUrls?.[id]??''}/></div>;
+          })}
+          {timedClip&&snapshot.activity?.temporal&&<TemporalStage key={'time-'+playthrough+'-'+snapshot.history.length+'-'+timedClip.id+'-'+snapshot.activity.attempt} snapshot={snapshot} clip={timedClip} dispatch={dispatch} video={videoRef} blocked={hostPaused} readTime={mediaTime} alternative={alternative} buffering={buffering} fit={timelineSyncVideoEffect?.fit??visualMediaEffect?.fit}/>}
+          {timedClip?.activity?.version===2&&timedClip.activity.kind==='component'&&component&&<ComponentHost key={component.channel} snapshot={snapshot} clip={timedClip} activity={timedClip.activity} base={componentBase} paused={hostPaused||buffering} onReady={setComponentReady} onPause={setComponentPaused} close={closePlayer} readTime={mediaTime} dispatch={dispatch}/>}
+          <ActivityStage adaptiveSheet={!!progress} key={playthrough+'-'+snapshot.history.length+'-'+snapshot.activity?.clipId} snapshot={snapshot} dispatch={dispatch}/>
+          {timelineEffect && !snapshot.activity && (
             <TimelineRuntimeOverlay
               key={snapshot.history.length}
               currentNode={currentNode}
@@ -776,17 +887,17 @@ export default function PlayerOverlay({aspectRatio}:{aspectRatio?:number}={}) {
           <RuntimeAudioMediaLayer
             key={`${currentNodeId ?? 'node'}-${effect.src}-${effect.timelineStartTime ?? 0}-${effect.sourceStart ?? 0}-${index}`}
             effect={effect}
-            timelineTime={timelineTime}
+            timelineTime={timelineTime} speed={speed}
             onBlocked={onMediaBlocked}
                 paused={snapshotStatus !== 'running' || isTimelineClockPaused || mediaBlocked}
           />
         ))}
       </div>
 
-      <div className="relative z-10 flex min-h-full flex-col justify-end px-5 py-8 md:px-12 md:py-12">
+      <div className="pointer-events-none relative z-10 flex min-h-full flex-col justify-end px-5 py-8 md:px-12 md:py-12 [&_button]:pointer-events-auto">
         <div className="mx-auto w-full max-w-5xl">
           {snapshot.status === 'ended' || currentNode?.type === 'end' ? (
-            <button type="button" onClick={() => dispatch({ type: 'restart' })} className="inline-flex items-center gap-2 rounded-full bg-openfmv-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-openfmv-accent-hover"><RotateCcw size={16} />{t('restart')}</button>
+            <button type="button" onClick={() => restart(()=>dispatch({ type: 'restart' }))} className="inline-flex items-center gap-2 rounded-full bg-openfmv-accent px-6 py-3 text-sm font-semibold text-white transition hover:bg-openfmv-accent-hover"><RotateCcw size={16} />{t('restart')}</button>
           ) : (
             <ContinueControl effects={effects} dispatch={dispatch} />
           )}

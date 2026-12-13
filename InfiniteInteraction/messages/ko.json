@@ -331,6 +331,12 @@
         "collapseKeyframes": "키프레임 접기"
       },
       "context": {
+        "dismissFrameStatus": "알림 닫기",
+        "extractFirstFrame": "첫 프레임 이미지 추출",
+        "extractLastFrame": "마지막 프레임 이미지 추출",
+        "extractingFrame": "이미지 추출 중…",
+        "frameAdded": "이미지가 소재에 추가되었습니다",
+        "frameFailed": "이미지 추출에 실패했습니다. 메뉴에서 다시 시도하세요.",
         "copy": "복사",
         "cut": "잘라내기",
         "paste": "붙여넣기",

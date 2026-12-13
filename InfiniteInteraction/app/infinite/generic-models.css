@@ -5,9 +5,7 @@
 .generic-model-admin .eyebrow{font-size:11px;letter-spacing:1.5px;color:var(--ii-accent);margin:0}
 .generic-model-admin .gm-muted,.generic-model-admin small{color:var(--ii-muted);font-size:12px;line-height:1.65}
 .generic-model-admin .gm-muted{margin:6px 0 16px;font-size:13px}
-.generic-model-admin button{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;min-height:36px;padding:8px 13px;white-space:normal}
 .generic-model-admin button:focus-visible,.generic-model-admin summary:focus-visible{outline:2px solid var(--ii-accent);outline-offset:3px}
-.generic-model-admin button:disabled{opacity:.45;cursor:not-allowed}
 .generic-model-admin .gm-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .generic-model-admin .gm-guide{display:flex;align-items:center;gap:24px;padding:18px 22px;border:1px solid var(--ii-border);border-radius:12px;background:var(--ii-panel);margin-bottom:28px;color:var(--ii-muted)}
 .generic-model-admin .gm-guide>span{display:grid;grid-template-columns:28px 1fr;gap:2px 10px;color:var(--ii-text);font-size:13px;flex:1}
@@ -31,7 +29,6 @@
 .generic-model-admin .gm-badges .gm-accent{background:#35261d;border-color:#63422d;color:#ffbd8b}
 .generic-model-admin .gm-list-heading{display:flex;align-items:center;justify-content:space-between;margin:22px 0 14px}
 .generic-model-admin .gm-model-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.generic-model-admin .gm-model-card{background:var(--ii-panel);border:1px solid var(--ii-border);border-radius:12px;padding:20px;min-width:0}
 .generic-model-admin .gm-card-title{display:flex;gap:12px;align-items:center;margin-bottom:16px}
 .generic-model-admin .gm-card-title>div{min-width:0}
 .generic-model-admin .gm-model-icon{display:grid;place-items:center;flex-shrink:0;width:42px;height:42px;border-radius:10px;background:#30241d;color:var(--ii-accent)}

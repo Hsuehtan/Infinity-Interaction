@@ -1,0 +1,134 @@
+/* Workshop presentation is isolated from the timeline and legacy composers. */
+.workshop-page {
+  --workshop-surface: #191c22;
+  --workshop-raised: #242830;
+  --workshop-line: #343943;
+  padding: 56px 36px 24px;
+}
+.workshop-header { display:flex; align-items:center; justify-content:space-between; gap:24px; flex-shrink:0; padding-bottom:24px; margin-bottom:16px; border-bottom:1px solid var(--ii-border); }
+.workbench .workshop-header h1 { font-size:24px; margin:0 0 6px; letter-spacing:-.5px; }
+.workbench .workshop-header p { margin:0; font-size:12px; color:var(--ii-muted); }
+.workshop-header .tabs { gap:4px; margin:0; padding:4px; border:1px solid var(--ii-border); border-radius:12px; background:var(--ii-panel); flex-shrink:0; }
+.workshop-header .tabs button { padding:8px 18px; border:0; background:transparent; color:var(--ii-muted); }
+.workshop-header .tabs button[aria-pressed=true] { color:var(--ii-text); background:var(--workshop-raised); }
+.workshop-page > .conversation-panel { max-width:1120px; }
+.workshop-generate > .conversation-generate { gap:24px; }
+.workshop-conversation { min-width:0; }
+.workshop-conversation > summary { cursor:pointer; color:var(--ii-muted); font-size:13px; padding:12px 0; }
+.workshop-conversation > summary span { margin-left:8px; font-size:12px; }
+.conversation-generate .workshop-conversation > summary { display:none; }
+.conversation-generate .workshop-conversation:has(.workshop-empty) { height:100%; }
+.conversation-history .conversation-content { display:flex; flex-direction:column; }
+.conversation-history .workshop-conversation { order:1; border-top:1px solid var(--ii-border); }
+.workshop-page .conversation-list { gap:24px; }
+.workshop-page .conversation-message { background:transparent; border:0; border-bottom:1px solid var(--ii-border); border-radius:0; padding:12px 0 24px; }
+.workshop-page .conversation-message header { align-items:center; }
+.workshop-page .conversation-message header strong { display:flex; align-items:center; gap:8px; font-weight:500; font-size:12px; color:var(--ii-muted); }
+.workshop-page .conversation-message header strong svg { color:var(--ii-accent); }
+.workshop-page .conversation-message > p { font-size:14px; line-height:1.8; margin:12px 0; }
+.workbench .workshop-prompt p { white-space:pre-wrap; overflow-wrap:anywhere; font-size:14px; line-height:1.8; margin:12px 0 8px; color:var(--ii-text); }
+.workshop-prompt p.is-collapsed { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.workbench .workshop-prompt button { padding:2px 0; border:0; border-radius:2px; background:transparent; color:var(--ii-muted); font-size:12px; }
+.workbench .workshop-prompt button:hover { color:var(--ii-accent); background:transparent; }
+.workshop-page .conversation-requests { margin-top:16px; }
+.workshop-page .conversation-request-card { background:var(--ii-panel); border-color:var(--ii-border); padding:20px; border-radius:12px; min-width:0; overflow-wrap:anywhere; }
+.workshop-request-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.workshop-request-heading > span:first-child { display:flex; align-items:center; gap:8px; font-size:13px; }
+.workshop-request-heading small { color:var(--ii-muted); font-size:11px; }
+.workshop-request-details { color:var(--ii-muted); font-size:12px; }
+.workshop-request-details summary { cursor:pointer; width:fit-content; padding:4px 0; }
+.workshop-request-details[open] { padding-bottom:12px; }
+.workshop-request-details > strong { display:block; margin-top:12px; font-weight:500; }
+.workshop-page .conversation-job { border-top:0; margin-top:0; padding-top:0; }
+.workshop-page .conversation-job > p:first-child { font-size:11px; }
+.workshop-page .conversation-result-image,.workshop-page .conversation-job video,.workshop-page .generation-history video { width:min(100%,720px); max-height:440px; object-fit:contain; background:#080a0e; border:1px solid var(--ii-border); border-radius:8px; margin:16px 0; }
+.workshop-page .conversation-request-card > button,.workshop-page .conversation-job > button,.workshop-page .conversation-job > a,.workshop-page .conversation-request-card > a { display:inline-flex; align-items:center; min-height:36px; box-sizing:border-box; margin:4px 8px 4px 0; padding:7px 12px; border:1px solid var(--workshop-line); border-radius:8px; background:var(--workshop-raised); color:var(--ii-text); text-decoration:none; font-size:12px; }
+.workshop-empty { text-align:center; }
+.workshop-empty-mark { width:64px; height:64px; margin:0 auto 20px; display:grid; place-items:center; border:1px solid var(--workshop-line); border-radius:20px; color:var(--ii-accent); background:var(--ii-panel); }
+.workshop-eyebrow { font-size:11px; letter-spacing:3px; color:var(--ii-muted); }
+.workbench .workshop-empty h2 { font-size:28px; letter-spacing:-.5px; font-weight:500; margin:12px 0; }
+.workbench .workshop-empty p { font-size:13px; line-height:1.9; color:var(--ii-muted); margin:0; }
+.workshop-empty-types { display:flex; justify-content:center; gap:24px; margin-top:24px; color:var(--ii-muted); font-size:12px; }
+.workshop-empty-types span { display:flex; align-items:center; gap:8px; }
+.workshop-loading { display:grid; place-content:center; justify-items:center; flex:1; min-height:200px; color:var(--ii-muted); }
+.workshop-loading svg { color:var(--ii-accent); }
+.workshop-history-heading h2 { display:flex; align-items:center; gap:10px; }
+.workshop-history-heading h2 span { padding:2px 8px; border-radius:6px; background:var(--workshop-raised); color:var(--ii-muted); font-size:12px; }
+.workbench .workshop-history-heading p { margin:8px 0; font-size:12px; color:var(--ii-muted); }
+.workshop-history-filters { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px 24px; margin:8px 0 12px; }
+.workshop-history-filters .tabs { flex-wrap:wrap; gap:4px; margin:0; }
+.workshop-history-filters button { font-size:12px; padding:6px 12px; border-color:transparent; background:transparent; color:var(--ii-muted); }
+.workshop-history-filters button[aria-pressed=true] { color:var(--ii-text); background:var(--workshop-raised); border-color:var(--workshop-line); }
+
+/* One horizontal composer: type, prompt, then compact generation controls. */
+.workshop-composer { grid-template-columns:minmax(0,1fr); gap:12px; --composer-tint:color-mix(in srgb,var(--ii-accent) 12%,#191c22); }
+.workbench .workshop-composer .video-composer-kind { display:flex; gap:4px; justify-self:start; margin:0; padding:0; border:0; background:transparent; }
+.workbench .workshop-composer .video-composer-kind button { flex-direction:row; gap:8px; padding:8px 16px; border-radius:8px; font-size:13px; }
+.workshop-composer .video-composer-kind svg { width:16px; height:16px; }
+.workshop-composer .video-composer-surface { padding:20px; border-radius:16px; background:var(--ii-panel); border-color:var(--workshop-line,#343943); box-shadow:0 8px 24px #0002; }
+.workshop-composer .video-composer-surface:focus-within { border-color:#69707d; }
+.workshop-composer .video-composer-writing { gap:16px; min-height:112px; }
+.workbench .workshop-composer textarea { min-height:104px; font-size:14px; line-height:1.8; padding:4px 0 12px; }
+.workbench .workshop-composer .video-composer-add button { transform:none; width:64px; height:72px; border-style:dashed; box-shadow:none; background:transparent; border-color:#505660; color:var(--ii-muted); border-radius:8px; font-size:10px; }
+.workshop-composer .video-composer-add svg { width:20px; height:20px; }
+.workbench .workshop-composer .video-composer-library { padding:8px; font-size:11px; }
+.workshop-composer .video-composer-toolbar { border-top:1px solid var(--ii-border); margin-top:8px; padding-top:12px; gap:8px; }
+.workbench .workshop-composer .video-composer-select { height:36px; background:var(--workshop-raised,#242830); border-radius:8px; }
+.workbench .workshop-composer .video-composer-model select { max-width:220px; }
+.workbench .workshop-composer .video-composer-mode { background:var(--composer-tint); }
+.workbench .workshop-composer .video-composer-parameter > button { min-height:36px; background:var(--workshop-raised,#242830); border-radius:8px; max-width:100%; }
+.workshop-composer .video-composer-parameter > button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.workshop-composer .video-composer-parameter > button svg { flex-shrink:0; }
+.workshop-composer .video-composer-submit { padding:0; gap:12px; border-radius:0; background:transparent; }
+.workbench .workshop-composer .video-composer-send { width:auto; height:36px; min-width:92px; padding:0 16px; border-radius:8px; font-size:13px; font-weight:600; }
+.workshop-composer .video-composer-cost { font-size:13px; }
+.workshop-composer .video-composer-cost-popover { right:0; }
+.workshop-composer-help { display:flex; justify-content:space-between; gap:16px; padding:0 4px; color:var(--ii-muted); font-size:11px; }
+.workshop-composer .video-composer-picker { left:0; bottom:calc(100% + 8px); max-height:60dvh; overflow-y:auto; }
+.workshop-composer .video-composer-parameter-popover { max-height:48dvh; overflow:auto; max-width:min(300px,calc(100vw - 120px)); width:280px; }
+.workshop-composer .video-composer-parameter-popover input[type=checkbox] { width:16px; height:16px; accent-color:var(--ii-accent); }
+.workshop-composer .video-composer-chip { flex-basis:88px; }
+.workshop-composer .video-composer-chip img { height:60px; }
+.workshop-composer .composer-notices:not(:empty) { padding:4px 0 8px; }
+.workshop-page summary:focus-visible { outline:2px solid var(--ii-accent); outline-offset:4px; border-radius:4px; }
+
+@media (max-width:1100px) {
+  .workshop-page { padding-inline:24px; }
+  .workshop-composer .video-composer-parameter { flex:1 1 160px; }
+}
+@media (max-width:760px) {
+  .workshop-page { padding:56px 16px 16px; }
+  .workshop-header { flex-wrap:wrap; gap:16px; padding-bottom:16px; margin-bottom:12px; }
+  .workshop-header .tabs button { padding:7px 14px; }
+  .workshop-generate > .conversation-generate { gap:12px; }
+  .workshop-composer .video-composer-surface { padding:14px; }
+  .workbench .workshop-composer .video-composer-model { flex:1 1 100%; }
+  .workbench .workshop-composer .video-composer-model select { max-width:none; }
+  .workshop-composer .video-composer-parameter { flex:1 1 120px; }
+  .workshop-composer .video-composer-parameter-popover { left:auto; right:0; }
+  .workshop-page .conversation-request-card { padding:14px; }
+  .workshop-page .conversation-message header { flex-wrap:wrap; gap:4px; }
+  .workbench .workshop-empty h2 { font-size:22px; }
+  .workshop-empty-mark { width:48px; height:48px; border-radius:14px; margin-bottom:16px; }
+}
+@media (max-width:480px) {
+  .workshop-page { padding-inline:12px; }
+  .workshop-header .tabs { width:100%; }
+  .workshop-header .tabs button { flex:1; padding-inline:8px; }
+  .workshop-header p { max-width:210px; }
+  .workshop-composer .video-composer-writing { flex-wrap:wrap; gap:8px; }
+  .workshop-composer .video-composer-writing textarea { flex:1 1 100%; order:-1; min-height:88px; }
+  .workbench .workshop-composer .video-composer-add button { flex-direction:row; height:36px; width:auto; padding:6px 8px; }
+  .workbench .workshop-composer .video-composer-library { flex-direction:row; height:36px; padding:6px; }
+  .workshop-composer .video-composer-add { padding:0; }
+  .workshop-composer .video-composer-library svg { width:16px; height:16px; }
+  .workshop-composer .video-composer-submit { width:100%; justify-content:flex-end; }
+  .workshop-composer-help { flex-wrap:wrap; gap:4px; font-size:10px; }
+  .workshop-page .workshop-empty { padding:24px 4px; }
+  .workshop-empty-types { flex-wrap:wrap; gap:12px; }
+  .workshop-page .workshop-request-heading { flex-wrap:wrap; gap:8px; }
+  .workshop-page.workshop-generate { min-height:860px; }
+}
+@media (max-height:740px) and (min-width:481px) {
+  .workshop-page.workshop-generate { min-height:680px; }
+}

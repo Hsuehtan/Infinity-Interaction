@@ -341,6 +341,12 @@
         "collapseKeyframes": "折叠关键帧"
       },
       "context": {
+        "dismissFrameStatus": "关闭提示",
+        "extractFirstFrame": "抽取首帧图片",
+        "extractLastFrame": "抽取尾帧图片",
+        "extractingFrame": "正在抽取图片…",
+        "frameAdded": "图片已加入素材",
+        "frameFailed": "图片抽取失败，请重新打开菜单重试。",
         "copy": "复制",
         "cut": "剪切",
         "paste": "粘贴",

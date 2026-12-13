@@ -17,11 +17,13 @@ const summary={id:'version',number:1,sourceRevision:3,status:'pending',createdAt
 describe('发布页面操作恢复',()=>{
   it('requires sharing confirmation before queueing a private snapshot',async()=>{
     vi.mocked(api).mockImplementation(async(url,options)=>options?.method==='POST'?{generation:1} as never:(url.endsWith('publish-check')?check:[summary]) as never);
-    const confirm=vi.spyOn(window,'confirm').mockReturnValue(false);
     await render();await act(async()=>button('发布此版本').click());
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('任何持有链接的人'));
+    expect(document.querySelector('[role="alertdialog"]')?.textContent).toContain('任何持有链接的人');
     expect(vi.mocked(api).mock.calls.some(([,options])=>options?.method==='POST')).toBe(false);
-    confirm.mockReturnValue(true);await act(async()=>button('发布此版本').click());
+    await act(async()=>button('取消').click());
+    await act(async()=>button('发布此版本').click());
+    const accept=button('确认发布');await act(async()=>{accept.click();accept.click();});
+    expect(vi.mocked(api).mock.calls.filter(([,options])=>options?.method==='POST')).toHaveLength(1);
     const submission=vi.mocked(api).mock.calls.find(([,options])=>options?.method==='POST')!;
     expect(submission[0]).toBe('/api/projects/project/versions/version/build');expect(JSON.parse(String(submission[1]?.body))).toMatchObject({baseGeneration:0,shareScope:'unlisted'});
   });
@@ -56,11 +58,26 @@ describe('发布页面操作恢复',()=>{
   it('keeps a ready link while retrying a failed immutable version',async()=>{
     const ready={...summary,id:'ready',status:'ready' as const,url:'/p/ready'};
     const failed={...summary,id:'failed',number:2,status:'failed' as const,buildGeneration:2,error:'构建失败'};
-    vi.spyOn(window,'confirm').mockReturnValue(true);
     vi.mocked(api).mockImplementation(async(url,options)=>options?.method==='POST'?{generation:3} as never:(url.endsWith('publish-check')?check:[failed,ready]) as never);
     await render();const link=document.querySelector<HTMLAnchorElement>('a[href="/p/ready"]');expect(link?.textContent).toBe('打开作品');
-    await act(async()=>button('重试发布此版本').click());const submission=vi.mocked(api).mock.calls.find(([,options])=>options?.method==='POST')!;
+    await act(async()=>button('重试发布此版本').click());await act(async()=>button('确认发布').click());const submission=vi.mocked(api).mock.calls.find(([,options])=>options?.method==='POST')!;
     expect(submission[0]).toBe('/api/projects/project/versions/failed/build');expect(JSON.parse(String(submission[1]?.body))).toMatchObject({baseGeneration:2,shareScope:'unlisted'});
     expect(document.querySelector('a[href="/p/ready"]')).not.toBeNull();
   });
+  it('retries an uncertain publication with identical bytes without reconfirming',async()=>{
+    const bodies:string[]=[];
+    vi.mocked(api).mockImplementation(async(url,options)=>{
+      if(options?.method==='POST'){bodies.push(String(options.body));throw new Error('response lost');}
+      return (url.endsWith('publish-check')?check:[summary]) as never;
+    });
+    await render();await act(async()=>button('发布此版本').click());await act(async()=>button('确认发布').click());
+    expect(sessionStorage.getItem('ii:publish-build:owner:project:version')).toBe(bodies[0]);
+    await act(async()=>button('发布此版本').click());expect(bodies).toHaveLength(2);expect(bodies[1]).toBe(bodies[0]);expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+  it('does not publish after leaving while confirmation is open',async()=>{
+    vi.mocked(api).mockImplementation(async url=>(url.endsWith('publish-check')?check:[summary]) as never);
+    await render();await act(async()=>button('发布此版本').click());await act(async()=>root!.render(<div/>));
+    expect(vi.mocked(api).mock.calls.some(([,options])=>options?.method==='POST')).toBe(false);
+  });
+
 });

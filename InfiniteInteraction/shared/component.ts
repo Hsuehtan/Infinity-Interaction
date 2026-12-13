@@ -1,0 +1,211 @@
+import { z } from 'zod';
+import { achievementEffectsSchema } from './achievements';
+
+export const componentLimits = {
+  files: 64,
+  bytes: 5 * 1024 * 1024,
+  message: 32768,
+  review: 16384,
+  rate: 60,
+  exits: 12,
+  slots: 32,
+};
+const key = z
+  .string()
+  .regex(/^[a-zA-Z0-9_-]{1,100}$/)
+  .refine((k) => !(k in Object.prototype) && k !== 'prototype');
+const file = z
+  .string()
+  .max(160)
+  .regex(/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.(js|css|html|svg)$/);
+const label = z.string().trim().min(1).max(120);
+const unique = (v: string[]) => new Set(v).size === v.length;
+const slots = <T extends z.ZodType>(s: T) =>
+  z.record(key, s).refine((v) => Object.keys(v).length <= componentLimits.slots, 'SLOT_LIMIT');
+const numeric = { min: z.number(), max: z.number() };
+const output = z
+  .discriminatedUnion('type', [
+    z.strictObject({ type: z.literal('enum'), values: z.array(key).min(1).max(32).refine(unique) }),
+    z.strictObject({ type: z.literal('number'), ...numeric }),
+    z.strictObject({ type: z.literal('boolean') }),
+  ])
+  .refine((o) => o.type !== 'number' || o.min <= o.max, 'OUTPUT_RANGE');
+const param = z
+  .discriminatedUnion('type', [
+    z.strictObject({
+      type: z.enum(['integer', 'number']),
+      ...numeric,
+      default: z.number(),
+      label: label.optional(),
+    }),
+    z.strictObject({ type: z.literal('label'), default: z.string().max(500), label: label.optional() }),
+  ])
+  .refine(
+    (p) =>
+      p.type === 'label' ||
+      (p.default >= p.min && p.default <= p.max && (p.type !== 'integer' || Number.isSafeInteger(p.default))),
+    'PARAM_DEFAULT',
+  );
+export const componentManifestSchema = z.strictObject({
+  packageKey: key,
+  packageVersion: z.string().regex(/^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/),
+  sdkMajor: z.literal(1),
+  entry: file.regex(/\.js$/),
+  modules: z.array(file.regex(/\.js$/)).max(63).optional(),
+  html: file.regex(/\.html$/).optional(),
+  css: file.regex(/\.css$/).optional(),
+  svg: file.regex(/\.svg$/).optional(),
+  modes: z
+    .array(z.enum(['paused', 'playing']))
+    .min(1)
+    .max(2)
+    .refine(unique),
+  params: slots(param),
+  resources: slots(
+    z.strictObject({ type: z.enum(['image', 'audio']), required: z.boolean(), label: label.optional() }),
+  ),
+  outputs: slots(output),
+  inputs: slots(output).optional(),
+  review: z
+    .strictObject({
+      type: z.enum(['pointList', 'numberList']),
+      maxItems: z.number().int().positive().max(1024),
+    })
+    .optional(),
+  input: z
+    .array(z.enum(['pointer', 'keyboard', 'step']))
+    .length(3)
+    .refine(unique),
+});
+export type ComponentManifest = z.infer<typeof componentManifestSchema>;
+export const byteSize = (s: string) => new TextEncoder().encode(s).length;
+export function declaredFiles(m: ComponentManifest) {
+  return [m.entry, ...(m.modules ?? []), m.html, m.css, m.svg].filter((s): s is string => !!s);
+}
+export const componentPackageSchema = z
+  .strictObject({
+    manifest: componentManifestSchema,
+    files: z
+      .array(z.strictObject({ path: file, content: z.string().min(1).max(componentLimits.bytes) }))
+      .min(1)
+      .max(componentLimits.files),
+  })
+  .superRefine(({ manifest: m, files }, ctx) => {
+    const expected = new Set(declaredFiles(m));
+    if (expected.size !== declaredFiles(m).length)
+      ctx.addIssue({ code: 'custom', path: ['manifest'], message: 'DUPLICATE_PATH' });
+    const seen = new Set<string>();
+    let size = byteSize(JSON.stringify(m));
+    files.forEach(({ path, content }, i) => {
+      const problem = (message: string) =>
+        ctx.addIssue({ code: 'custom', path: ['files', i, 'path'], message });
+      if (seen.has(path.toLowerCase())) problem('DUPLICATE_PATH');
+      seen.add(path.toLowerCase());
+      if (!expected.delete(path)) problem('UNDECLARED_FILE');
+      if (/[\u0000]|\p{Cs}/u.test(content)) problem('INVALID_ENCODING');
+      size += byteSize(content);
+      if (size > componentLimits.bytes) problem('PACKAGE_LIMIT');
+    });
+    for (const path of expected)
+      ctx.addIssue({ code: 'custom', path: ['files', path], message: 'MISSING_FILE' });
+  });
+export type ComponentPackage = z.infer<typeof componentPackageSchema>;
+export const digestSchema = z.string().regex(/^[a-f0-9]{64}$/);
+const primitive = z.union([z.string().max(120), z.boolean(), z.number()]);
+const route = z.strictObject({
+  id: key,
+  name: label,
+  resume: z.boolean().optional(),
+  when: z.strictObject({ field: key, equals: primitive }).optional(),
+});
+export function accepts(o: z.infer<typeof output>, v: unknown) {
+  return o.type === 'enum'
+    ? typeof v === 'string' && o.values.includes(v)
+    : o.type === 'boolean'
+      ? typeof v === 'boolean'
+      : typeof v === 'number' && Number.isFinite(v) && v >= o.min && v <= o.max;
+}
+export const componentActivitySchema = z
+  .strictObject({
+    version: z.literal(2),
+    kind: z.literal('component'),
+    layer: z.number().int().min(0).max(8).optional(),
+    mode: z.enum(['paused', 'playing']),
+    manifest: componentManifestSchema,
+    digest: digestSchema,
+    params: slots(z.union([z.string().max(500), z.number()])),
+    resources: slots(z.strictObject({ assetId: z.uuid() })),
+    inputs: slots(z.strictObject({ record: key, field: key, empty: primitive })),
+    reviewOf: key.optional(),
+    record: key,
+    exits: z.array(route).min(1).max(12),
+    cancel: route.optional(),
+    escape: route.optional(),
+    timeout: route.optional(),
+    effects: achievementEffectsSchema.optional(),
+    milestone: key.optional(),
+    submitLabel: label.optional(),
+  })
+  .superRefine((a, ctx) => {
+    const m = a.manifest;
+    const issue = (path: (string | number)[], message: string) =>
+      ctx.addIssue({ code: 'custom', path, message });
+    if (!m.modes.includes(a.mode) || !!a.timeout !== (a.mode === 'playing'))
+      issue(['mode'], 'UNSUPPORTED_MODE');
+    if (a.reviewOf && (!m.review || a.reviewOf === a.record || a.effects?.length))
+      issue(['reviewOf'], 'INVALID_REVIEW');
+    for (const slot of ['params', 'resources', 'inputs'] as const)
+      for (const k of Object.keys(a[slot]))
+        if (!Object.hasOwn(m[slot] ?? {}, k)) issue([slot, k], 'UNDECLARED_SLOT');
+    for (const [k, p] of Object.entries(m.params)) {
+      const v = a.params[k];
+      if (
+        p.type === 'label'
+          ? typeof v !== 'string'
+          : typeof v !== 'number' ||
+            v < p.min ||
+            v > p.max ||
+            (p.type === 'integer' && !Number.isSafeInteger(v))
+      )
+        issue(['params', k], 'PARAM_RANGE');
+    }
+    for (const [k, p] of Object.entries(m.inputs ?? {}))
+      if (a.inputs[k] && !accepts(p, a.inputs[k].empty)) issue(['inputs', k], 'INVALID_INPUT');
+    const routes = [...a.exits, ...[a.cancel, a.escape, a.timeout].filter((r) => !!r)];
+    if (routes.length > 12) issue(['exits'], 'EXIT_LIMIT');
+    const ids = new Set<string>();
+    routes.forEach((r, i) => {
+      const path =
+        i < a.exits.length
+          ? ['exits', i]
+          : [r === a.cancel ? 'cancel' : r === a.escape ? 'escape' : 'timeout'];
+      if (ids.has(r.id)) issue([...path, 'id'], 'DUPLICATE_ID');
+      ids.add(r.id);
+      if (!!r.when !== i < a.exits.length - 1) issue([...path, 'when'], 'EXIT_FALLBACK');
+      if (r.when && (!m.outputs[r.when.field] || !accepts(m.outputs[r.when.field], r.when.equals)))
+        issue([...path, 'when'], 'INVALID_CONDITION');
+    });
+  });
+export type ComponentActivity = z.infer<typeof componentActivitySchema>;
+export function missingResources(a: ComponentActivity) {
+  return Object.keys(a.manifest.resources).filter((k) => a.manifest.resources[k].required && !a.resources[k]);
+}
+export function componentInstance(
+  manifest: ComponentManifest,
+  digest: string,
+  record: string,
+): ComponentActivity {
+  return {
+    version: 2,
+    kind: 'component',
+    mode: manifest.modes[0],
+    ...(manifest.modes[0] === 'playing' ? { timeout: { id: 'timeout', name: '超时', resume: true } } : {}),
+    manifest,
+    digest,
+    record,
+    params: Object.fromEntries(Object.entries(manifest.params).map(([k, v]) => [k, v.default])),
+    inputs: {},
+    resources: {},
+    exits: [{ id: 'done', name: '继续', resume: true }],
+  };
+}

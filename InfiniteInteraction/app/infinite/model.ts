@@ -1,3 +1,5 @@
+import {checkpointPolicySchema,type CheckpointPolicy} from '../../shared/checkpoint-policy';
+import { achievementDefinitionSchema, achievementComponentSchema, type AchievementSystem } from '../../shared/achievements';
 import { z } from 'zod';
 import type { AppNode, OpenFMVGraph, NodeTimeline, OpenFMVAsset } from '../_types';
 import {referenceReadSchema,type Reference} from '../../shared/references';
@@ -5,13 +7,18 @@ import {referenceReadSchema,type Reference} from '../../shared/references';
 export type {Reference};
 export type ReferenceEditorInput = Pick<Reference,'id'|'category'|'name'|'description'|'assetIds'> & {schemaVersion?:2;details?:Record<string,never>};
 export type ImportCompatibilityItem = { nodeId: string; nodeType: string; title: string; location: string; reason: string };
-export type ProjectDocument = { title: string; graph: OpenFMVGraph; settings: { ratio: '16:9' | '9:16' | '1:1'; language: string }; references: Reference[]; importCompatibility?: ImportCompatibilityItem[] };
+export type ProjectDocument = { checkpoints?:CheckpointPolicy; title: string; graph: OpenFMVGraph; settings: { ratio: '16:9' | '9:16' | '1:1'; language: string }; references: Reference[]; achievements?: AchievementSystem; importCompatibility?: ImportCompatibilityItem[] };
 export type CloudProject = ProjectDocument & { id: string; revision: number; createdAt: string; updatedAt: string; assets: OpenFMVAsset[]; canUndo: boolean; canRedo: boolean; importSourceName?: string };
 export const idSchema = z.string().min(1).max(100).regex(/^[a-zA-Z0-9:_-]+$/);
 const position = z.object({ x: z.number().finite().min(-1e7).max(1e7), y: z.number().finite().min(-1e7).max(1e7) }).strict();
 const title = z.string().trim().min(1).max(120);
 const reference = referenceReadSchema;
 export const operationSchema = z.discriminatedUnion('type', [
+  z.object({type:z.literal('checkpoints.set'),policy:checkpointPolicySchema}).strict(),
+  z.object({ type: z.literal('achievement.upsert'), definition: achievementDefinitionSchema }).strict(),
+  z.object({ type: z.literal('achievement.remove'), id: idSchema }).strict(),
+  z.object({ type: z.literal('achievement-component.upsert'), component: achievementComponentSchema }).strict(),
+  z.object({ type: z.literal('achievement-component.remove'), id: idSchema }).strict(),
   z.object({ type: z.literal('project.rename'), title }).strict(),
   z.object({ type: z.literal('project.settings'), ratio: z.enum(['16:9','9:16','1:1']), language: z.string().min(1).max(20) }).strict(),
   z.object({ type: z.literal('scene.create'), id: idSchema, kind: z.enum(['start','scene','end']), title, position }).strict(),

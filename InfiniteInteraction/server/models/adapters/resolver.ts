@@ -7,10 +7,15 @@ import type {ModelAdapter} from './types';
 import {digest,runtime,status,type ProviderRow} from '../generic/service';
 import type {Execution} from '../generic/generation';
 import {requireOperator} from '../../operations';
+import {openCredential} from '../secrets';
 
 async function binding(client:Pick<PoolClient,'query'>,a:ModelAdapter):Promise<ProviderRow>{
- const {rows:[b]}=await client.query('SELECT version,credential_ref FROM builtin_provider_bindings WHERE provider_key=$1 ORDER BY version DESC LIMIT 1',[a.providerKey]);
- return {id:a.providerId,owner_id:'',current_version:b?.version??0,credential_ref:b?.credential_ref??null,config:a.provider,enabled:true,archived_at:null};
+ const {rows:[b]}=await client.query(`SELECT b.version,b.credential_ref,c.key_id,c.ciphertext,c.iv,c.tag
+  FROM builtin_provider_bindings b LEFT JOIN model_credentials c ON c.id=b.credential_ref
+  WHERE b.provider_key=$1 ORDER BY b.version DESC LIMIT 1`,[a.providerKey]);
+ let credentialRef:string|null=null;
+ if(b?.credential_ref&&b.key_id)try{openCredential(b.credential_ref,{keyId:b.key_id,ciphertext:b.ciphertext,iv:b.iv,tag:b.tag});credentialRef=b.credential_ref;}catch{/* availability must fail closed */}
+ return {id:a.providerId,owner_id:'',current_version:b?.version??0,credential_ref:credentialRef,config:a.provider,enabled:true,archived_at:null};
 }
 export async function builtinCatalog(_actor:Actor,_projectId:string,kind?:string|null){
  requireCondition(!kind||['image','video'].includes(kind),400,'INVALID_OUTPUT_KIND','输出类型不正确');
@@ -30,6 +35,7 @@ export async function pinBuiltin(client:PoolClient,id:string,actor:Actor){
  else {await client.query('INSERT INTO model_connection_versions(connection_id,version,config,created_by) VALUES($1,$2,$3,$4)',[id,a.version,config,actor.id]);await client.query('INSERT INTO builtin_model_versions(model_id,version,adapter_id,adapter_version,capability) VALUES($1,$2,$3,$2,$4)',[id,a.version,a.id,a.capability]);}
  await client.query('UPDATE model_connections SET current_version=$2 WHERE id=$1',[id,a.version]);
  const p=await binding(client,a);const data={source:'builtin' as const,adapter:{id:a.id,version:a.version},model:a.model,modelVersion:a.version,providerId:p.id,providerVersion:p.current_version,provider:p.config,credentialRef:p.credential_ref,definition:a.capability};
+ requireCondition(p.credential_ref,503,'CREDENTIAL_UNAVAILABLE','内置供应商凭据版本无法读取，请由部署维护者重新绑定。');
  const execution:Execution={...data,hash:digest(data)};
  return {m:{id,enabled:true,current_version:a.version,definition:a.capability},p,execution};
 }

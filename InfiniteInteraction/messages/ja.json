@@ -331,6 +331,12 @@
         "collapseKeyframes": "キーフレームを折りたたむ"
       },
       "context": {
+        "dismissFrameStatus": "通知を閉じる",
+        "extractFirstFrame": "最初のフレームを画像に抽出",
+        "extractLastFrame": "最後のフレームを画像に抽出",
+        "extractingFrame": "画像を抽出中…",
+        "frameAdded": "画像を素材に追加しました",
+        "frameFailed": "画像を抽出できませんでした。メニューから再試行してください。",
         "copy": "コピー",
         "cut": "カット",
         "paste": "貼り付け",

@@ -2,7 +2,7 @@ import type { OpenFMVAsset } from '../_types';
 import { api } from './client';
 export type MediaAsset = OpenFMVAsset & { status: 'pending'|'processing'|'ready'|'failed'; error: string|null; usage?:{draft:Array<{kind:string;nodeId?:string;clipId?:string;referenceId?:string;label:string}>;publishedVersions:number;generatedJobs:number;generationReferences:number;historyCommands?:number} };
 export type MediaListing = { assets: MediaAsset[]; limits: { maxBytes: number; maxSeconds: number; mimeTypes: string[] } };
-const mimeByExtension: Record<string,string> = { mp4:'video/mp4',webm:'video/webm',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4',ogg:'audio/ogg' };
+const mimeByExtension: Record<string,string> = { mp4:'video/mp4',webm:'video/webm',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',svg:'image/svg+xml',mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4',ogg:'audio/ogg' };
 function deadlineSignal(ms:number,parent?:AbortSignal){
   const controller=new AbortController();let expired=false;
   const cancel=()=>controller.abort();

@@ -854,6 +854,7 @@ export const cloneTimelineClip = ({
   } as TimelineClip;
   if (!preserveLinkFields && clonedClip.type === 'video') clonedClip.sourceAudioEnabled = undefined;
   if (!preserveLinkFields && clonedClip.type === 'audio') clonedClip.sourceVideoClipId = undefined;
+  if(clonedClip.type==='button'&&clonedClip.activity)clonedClip.activity={...structuredClone(clonedClip.activity),record:createTimelineId()};
   return clonedClip;
 };
 
@@ -1099,6 +1100,10 @@ export const splitTimelineClip = ({
     sourceDuration: getRemainingSourceDuration(clipRef.clip, leftSourceDuration),
   } as TimelineClip;
 
+  if(rightClip.type==='button'&&rightClip.activity){
+    if(retainSide==='right')rightClip.id=clipRef.clip.id;
+    else rightClip.activity={...structuredClone(rightClip.activity),record:createTimelineId()};
+  }
   if (retainSide === 'right') {
     const withoutOriginal = {
       ...ensuredTimeline,

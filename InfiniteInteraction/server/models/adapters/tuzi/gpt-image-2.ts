@@ -1,6 +1,6 @@
 import {mediaSlot,prepareInput,productEstimate,materialize} from '../preparation';
 import {capabilitySchema} from '../../../../shared/generic/contracts';
-import {at} from '../../../../shared/generic/protocol';
+import {at,taskKey} from '../../../../shared/generic/protocol';
 import {parseTuziImageResult} from '../../../generation/image-provider';
 import type {ModelAdapter} from '../types';
 import {imagePrice} from '../prices';
@@ -113,4 +113,65 @@ export const gptImage2V5:ModelAdapter={
   }}};
  },
  submit(input,media){return materialize(gptImage2V5.prepare!(input,media),media);},
+};
+
+/**
+ * Use Tuzi's generic async envelope so a slow image generation returns a durable
+ * provider task ID before the image is ready. Keep v1-v5 frozen for historical jobs.
+ */
+export const gptImage2V6:ModelAdapter={
+ ...gptImage2V5,version:6,execution:'async',
+ prepare(input,media){
+  const prepared=gptImage2V5.prepare!(input,media);
+  return {...prepared,request:{...prepared.request,path:`async/${prepared.request.path}`}};
+ },
+ submit(input,media){return materialize(gptImage2V6.prepare!(input,media),media);},
+ error(stage,response){
+  if(stage==='query')return false;
+  return !!at(response,'error');
+ },
+ taskId(response){return taskKey(at(response,'id'));},
+ query(id){return {method:'GET',path:`get-async?id=${encodeURIComponent(String(taskKey(id)))}`};},
+ state(response,id){
+  if(String(taskKey(at(response,'id')))!==String(id))throw new Error('Task ID mismatch');
+  const status=String(at(response,'status')??'').toLowerCase();
+  if(['queued','not_start','submitted'].includes(status))return 'queued';
+  if(status==='in_progress')return 'running';
+  if(status==='cancelled')return 'cancelled';
+  if(['failure','failed','expired'].includes(status))return 'failed';
+  if(status==='completed'){
+   const code=Number(at(response,'status_code')??200);
+   return Number.isFinite(code)&&code>=200&&code<300&&!at(response,'result.error')?'succeeded':'failed';
+  }
+  if(at(response,'error'))return 'failed';
+  throw new Error('Unknown task state');
+ },
+ result(input,response){
+  let result=at(response,'result');
+  if(typeof result==='string')try{result=JSON.parse(result);}catch{throw new Error('Invalid async image result');}
+  return gptImage2V1.result({...input,mode:'text'},result);
+ },
+};
+
+/**
+ * Tuzi removed the generic /async wrapper while retaining its synchronous
+ * image endpoint and X-Request-Id recovery API. A deterministic job ID lets us
+ * recover a result after a lost/timeout response without ever re-submitting.
+ * Keep v1-v6 frozen for historical jobs.
+ */
+export const gptImage2V7:ModelAdapter={
+ ...gptImage2V5,version:7,execution:'sync',
+ submissionRecovery:{
+  header:'X-Request-Id',
+  request(submissionId){return {method:'GET',path:`log/get-request?id=${encodeURIComponent(submissionId)}`};},
+  state(response,submissionId){
+   const returned=at(response,'request_id')??at(response,'requestId')??at(response,'id');
+   if(returned!==undefined&&String(returned)!==submissionId)throw new Error('Recovery request ID mismatch');
+   const status=String(at(response,'status')??'').toLowerCase();
+   if(status==='succeeded')return 'succeeded';
+   if(['processing_or_not_found','processing','pending','queued'].includes(status))return 'pending';
+   if(['failed','failure','expired'].includes(status))return 'failed';
+   throw new Error('Unknown recovery state');
+  },
+ },
 };

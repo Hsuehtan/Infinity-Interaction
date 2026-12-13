@@ -1,3 +1,6 @@
+import {componentEnabled} from '@/server/component-policy';
+import {privatePackage,listPackages,uploadPackage} from '@/server/interaction-packages';
+import {extractClipFrame} from '@/server/frame-extraction';
 import {catalog} from '@/server/models/generic/service';
 import { z } from 'zod';
 import { authenticate, checkOrigin } from '@/server/auth';
@@ -41,6 +44,17 @@ export async function GET(request: Request, context: Context) {
     const actor = await authenticate(request);
     const parts = (await context.params).parts ?? [];
     if (!parts.length) return Response.json(await listProjects(actor), { headers: { 'Cache-Control': 'no-store' } });
+    if(parts.length===4&&parts[1]==='versions'&&parts[3]==='offline'&&z.uuid().safeParse(parts[0]).success&&z.uuid().safeParse(parts[2]).success){
+      const {offlineArchive}=await import('@/server/publishing/offline');
+      return new Response(new Uint8Array(await offlineArchive(actor,parts[0],parts[2])),{headers:{'Cache-Control':'private, no-store','Content-Type':'application/zip','Content-Disposition':'attachment; filename="playback-'+parts[2]+'.zip"'}});
+    }
+    if(parts[1]==='components'&&z.uuid().safeParse(parts[0]).success){
+      const query=new URL(request.url).searchParams;
+      if(query.has('run'))requireCondition(componentEnabled('preview'),403,'COMPONENT_DISABLED','当前环境未启用组件试玩');
+      const offset=z.coerce.number().int().nonnegative().safeParse(query.get('offset')??0);
+      requireCondition(offset.success&&parts.length<=3,400,'INVALID_PAGE','页码无效');
+      return Response.json(parts[2]?await privatePackage(actor,parts[0],parts[2]):await listPackages(actor,parts[0],offset.data),{headers:{'Cache-Control':'private, no-store'}});
+    }
     if (parts.length===2 && z.uuid().safeParse(parts[0]).success) {
       if(parts[1]==='publish-check')return Response.json(await checkPublication(actor,parts[0]),{headers:{'Cache-Control':'no-store'}});
       if(parts[1]==='versions')return Response.json(await listVersions(actor,parts[0]),{headers:{'Cache-Control':'no-store'}});
@@ -65,9 +79,15 @@ export async function POST(request: Request, context: Context) {
   try {
     checkOrigin(request); const actor = await authenticate(request);
     const parts = (await context.params).parts ?? [];
+    if(parts.length===2&&parts[1]==='components'&&z.uuid().safeParse(parts[0]).success){
+      const size=Number(request.headers.get('content-length'));
+      requireCondition(size>0&&size<=32*1024*1024,413,'PACKAGE_SIZE','组件包过大或为空');
+      return Response.json(await uploadPackage(actor,parts[0],await request.json().catch(()=>null)));
+    }
     if(parts.length===2&&parts[0]==='imports'&&parts[1]==='preview'){const data=await importBody(request);return Response.json(previewProjectImport(data.source,data.sourceName,data.relinks),{headers:{'Cache-Control':'no-store'}});}
     if(parts.length===2&&parts[0]==='imports'&&parts[1]==='commit'){const data=await importBody(request);return Response.json(await commitProjectImport(actor,data.source,data.sourceName,data.commandId,data.relinks),{status:201,headers:{'Cache-Control':'no-store'}});}
     if(parts.length===3&&parts[1]==='conversation'&&parts[2]==='messages'&&z.uuid().safeParse(parts[0]).success)return Response.json(await sendConversationMessage(actor,parts[0],await body(request)),{status:201,headers:{'Cache-Control':'no-store'}});
+    if(parts.length===2&&parts[1]==='extract-frame'&&z.uuid().safeParse(parts[0]).success)return Response.json(await extractClipFrame(actor,parts[0],await body(request)),{status:201,headers:{'Cache-Control':'no-store'}});
     if(parts.length===2&&parts[1]==='generation-requests'&&z.uuid().safeParse(parts[0]).success)return Response.json(await createGenerationRequest(actor,parts[0],await body(request)),{status:201,headers:{'Cache-Control':'no-store'}});
     if(parts.length===2&&parts[1]==='generation-estimate'&&z.uuid().safeParse(parts[0]).success)return Response.json(await estimateGeneration(actor,parts[0],await body(request)),{headers:{'Cache-Control':'no-store'}});
     if(parts.length===3&&parts[1]==='generation-requests'&&parts[2]==='cancel'&&z.uuid().safeParse(parts[0]).success)return Response.json(await cancelGenerationRequest(actor,parts[0],await body(request)),{headers:{'Cache-Control':'no-store'}});

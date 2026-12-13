@@ -1,3 +1,6 @@
+import {packageClosure} from './interaction-packages';
+import {activityAssets} from '../shared/activity';
+import { validateAchievements } from './achievements';
 import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { database, transaction } from './db';
@@ -28,12 +31,15 @@ export async function getProject(actor: Actor, projectId: string) {
   return serialize(row, assets.map(asset=>assetView(asset)));
 }
 async function validateReferences(client: PoolClient, projectId: string, doc: ProjectDocument) {
+  await packageClosure(client,projectId,doc.graph.nodes);
+  await validateAchievements(client,projectId,doc);
   const requested = new Set(doc.references.flatMap(r => r.assetIds));
   for (const node of doc.graph.nodes) {
     for (const track of node.data.timeline?.tracks ?? []) {
       for (const clip of track.clips) {
-        if (clip.type !== 'button') { requireCondition(clip.assetId, 400, 'MISSING_ASSET', '素材身份缺失。'); requested.add(clip.assetId); }
-        else if (clip.style?.backgroundImageAssetId) requested.add(clip.style.backgroundImageAssetId);
+        if(clip.type==='button'&&clip.activity)for(const item of activityAssets(clip.activity))requested.add(item.id);
+        if (clip.type !== 'button' && clip.type !== 'achievement') { requireCondition(clip.assetId, 400, 'MISSING_ASSET', '素材身份缺失。'); requested.add(clip.assetId); }
+        else if (clip.type === 'button' && clip.style?.backgroundImageAssetId) requested.add(clip.style.backgroundImageAssetId);
       }
     }
   }
@@ -47,7 +53,7 @@ async function validateReferences(client: PoolClient, projectId: string, doc: Pr
     requireCondition(reference.assetIds.every(id=>types.get(id)===expected),409,'REFERENCE_MEDIA_TYPE','设定素材类型与分类不匹配。');
   }
   for (const node of doc.graph.nodes) for (const track of node.data.timeline?.tracks ?? []) for (const clip of track.clips) {
-    if (clip.type !== 'button') {
+    if (clip.type !== 'button' && clip.type !== 'achievement') {
       const asset = rows.find(row => row.id === clip.assetId)!;
       requireCondition(clip.type === asset.type || (clip.type === 'audio' && asset.type === 'video' && asset.metadata.hasAudio), 409, 'ASSET_TYPE_MISMATCH', '片段类型与素材实际内容不一致。');
       if (clip.type !== 'image') {
@@ -61,7 +67,9 @@ async function validateReferences(client: PoolClient, projectId: string, doc: Pr
       }
       clip.src = `/api/projects/${projectId}/assets/${clip.assetId}/content`;
       delete clip.poster;
-    } else if (clip.style) {
+    } else if(clip.type==='button'&&clip.activity){
+      for(const item of activityAssets(clip.activity))requireCondition(rows.some(r=>r.id===item.id&&r.type===item.type),409,'ACTIVITY_ASSET','互动素材类型不匹配');
+    } else if (clip.type === 'button' && clip.style) {
       delete clip.style.backgroundImageSrc;
       if (clip.style.backgroundImageAssetId) requireCondition(rows.find(row => row.id === clip.style?.backgroundImageAssetId)?.type === 'image', 409, 'ASSET_TYPE_MISMATCH', '互动背景必须使用图片素材。');
       if (clip.style.backgroundImageAssetId) clip.style.backgroundImageSrc = `/api/projects/${projectId}/assets/${clip.style.backgroundImageAssetId}/content`;

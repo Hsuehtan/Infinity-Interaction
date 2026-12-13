@@ -1,0 +1,62 @@
+{
+  "manifest": {
+    "packageKey": "balance",
+    "packageVersion": "1.0.0",
+    "sdkMajor": 1,
+    "entry": "main.js",
+    "modes": [
+      "paused"
+    ],
+    "input": [
+      "pointer",
+      "keyboard",
+      "step"
+    ],
+    "params": {
+      "hint": {
+        "type": "label",
+        "label": "操作说明",
+        "default": "拖移或选中后点刻度，左右整格，上下微调"
+      },
+      "tolerance": {
+        "type": "number",
+        "min": 0,
+        "max": 10,
+        "default": 1,
+        "label": "平衡容差"
+      },
+      "success": {
+        "type": "label",
+        "label": "平衡提示",
+        "default": "摆稳了"
+      }
+    },
+    "resources": {
+      "weight": {
+        "type": "image",
+        "label": "配重",
+        "required": true
+      }
+    },
+    "outputs": {
+      "status": {
+        "type": "enum",
+        "values": [
+          "balanced",
+          "left",
+          "right"
+        ]
+      }
+    },
+    "review": {
+      "type": "numberList",
+      "maxItems": 2
+    }
+  },
+  "files": [
+    {
+      "path": "main.js",
+      "content": "let positions=readOnly && review?review:[-3,1]\nlet index=0\nlet dragging=false\nlet old=0\nlet history=[]\nlet hint=params.hint\nfunction snap(x) {return Math.round((x-0.5)*125)/10}\nfunction move(value) {positions[index]=Math.max(-5,Math.min(5,Math.round(value*10)/10))}\nfunction save() {\n  if(history.length<100) history.push([positions[0],positions[1]])\n}\nfunction update(e){\n  let action=e.id\n  if(!readOnly) {\n    if(e.type===\"down\"){\n      let target=snap(e.x)\n      if(Math.abs(target-positions[0])<=0.55) index=0\n      else if(Math.abs(target-positions[1])<=0.55) index=1\n      old=positions[index]\n      dragging=true\n    }\n    if(dragging && (e.type===\"down\"||e.type===\"move\"||e.type===\"up\"||e.type===\"cancel\")){\n      let target=snap(e.x)\n      if(e.type===\"cancel\"||e.x<0.1||e.x>0.9||e.y<0||e.y>1){\n        positions[index]=old\n        hint=\"已移出刻度，松开将返回原位\"\n      } else {\n        if(e.type===\"up\" && target!==old){\n          positions[index]=old\n          save()\n        }\n        move(target)\n        hint=params.hint\n      }\n      if(e.type===\"up\"||e.type===\"cancel\") dragging=false\n    }\n    if(e.type===\"key\"){\n      if(e.key===\"ArrowLeft\") action=\"left\"\n      if(e.key===\"ArrowRight\") action=\"right\"\n      if(e.key===\"ArrowUp\") action=\"more\"\n      if(e.key===\"ArrowDown\") action=\"less\"\n      if(e.key===\" \") action=\"switch\"\n      if(e.key===\"Enter\") action=\"send\"\n      if(e.key===\"Backspace\") action=\"undo\"\n    }\n    if(!dragging){\n      if(action===\"switch\") index=1-index\n      if(action===\"undo\" && history.length) positions=history.pop()\n      if(action===\"left\"||action===\"right\"||action===\"more\"||action===\"less\"){\n        save()\n        move(positions[index]+(action===\"left\"?-1:action===\"right\"?1:action===\"less\"?-0.1:0.1))\n      }\n    }\n    sdk.button(\"switch\",index===0?\"切换至乙\":\"切换至甲\")\n    sdk.button(\"left\",\"−1\")\n    sdk.button(\"right\",\"+1\")\n    sdk.button(\"less\",\"−0.1\")\n    sdk.button(\"more\",\"+0.1\")\n    sdk.button(\"undo\",\"撤回\")\n    sdk.button(\"send\",\"确认\")\n  }\n  let torque=Math.round((positions[0]+positions[1])*10)/10\n  let status=Math.abs(torque)<=params.tolerance?\"balanced\":torque<0?\"left\":\"right\"\n  let tilt=torque*0.021\n  sdk.clear()\n  sdk.line(0.5,0.625,0.5,0.9,\"#7999bb\",12)\n  sdk.line(0.4,0.9,0.6,0.9,\"#7999bb\",6)\n  sdk.line(0.06,0.625-tilt*1.1,0.94,0.625+tilt*1.1,\"#ffd992\",9)\n  for(let i=-5;i<=5;i++){\n    let x=0.5+i*0.08\n    let y=0.625+tilt*i/5\n    sdk.line(x,y,x,y+0.035,\"#fff\",2)\n    sdk.text(x,y+0.095,\"\"+i,\"#fff\",13)\n  }\n  for(let i=0;i<2;i++){\n    let x=0.5+positions[i]*0.08\n    let y=0.625+tilt*positions[i]/5\n    sdk.image(\"weight\",x-0.041,y-0.2,0.082,0.18)\n    sdk.text(x,y-0.27,(i===0?\"甲 \":\"乙 \")+positions[i],index===i?\"#ffca63\":\"#fff\",15)\n  }\n  sdk.hint((status===\"balanced\"?params.success:status===\"left\"?\"偏左\":\"偏右\")+\" · 力矩 \"+torque+\" · \"+hint)\n  if(action===\"send\" && !dragging && !readOnly) sdk.submit({status:status},positions)\n}\n"
+    }
+  ]
+}

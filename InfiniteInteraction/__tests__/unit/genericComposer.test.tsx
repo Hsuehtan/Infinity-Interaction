@@ -89,7 +89,7 @@ it('uses one muted notice above parameters, clears rejected selections, and rend
  let current:ComposerValue={prompt:'@图片1 is ordinary text',composer:{...structuredClone(defaultVideoComposerDraft),generic:{schemaVersion:3,modelId:a.modelId,outputKind:'image',mode:'reference',parameters:{resolution:'1K',ratio:'auto',quality:'auto',output_format:'png'},media:[{assetId:asset1.id,refKey:'ref-one',role:'reference_image'}],referenceSelections:[]}}};
  function Harness(){const [v,setV]=useState(current);current=v;return <GenericComposer projectId="p" value={v} onChange={setV} onSubmit={vi.fn()}/>;}
  await mount(<Harness/>);
- const open=async()=>act(async()=>container.querySelector<HTMLButtonElement>('.video-composer-library')!.click());
+ const open=async()=>act(async()=>container.querySelector<HTMLButtonElement>('.video-composer-add button')!.click());
  await open();expect(container.querySelectorAll('.composer-asset-tile img')).toHaveLength(2);expect(container.textContent).not.toContain('最多 1');expect(container.textContent).not.toContain('插入 @');expect(container.querySelector('.video-composer-hint')).toBeNull();
  await act(async()=>container.querySelector<HTMLButtonElement>('[aria-label="选择素材 Blue cup"]')!.click());expect(container.querySelector('.composer-notices')?.textContent).toContain('已选满');
  const notice=container.querySelector('.composer-notices')!,toolbar=container.querySelector('.video-composer-toolbar')!;expect(notice.compareDocumentPosition(toolbar)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -99,4 +99,27 @@ it('uses one muted notice above parameters, clears rejected selections, and rend
  // Only the adapter's current limit applies: a larger declared capability is honored.
  list[0].definition=structuredClone(a.capability);list[0].definition.modes.find(m=>m.id==='reference')!.roles[0].max=3;
  await open();await act(async()=>container.querySelector<HTMLButtonElement>('[aria-label="选择素材 Orange cup"]')!.click());expect(current.composer.generic?.media).toHaveLength(2);
+});
+
+it('dismisses composer popovers with Escape and restores keyboard focus without changing the draft',async()=>{
+ const a=gptImage2V2;
+ vi.mocked(api).mockImplementation(async url=>url.endsWith('/models')?{models:[{source:'personal',consumptionMode:'none',id:a.modelId,name:a.name,model:a.model,version:2,providerVersion:1,outputKind:'image',definition:a.capability,status:{available:true,reason:'可提交'},isDefault:true}]}:{assets:[]});
+ const value:ComposerValue={prompt:'保留键盘输入',composer:{...structuredClone(defaultVideoComposerDraft),generic:{schemaVersion:3,modelId:a.modelId,outputKind:'image',mode:'reference',parameters:{resolution:'1K',ratio:'auto',quality:'auto',output_format:'png'},media:[],referenceSelections:[]}}};
+ const onChange=vi.fn(),onSubmit=vi.fn();
+ function Harness(){const [draft,setDraft]=useState(value);return <GenericComposer projectId="p" value={draft} onChange={next=>{onChange(next);setDraft(next);}} onSubmit={onSubmit}/>;}
+ await mount(<Harness/>);onChange.mockClear();
+ const parameters=container.querySelector<HTMLButtonElement>('.video-composer-parameter>button')!;
+ const library=container.querySelector<HTMLButtonElement>('.video-composer-add button')!;
+ await act(async()=>parameters.click());
+ expect(container.querySelector('.video-composer-parameter-popover')?.contains(document.activeElement)).toBe(true);
+ await act(async()=>document.activeElement!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
+ expect(container.querySelector('.video-composer-parameter-popover')).toBeNull();expect(document.activeElement).toBe(parameters);
+ await act(async()=>library.click());
+ expect(container.querySelector('[role="dialog"]')?.contains(document.activeElement)).toBe(true);
+ await act(async()=>document.activeElement!.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
+ expect(container.querySelector('[role="dialog"]')).toBeNull();expect(document.activeElement).toBe(library);
+ await act(async()=>parameters.click());
+ await act(async()=>document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true})));
+ expect(container.querySelector('.video-composer-parameter-popover')).toBeNull();
+ expect(container.querySelector('textarea')?.value).toBe(value.prompt);expect(onSubmit).not.toHaveBeenCalled();expect(onChange).not.toHaveBeenCalled();
 });

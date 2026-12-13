@@ -49,7 +49,7 @@ async function main(){
  const {rows:active}=await database().query("SELECT id,status FROM generation_jobs WHERE execution_snapshot IS NOT NULL AND status IN ('queued','preparing','submitting','submit_unknown','running','ingesting','cancel_requested')");
  if(active.length)throw new Error(`Generic generation queue is not empty (${active.length}); refusing paid submission.`);
  const adapter=activeAdapters.find(item=>item.id==='tuzi/gpt-image-2');
- if(!adapter||adapter.version!==5)throw new Error('Expected active Tuzi GPT Image 2 adapter v5.');
+ if(!adapter||adapter.version!==6)throw new Error('Expected active Tuzi GPT Image 2 adapter v6.');
  const owner=await provisionUser(`s1-multi-${randomUUID()}`,randomUUID());
  const projectId=(await createProject(owner,'S1 双参考图真实验收')).id;
  const bytes=await readFile(fixture),hash=createHash('sha256').update(bytes).digest('hex');

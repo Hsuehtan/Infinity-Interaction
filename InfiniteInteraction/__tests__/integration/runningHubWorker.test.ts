@@ -80,7 +80,15 @@ describe('RunningHub frozen Worker execution in a disposable database',()=>{
  });
  afterAll(async()=>{
   try{if(created){
-   try{for(const a of (await database().query('SELECT storage_key FROM assets')).rows)await deleteMedia(a.storage_key);}finally{await database().end();await control.query(`DROP DATABASE "${dbName}" WITH (FORCE)`);}
+   try{for(const a of (await database().query('SELECT storage_key FROM assets')).rows)await deleteMedia(a.storage_key);}finally{
+    await database().end();
+    for(let attempt=0;attempt<50;attempt++){
+     const active=Number((await control.query('SELECT count(*) n FROM pg_stat_activity WHERE datname=$1',[dbName])).rows[0].n);
+     if(active===0)break;
+     await new Promise(resolve=>setTimeout(resolve,20));
+    }
+    await control.query(`DROP DATABASE "${dbName}"`);
+   }
   }}finally{await control?.end();for(const key of environmentKeys){if(original[key]===undefined)delete process.env[key];else process.env[key]=original[key];}}
  });
 

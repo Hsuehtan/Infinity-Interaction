@@ -1,0 +1,8 @@
+'use client';
+import { FormField } from '@/app/_components/ui/surface';
+import { Checkbox, Input } from '@/app/_components/ui/input';
+import React from 'react';
+import type { TimelineAchievementClip } from '../../_types';
+export default function AchievementClipInspector({clip,onChange}:{clip:TimelineAchievementClip;onChange:(clip:TimelineAchievementClip)=>void}){
+  return <div className="achievement-clip-inspector"><FormField>启用<Checkbox  checked={clip.enabled} onChange={e=>onChange({...clip,enabled:e.target.checked})}/></FormField><FormField>隐藏<Checkbox  checked={!!clip.hidden} onChange={e=>onChange({...clip,hidden:e.target.checked})}/></FormField><div className="achievement-number-grid">{(['startTime','duration','rotation','opacity'] as const).map((key,index)=><FormField key={key}>{['开始时间','持续时长','旋转','透明度'][index]}<Input type="number" step={key==='rotation'?1:0.01} value={clip[key]??(key==='opacity'?1:0)} onChange={e=>{const value=e.target.valueAsNumber;if(Number.isFinite(value))onChange({...clip,[key]:key==='opacity'?Math.max(0,Math.min(1,value)):key==='duration'?Math.max(0.1,value):key==='startTime'?Math.max(0,value):value});}}/></FormField>)}</div><h3>画面布局</h3><div className="achievement-number-grid">{(['x','y','width','height'] as const).map((key,index)=><FormField key={key}>{['X','Y','宽度','高度'][index]}<Input type="number" min="0" max="1" step="0.01" value={clip.rect[key]} onChange={e=>{const v=e.target.valueAsNumber;if(Number.isFinite(v))onChange({...clip,rect:{...clip.rect,[key]:Math.max(key==='width'||key==='height'?0.01:0,Math.min(1,v))}});}}/></FormField>)}</div><p className="muted">组件内容在「成就 → 组件设计」编辑。此处布局只影响当前片段。</p></div>;
+}

@@ -11,5 +11,5 @@ export default async function PublishedPage({params}:{params:Promise<{versionId:
   let manifest;
   try{manifest=await publishedManifest(versionId);}
   catch(error){if(error instanceof AppError&&error.status===404)notFound();throw error;}
-  return <PublishedPlayer snapshot={manifest.snapshot}/>;
+  return <PublishedPlayer snapshot={manifest.snapshot} versionId={versionId} workId={manifest.workId}/>;
 }
