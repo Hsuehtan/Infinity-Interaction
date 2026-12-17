@@ -1,8 +1,9 @@
 'use client';
+import { sceneDestination } from './sceneDestination';
 import React, { useEffect, useState, useRef } from 'react';
 import type { TimelineInteractionClip, AppEdge, AppNode, OpenFMVAsset } from '../../../_types';
 import { useProjectSessionStore } from '../../project-session/store';
-import { createInteractionClip } from '../schema';
+import { makeActivity } from '../activity-factory';
 import {
   componentInstance,
   componentActivitySchema,
@@ -30,9 +31,9 @@ async function request(url: string, body?: unknown) {
   if (!response.ok) throw new Error(data.error || '组件暂不可用');
   return data;
 }
-function useLibrary() {
+function useLibrary(enabled = true) {
   const id = useProjectSessionStore((s) => s.projectId);
-  const base = id ? '/api/projects/' + id + '/components' : '';
+  const base = enabled && id ? '/api/projects/' + id + '/components' : '';
   const [items, list] = useState<Entry[]>([]),
     [error, fail] = useState(''),
     [rev, refresh] = useState(0);
@@ -86,7 +87,7 @@ export function ComponentLibrary({
     }
   }
   function insert({ manifest: m, digest }: Entry) {
-    const clip = createInteractionClip('button', time, duration);
+    const clip = makeActivity('click', time, duration);
     const a = componentInstance(m, digest, crypto.randomUUID());
     add({
       ...clip,
@@ -228,23 +229,29 @@ export function ComponentArea({ clip, onChange }: Props) {
 }
 type Route = ComponentActivity['exits'][number];
 export function ComponentEditor({
+  panel,
+  escapeOwner,
   clip,
   onChange,
   nodes,
   edges,
   nodeId,
+  sceneCodes,
   assets,
   connect,
   activity: a,
 }: Props & {
+  panel?: 'group' | 'rules' | 'escape' | 'leave';
+  escapeOwner?: string;
   activity: ComponentActivity;
   nodes: AppNode[];
   edges: AppEdge[];
   nodeId: string;
+  sceneCodes?: Map<string,string>;
   assets: OpenFMVAsset[];
   connect: (id: string, target: string | null) => void;
 }) {
-  const { base, items, error, fail } = useLibrary();
+  const { base, items, error, fail } = useLibrary(!panel);
   const [upgrade, compare] = useState<{ entry: Entry; files: string[] }>();
   const m = a.manifest;
   const records = nodes.flatMap(
@@ -264,18 +271,37 @@ export function ComponentEditor({
   function patch(fields: Partial<ComponentActivity>) {
     const result = componentActivitySchema.safeParse({ ...a, ...fields });
     if (!result.success) {
-      fail(result.error.issues.map((i) => i.path.join('.') + ' ' + i.message).join(' / '));
-      return;
+      const issue = result.error.issues[0];
+      const slot = String(issue.path[1]);
+      const param = m.params[slot];
+      if (issue.path[0] === 'params' && param && param.type !== 'label') {
+        fail(
+          `「${param.label ?? slot}」请输入 ${param.min} 到 ${param.max} 之间的${param.type === 'integer' ? '整数' : '数值'}。`,
+        );
+      } else if (issue.message === 'EXIT_LIMIT') {
+        fail('组件最多设置 12 条去向，包含取消、退出和超时。请先移除不需要的分支。');
+      } else {
+        fail(result.error.issues.map((i) => i.path.join('.') + ' ' + i.message).join(' / '));
+      }
+      return false;
     }
     fail('');
-    if (JSON.stringify(result.data) === JSON.stringify(a)) return;
-    onChange({ ...clip, activity: result.data, pauseOnShow: result.data.mode === 'paused' });
+    if (JSON.stringify(result.data) !== JSON.stringify(a))
+      onChange({ ...clip, activity: result.data, pauseOnShow: result.data.mode === 'paused' });
+    return true;
   }
   function change(r: Route, v: Partial<Route>) {
-    if (r === a.cancel) patch({ cancel: { ...r, ...v } });
-    else if (r === a.escape) patch({ escape: { ...r, ...v } });
-    else if (r === a.timeout) patch({ timeout: { ...r, ...v } });
-    else patch({ exits: a.exits.map((x) => (x === r ? { ...r, ...v } : x)) });
+    if (
+      v.when &&
+      a.exits.some((x) => x !== r && x.when?.field === v.when?.field && x.when?.equals === v.when?.equals)
+    ) {
+      fail('这个结果已有去向，请选择其他值。');
+      return false;
+    }
+    if (r === a.cancel) return patch({ cancel: { ...r, ...v } });
+    if (r === a.escape) return patch({ escape: { ...r, ...v } });
+    if (r === a.timeout) return patch({ timeout: { ...r, ...v } });
+    return patch({ exits: a.exits.map((x) => (x === r ? { ...r, ...v } : x)) });
   }
   async function diff(entry: Entry) {
     const [old, next]: ComponentPackage[] = await Promise.all(
@@ -288,10 +314,236 @@ export function ComponentEditor({
     compare({ entry, files });
   }
   const keys = Object.keys(m.outputs);
-  const condition = (field: string) => {
-    const s = m.outputs[field];
-    return { field, equals: s.type === 'enum' ? s.values[0] : s.type === 'boolean' ? true : s.min };
+  const modeField = (
+    <label>
+      播放方式
+      <select
+        value={a.mode}
+        onChange={(e) => {
+          const mode = e.target.value as ComponentActivity['mode'];
+          patch({
+            mode,
+            timeout: mode === 'playing' ? { id: 'timeout', name: '超时', resume: true } : undefined,
+          });
+        }}
+      >
+        {m.modes.map((mode) => (
+          <option key={mode} value={mode}>
+            {mode === 'playing' ? '持续播放' : '停帧'}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const params = Object.entries(m.params).map(([k, p]) => (
+    <label key={k}>
+      {p.label ?? k}
+      <input
+        key={String(a.params[k])}
+        type={p.type === 'label' ? 'text' : 'number'}
+        min={p.type === 'label' ? undefined : p.min}
+        max={p.type === 'label' ? undefined : p.max}
+        step={p.type === 'integer' ? 1 : 'any'}
+        defaultValue={a.params[k]}
+        onBlur={(e) =>
+          patch({
+            params: { ...a.params, [k]: p.type === 'label' ? e.target.value : e.target.valueAsNumber },
+          })
+        }
+      />
+    </label>
+  ));
+  if (panel === 'group')
+    return (
+      <section className="ic-editor">
+        {a.reviewOf ? (
+          <p>只读回看使用已有结果，无需玩家重新完成。</p>
+        ) : (
+          <>
+            <p className="ic-note">
+              由「{title(m)}」判定并提交结果。
+              {a.mode === 'playing' ? '片段结束仍未提交时走超时去向。' : '画面会停下等待玩家完成。'}
+            </p>
+            {m.modes.length > 1 && modeField}
+            {params}
+            {!params.length && m.modes.length === 1 && <p>组件未提供可调整的完成参数。</p>}
+          </>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </section>
+    );
+  const leaving = panel === 'escape' || panel === 'leave';
+  const visibleRoutes = activityRoutes(a).filter(
+    (r) => !panel || leaving === (r === a.cancel || r === a.escape),
+  );
+  const available = (field: string) => {
+    const spec = m.outputs[field];
+    const used = new Set(a.exits.filter((r) => r.when?.field === field).map((r) => r.when?.equals));
+    const candidates =
+      spec.type === 'enum'
+        ? spec.values
+        : spec.type === 'boolean'
+          ? [true, false]
+          : Array.from(
+              { length: used.size + 1 },
+              (_, i) => spec.min + ((spec.max - spec.min) * i) / Math.max(1, used.size),
+            );
+    const equals = candidates.find((value) => !used.has(value));
+    return equals === undefined ? undefined : { field, equals };
   };
+  const nextCondition = keys.map(available).find(Boolean);
+  const routeControls = (
+    <>
+      {visibleRoutes.map((r) => {
+        const id = 'activity:' + clip.id + ':' + r.id;
+        return (
+          <details key={r.id} open>
+            <summary>
+              {r === a.timeout
+                ? '超时'
+                : r === a.cancel
+                  ? '取消'
+                  : r === a.escape
+                    ? '常驻退出'
+                    : r.when
+                      ? '条件出口'
+                      : '其他结果'}
+            </summary>
+            <label>
+              名称
+              <input key={r.name} defaultValue={r.name} onBlur={(e) => change(r, { name: e.target.value })} />
+            </label>
+            {r.when && (
+              <>
+                <select
+                  aria-label="判定字段"
+                  value={r.when.field}
+                  onChange={(e) => change(r, { when: available(e.target.value) })}
+                >
+                  {keys.map((k) => (
+                    <option key={k} disabled={k !== r.when?.field && !available(k)}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+                {m.outputs[r.when.field].type === 'number' ? (
+                  <input
+                    type="number"
+                    aria-label="结果值"
+                    key={r.when.field}
+                    step="any"
+                    defaultValue={Number(r.when.equals)}
+                    onBlur={(e) => change(r, { when: { ...r.when!, equals: e.target.valueAsNumber } })}
+                  />
+                ) : (
+                  <select
+                    aria-label="结果值"
+                    value={String(r.when.equals)}
+                    onChange={(e) =>
+                      change(r, {
+                        when: {
+                          ...r.when!,
+                          equals:
+                            m.outputs[r.when!.field].type === 'boolean'
+                              ? e.target.value === 'true'
+                              : e.target.value,
+                        },
+                      })
+                    }
+                  >
+                    {(m.outputs[r.when.field].type === 'enum'
+                      ? (m.outputs[r.when.field] as { values: string[] }).values
+                      : ['true', 'false']
+                    ).map((v) => (
+                      <option
+                        key={v}
+                        disabled={a.exits.some(
+                          (x) => x !== r && x.when?.field === r.when?.field && String(x.when?.equals) === v,
+                        )}
+                      >
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                )}
+                <button onClick={() => patch({ exits: a.exits.filter((x) => x !== r) })}>移除条件</button>
+              </>
+            )}
+            <select
+              aria-label="去向"
+              value={
+                r.resume
+                  ? 'resume'
+                  : (edges.find((e) => e.source === nodeId && e.sourceHandle === id)?.target ?? '')
+              }
+              onChange={(e) => {
+                const value = e.target.value;
+                if ((r.resume || value === 'resume') && !change(r, { resume: value === 'resume' })) return;
+                connect(id, value === 'resume' ? null : value || null);
+              }}
+            >
+              {r !== a.escape && <option value="resume">原片续播</option>}
+              <option value="">待连接</option>
+              {nodes.map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {sceneDestination(nodes,n.id,nodeId,sceneCodes)}
+                  </option>
+                ))}
+            </select>
+          </details>
+        );
+      })}
+      {!leaving && nextCondition && (
+        <button
+          onClick={() =>
+            patch({
+              exits: [
+                ...a.exits.slice(0, -1),
+                { id: crypto.randomUUID(), name: '结果', when: nextCondition },
+                a.exits.at(-1)!,
+              ],
+            })
+          }
+        >
+          ＋ 条件出口
+        </button>
+      )}
+      {panel !== 'rules' && (
+        <>
+          {a.cancel ? (
+            <button onClick={() => patch({ cancel: undefined })}>移除取消按钮</button>
+          ) : (
+            <button
+              onClick={() => patch({ cancel: { id: crypto.randomUUID(), name: '取消', resume: true } })}
+            >
+              ＋ 添加取消按钮
+            </button>
+          )}
+          {a.escape ? (
+            <button onClick={() => patch({ escape: undefined })}>移除常驻退出</button>
+          ) : escapeOwner ? (
+            <p>请在「{escapeOwner}」修改已有的常驻退出。</p>
+          ) : (
+            <button onClick={() => patch({ escape: { id: crypto.randomUUID(), name: '退出' } })}>
+              ＋ 添加常驻退出
+            </button>
+          )}
+        </>
+      )}
+    </>
+  );
+  if (panel)
+    return (
+      <section className="ic-editor">
+        <p className="ic-note">
+          {leaving
+            ? '取消只在组件操作期间生效。常驻退出在整个场景中可用。'
+            : '提交后按顺序检查条件，采用首个符合的去向。其余情况使用「其他结果」。'}
+        </p>
+        {routeControls}
+        {error && <p role="alert">{error}</p>}
+      </section>
+    );
   return (
     <section className="ic-editor">
       <h3>
@@ -343,25 +595,7 @@ export function ComponentEditor({
           <button onClick={() => compare(undefined)}>取消</button>
         </details>
       )}
-      <label>
-        播放方式
-        <select
-          value={a.mode}
-          onChange={(e) => {
-            const mode = e.target.value as ComponentActivity['mode'];
-            patch({
-              mode,
-              timeout: mode === 'playing' ? { id: 'timeout', name: '超时', resume: true } : undefined,
-            });
-          }}
-        >
-          {m.modes.map((mode) => (
-            <option key={mode} value={mode}>
-              {mode === 'playing' ? '持续播放' : '停帧'}
-            </option>
-          ))}
-        </select>
-      </label>
+      {modeField}
       {m.review && (
         <label>
           展示方式
@@ -388,21 +622,7 @@ export function ComponentEditor({
         </select>
       </label>
       <h3>实例参数</h3>
-      {Object.entries(m.params).map(([k, p]) => (
-        <label key={k}>
-          {p.label ?? k}
-          <input
-            key={String(a.params[k])}
-            type={p.type === 'label' ? 'text' : 'number'}
-            defaultValue={a.params[k]}
-            onBlur={(e) =>
-              patch({
-                params: { ...a.params, [k]: p.type === 'label' ? e.target.value : e.target.valueAsNumber },
-              })
-            }
-          />
-        </label>
-      ))}
+      {params}
       {Object.entries(m.resources).map(([k, r]) => (
         <label key={k}>
           {r.label ?? k} · {r.type === 'audio' ? '音效' : '图片'}
@@ -520,127 +740,7 @@ export function ComponentEditor({
         <button onClick={() => onChange({ ...clip, reviewRequired: undefined })}>已复核画面位置与时机</button>
       )}
       <h3>剧情出口</h3>
-      {activityRoutes(a).map((r) => {
-        const id = 'activity:' + clip.id + ':' + r.id;
-        return (
-          <details key={r.id} open>
-            <summary>
-              {r === a.timeout
-                ? '超时'
-                : r === a.cancel
-                  ? '取消'
-                  : r === a.escape
-                    ? '常驻退出'
-                    : r.when
-                      ? '条件出口'
-                      : '默认出口'}
-            </summary>
-            <label>
-              名称
-              <input key={r.name} defaultValue={r.name} onBlur={(e) => change(r, { name: e.target.value })} />
-            </label>
-            {r.when && (
-              <>
-                <select
-                  aria-label="判定字段"
-                  value={r.when.field}
-                  onChange={(e) => change(r, { when: condition(e.target.value) })}
-                >
-                  {keys.map((k) => (
-                    <option key={k}>{k}</option>
-                  ))}
-                </select>
-                {m.outputs[r.when.field].type === 'number' ? (
-                  <input
-                    type="number"
-                    aria-label="结果值"
-                    defaultValue={Number(r.when.equals)}
-                    onBlur={(e) => change(r, { when: { ...r.when!, equals: e.target.valueAsNumber } })}
-                  />
-                ) : (
-                  <select
-                    aria-label="结果值"
-                    value={String(r.when.equals)}
-                    onChange={(e) =>
-                      change(r, {
-                        when: {
-                          ...r.when!,
-                          equals:
-                            m.outputs[r.when!.field].type === 'boolean'
-                              ? e.target.value === 'true'
-                              : e.target.value,
-                        },
-                      })
-                    }
-                  >
-                    {(m.outputs[r.when.field].type === 'enum'
-                      ? (m.outputs[r.when.field] as { values: string[] }).values
-                      : ['true', 'false']
-                    ).map((v) => (
-                      <option key={v}>{v}</option>
-                    ))}
-                  </select>
-                )}
-                <button onClick={() => patch({ exits: a.exits.filter((x) => x !== r) })}>移除条件</button>
-              </>
-            )}
-            <select
-              aria-label="去向"
-              value={
-                r.resume
-                  ? 'resume'
-                  : (edges.find((e) => e.source === nodeId && e.sourceHandle === id)?.target ?? '')
-              }
-              onChange={(e) => {
-                if (r.resume || e.target.value === 'resume')
-                  change(r, { resume: e.target.value === 'resume' });
-                else connect(id, e.target.value || null);
-              }}
-            >
-              {r !== a.escape && <option value="resume">原片续播</option>}
-              <option value="">待连接</option>
-              {!r.resume &&
-                nodes
-                  .filter((n) => n.id !== nodeId)
-                  .map((n) => (
-                    <option key={n.id} value={n.id}>
-                      {n.data.title}
-                    </option>
-                  ))}
-            </select>
-          </details>
-        );
-      })}
-      {keys.length > 0 && (
-        <button
-          onClick={() =>
-            patch({
-              exits: [
-                ...a.exits.slice(0, -1),
-                { id: crypto.randomUUID(), name: '结果', when: condition(keys[0]) },
-                a.exits.at(-1)!,
-              ],
-            })
-          }
-        >
-          ＋ 条件出口
-        </button>
-      )}
-      {!a.cancel && (
-        <button onClick={() => patch({ cancel: { id: 'cancel', name: '取消', resume: true } })}>
-          ＋ 取消
-        </button>
-      )}
-      {!a.escape && (
-        <button onClick={() => patch({ escape: { id: 'exit', name: '退出' } })}>＋ 常驻退出</button>
-      )}
-      <label>
-        一次性里程碑
-        <input
-          defaultValue={a.milestone ?? ''}
-          onBlur={(e) => patch({ milestone: e.target.value || undefined })}
-        />
-      </label>
+      {routeControls}
     </section>
   );
 }

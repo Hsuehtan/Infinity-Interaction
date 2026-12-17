@@ -53,9 +53,7 @@ export type RuntimeEvent =
   | { type: 'restart' }
   | { type: 'continue' }
   | { type: 'navigate'; nodeId: string | null }
-  | { type: 'timeline.time.update'; time: number; nodeId?: string | null; visit?: number }
-  | { type: 'timeline.clip.triggered'; clipId: string; nodeId?: string | null; visit?: number }
-  | { type: 'timeline.clip.timeout'; clipId: string; nodeId?: string | null; visit?: number };
+  | { type: 'timeline.time.update'; time: number; nodeId?: string | null; visit?: number };
 export type RuntimeEffect =
   | { type: 'scene'; nodeId: string; nodeType: NodeType; title: string; text: string }
   | { type: 'playMedia'; mediaType: 'video'; src: string; playbackId?: string; poster?: string; timelineStartTime?: number; sourceStart?: number; sourceDuration?: number; duration?: number; timelineDuration?: number; muted?: boolean; rect?: OverlayRect; fit?: 'contain' | 'cover'; opacity?: number; rotation?: number; playbackRate?: number; preservePitch?: boolean; freezeFrameTime?: number }

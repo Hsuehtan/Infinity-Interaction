@@ -1,0 +1,4 @@
+interface:
+  display_name: "互动练习与学习反馈"
+  short_description: "为每个答案设计能指回证据的反馈、重试机会和独立迁移练习"
+  default_prompt: "使用 $ii-edu-interaction-design 改进互动题与反馈，将选择理由、可见证据、重试和迁移逐条接线。"

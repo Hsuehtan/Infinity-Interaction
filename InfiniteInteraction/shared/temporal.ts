@@ -1,3 +1,5 @@
+import { hitSchema, targetStyleSchema } from './interaction-appearance';
+import { hitConflict } from './hit.mjs';
 import { z } from 'zod';
 import { achievementEffectsSchema } from './achievements';
 import { targetRect } from './temporalRuntime.mjs';
@@ -23,9 +25,29 @@ const rect = z
   .refine((r) => r.x + r.width <= 1.00000001 && r.y + r.height <= 1.00000001, '热区越出画面');
 const route = z.object({ id: key, name: label, resume: z.boolean().optional() }).strict();
 const ids = z.array(key).min(1).max(32);
+export const interactionKeyframes = z.array(z.object({
+  id:z.string().max(256),property:z.enum(['x','y','width','height','opacity','rotation','volume']),
+  time:z.number(),value:z.number(),interpolation:z.enum(['linear','hold']).optional(),
+}).strict()).max(4096);
 const target = z
   .object({
     kind: z.literal('inspect'),
+    effects: achievementEffectsSchema.optional(),
+    authorAlias: z.string().max(120).optional(),
+    keyframes: interactionKeyframes.optional(),
+    backgroundImageAssetId: z.uuid().optional(),
+    clickCount:z.number().int().min(1).max(20).optional(),
+    key:z.string().min(1).max(64).optional(),
+    keyLabel:z.string().max(64).optional(),
+    showCueLabel:z.boolean().optional(),
+    showCountdown:z.boolean().optional(),
+    detail: z.literal(false).optional(),
+    hit: hitSchema.optional(),
+    style: targetStyleSchema.optional(),
+    label: z.string().max(120).optional(),
+    errorHint: z.string().max(120).optional(),
+    hint: z.string().max(120).optional(),
+    disabled: z.boolean().optional(),
     id: key,
     name: label,
     feedback: z.string().max(500),
@@ -52,7 +74,9 @@ export const temporalSchema = z
     kind: z.literal('native'),
     mode: z.enum(['playing', 'paused']),
     record: key,
-    preset: z.literal('inspect'),
+    submitStyle: targetStyleSchema.optional(),
+    submitLabel: label.optional(),
+    preset: z.literal('inspect').optional(),
     targets: z.array(target).min(1).max(32),
     completion: z.union([
       z.object({ any: z.literal(true) }).strict(),
@@ -72,7 +96,7 @@ export const temporalSchema = z
           .strict(),
       )
       .min(1)
-      .max(11),
+      .max(33),
     timeout: route,
     escape: z.object({ id: key, name: label }).strict().optional(),
     effects: achievementEffectsSchema.optional(),
@@ -85,26 +109,33 @@ export const temporalSchema = z
     const fields = new Set(a.targets.map((t) => t.id));
     if (fields.size !== a.targets.length) issue(['targets'], '目标 ID 重复');
     const routes = [...a.exits, a.timeout, ...(a.escape ? [a.escape] : [])];
-    if (routes.length > 12 || new Set(routes.map((r) => r.id)).size !== routes.length)
-      issue(['exits'], '出口重复或总数超过 12');
+    if (routes.length > 35 || new Set(routes.map((r) => r.id)).size !== routes.length)
+      issue(['exits'], '出口重复或总数超过 35');
     a.exits.forEach((r, i) => {
       if (r.when && !fields.has(r.when.field)) issue(['exits', i], '条件目标不存在');
       if (!!r.when === (i === a.exits.length - 1)) issue(['exits', i], '仅最后一个成功出口为兜底');
     });
     a.targets.forEach((t, i) => {
       if (!!t.assetId !== !!t.media) issue(['targets', i], '局部反馈需要音频素材');
-      if (t.action === 'tap' && (t.holdSec !== undefined || t.trigger || t.releaseBeforeSec !== undefined))
+      if (
+        t.action === 'tap' &&
+        (t.holdSec !== undefined || t.trigger || t.releaseBeforeSec !== undefined)
+      )
         issue(['targets', i], '点按不支持长按设置');
       if (
         t.action === 'hold' &&
         (!t.holdSec ||
           !t.trigger ||
-          (t.trigger === 'release' ? !(t.releaseBeforeSec! > t.holdSec) : t.releaseBeforeSec !== undefined))
+          (t.trigger === 'release'
+            ? !(t.releaseBeforeSec! > t.holdSec)
+            : t.releaseBeforeSec !== undefined))
       )
         issue(['targets', i], '长按需正阈值，松开上界必须大于阈值');
       if (t.frames?.some((f, j, fs) => j > 0 && f.time <= fs[j - 1].time))
         issue(['targets', i, 'frames'], '关键帧需按时间递增');
     });
+    for (const t of a.targets) if (t.disabled) fields.delete(t.id);
+    if (!fields.size) issue(['targets'], '至少启用一个目标');
     const c = a.completion;
     const names = 'sequence' in c ? c.sequence : 'allOf' in c ? c.allOf : [];
     if (
@@ -138,6 +169,9 @@ export const temporalCapabilities = {
   targetTime: 'clip-relative-seconds',
   maxTargets: 32,
   maxFrames: 64,
+  shapes: ['rect', 'ellipse', 'polygon'],
+  maxPoints: 64,
+  states: ['normal', 'hover', 'pressed', 'done', 'focus', 'disabled'],
   step: 0.01,
 } as const;
 export type TemporalGesture = {
@@ -147,6 +181,7 @@ export type TemporalGesture = {
   x?: number;
   y?: number;
   repeat?: boolean;
+  key?: string;
 };
 export type TemporalEvent = TemporalGesture & {
   type: 'temporal.input';
@@ -165,6 +200,7 @@ export type TemporalState = {
   holds: { pointer: string; id: string; start: number; x?: number; y?: number }[];
   lastId?: string;
   serial: number;
+  clicks?:Record<string,number>;
   feedbackId?: string;
 };
 
@@ -195,6 +231,7 @@ export function defaultTemporal(record: string, duration: number): TemporalActiv
 
 // The four overlap inequalities are affine between consecutive keyframes.
 function overlap(a: TemporalTarget, b: TemporalTarget, from: number, to: number) {
+  if (!a.frames?.length && !b.frames?.length) return hitConflict(a, b);
   const edges = (t: number) => {
     const r = targetRect(a, t),
       s = targetRect(b, t);
@@ -214,10 +251,14 @@ function overlap(a: TemporalTarget, b: TemporalTarget, from: number, to: number)
   return start < end;
 }
 function blocked(above: TemporalTarget, below: TemporalTarget, points: number[]) {
+  if (above.hit && above.hit.type !== 'rect' && JSON.stringify(above.hit) !== JSON.stringify(below.hit))
+    return false;
   return points.every((t) => {
     const r = targetRect(above, t),
       s = targetRect(below, t);
-    return r.x <= s.x && r.y <= s.y && r.x + r.width >= s.x + s.width && r.y + r.height >= s.y + s.height;
+    return (
+      r.x <= s.x && r.y <= s.y && r.x + r.width >= s.x + s.width && r.y + r.height >= s.y + s.height
+    );
   });
 }
 
@@ -225,15 +266,17 @@ export function temporalDiagnostics(a: TemporalActivity, duration: number, start
   const errors: string[] = [];
   const c = a.completion,
     required = 'sequence' in c ? c.sequence : 'allOf' in c ? c.allOf : [];
-  const jobs = a.targets.map((t) => {
-    const [from, to] = t.window ?? [0, duration];
-    const seconds = t.holdSec ?? 0;
-    const at = t.name + '（' + (start + from).toFixed(2) + '–' + (start + to).toFixed(2) + ' 秒）';
-    if (to <= from || to > duration + 1e-8) errors.push(at + ' 子窗为空或越界');
-    if (to - from <= seconds + 1e-8) errors.push(at + ' 窗口不足，达标必须早于结束');
-    if (t.frames?.some((f) => f.time > duration + 1e-8)) errors.push(at + ' 关键帧超出片段');
-    return { t, at, from, to, seconds };
-  });
+  const jobs = a.targets
+    .filter((t) => !t.disabled)
+    .map((t) => {
+      const [from, to] = t.window ?? [0, duration];
+      const seconds = t.holdSec ?? 0;
+      const at = t.name + '（' + (start + from).toFixed(2) + '–' + (start + to).toFixed(2) + ' 秒）';
+      if (to <= from || to > duration + 1e-8) errors.push(at + ' 子窗为空或越界');
+      if (to - from <= seconds + 1e-8) errors.push(at + ' 窗口不足，达标必须早于结束');
+      if (t.frames?.some((f) => f.time > duration + 1e-8)) errors.push(at + ' 关键帧超出片段');
+      return { t, at, from, to, seconds };
+    });
   for (const [i, x] of jobs.entries())
     for (const y of jobs.slice(i + 1)) {
       const from = Math.max(x.from, y.from),
@@ -257,6 +300,7 @@ export function temporalDiagnostics(a: TemporalActivity, duration: number, start
       }
     }
   const jobsToRun = required.length ? required.map((k) => jobs.find((x) => x.t.id === k)!) : jobs;
+  if (jobsToRun.some((j) => !j)) return [...errors, '完成条件对应的目标不可用'];
   const goal = 'count' in c ? c.count : required.length || 1;
   const sequence = 'sequence' in c;
   if (!sequence) jobsToRun.sort((x, y) => x.to - y.to || x.seconds - y.seconds);
@@ -267,7 +311,10 @@ export function temporalDiagnostics(a: TemporalActivity, duration: number, start
     if (count >= goal) return true;
     if (--budget < 0 || (seen.get(used) ?? Infinity) <= now) return false;
     seen.set(used, now);
-    if (jobsToRun.filter((j, i) => !(used & (1 << i)) && now + j.seconds < j.to - 1e-8).length < goal - count)
+    if (
+      jobsToRun.filter((j, i) => !(used & (1 << i)) && now + j.seconds < j.to - 1e-8).length <
+      goal - count
+    )
       return false;
     return jobsToRun.some((j, i) => {
       if ((sequence && i !== count) || used & (1 << i)) return false;

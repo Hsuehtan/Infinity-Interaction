@@ -1,0 +1,4 @@
+interface:
+  display_name: "VibeMotion 代码视频生产"
+  short_description: "用本地美术和逐帧代码动效渲染可独立装配的游戏或教学片段，核实声音、时长与热点"
+  default_prompt: "使用 $ii-vibemotion-production 根据已确认的 motion-plan.json 和随包模板试拍难镜，检查动作与因果后制作可编辑视频，交付 MP4、装配清单与看片记录。"

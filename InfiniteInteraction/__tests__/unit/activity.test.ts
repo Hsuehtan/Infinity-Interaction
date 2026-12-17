@@ -1,12 +1,15 @@
+import { ensureNodeTimeline } from '../../app/_features/node-timeline/schema';
 import { describe, it, expect } from 'vitest';
 import { runInNewContext } from 'node:vm';
 import { activitySchema, defaultActivity, type Activity } from '../../shared/activity';
 import { createRuntime, buildRuntimeCoreBrowserScript } from '../../shared/runtimeCore.mjs';
 import { editOperationSchema } from '../../shared/mcp-contracts';
 import { validateTimeline } from '../../server/project-commands';
-import { ensureNodeTimeline } from '../../app/_features/node-timeline/schema';
+import { defaultTemporal } from '../../shared/temporal';
 
 const config = defaultActivity('case');
+delete config.preset;
+config.completion='submit';
 const clip = {
   type: 'button',
   id: 'desk',
@@ -82,14 +85,14 @@ describe('REQ-027 stop-frame activities', () => {
       expect(
         activitySchema.safeParse({
           ...config,
-          targets: Array.from({ length: n }, (_, i) => ({ ...one, id: String(i) })),
+          targets: Array.from({ length: n }, (_, i) => ({ ...one, id: String(i), rect:{x:(i%8)*.12,y:Math.floor(i/8)*.16,width:.1,height:.1} })),
         }).success,
       ).toBe(n <= 32);
     expect(ensureNodeTimeline(timeline(config) as never).tracks.flatMap((t) => t.clips)).toContainEqual(
       expect.objectContaining({ activity: config }),
     );
   });
-  it('keeps MCP and storage in sync with the legacy player ceiling', () => {
+  it('rejects retired MCP inputs and checks the modern 20-tap ceiling in MCP and storage', () => {
     for (const clickCount of [20, 21, 100]) {
       const op = {
         type: 'interaction.upsert',
@@ -104,23 +107,16 @@ describe('REQ-027 stop-frame activities', () => {
         successTargetSceneId: null,
         timeoutTargetSceneId: null,
       };
-      expect(editOperationSchema.safeParse(op).success).toBe(clickCount === 20);
-      const legacy = {
-        version: 2,
-        duration: 3,
-        tracks: [
-          {
-            type: 'interaction',
-            id: 'track',
-            clips: [{ ...clip, mode: 'qte', template: 'rapid_click', qte: { input: 'click', clickCount } }],
-          },
-        ],
-      };
-      if (clickCount > 20) expect(() => validateTimeline(legacy)).toThrow();
-      else validateTimeline(legacy);
-      expect(ensureNodeTimeline(legacy as never).tracks.flatMap((t) => t.clips)[0]).toMatchObject({
-        qte: { clickCount: 20 },
-      });
+      expect(editOperationSchema.safeParse(op).success).toBe(false);
+      const activity=defaultTemporal('tap',3);
+      delete activity.preset;
+      activity.targets=[{kind:'inspect',id:'tap',action:'tap',name:'点',rect:clip.rect,clickCount,feedback:''}];
+      activity.completion={any:true};
+      const modern={type:'activity.upsert',sceneId:'scene',interactionId:'new:click',startTime:0,duration:3,label:'点',activity};
+      expect(editOperationSchema.safeParse(modern).success).toBe(clickCount===20);
+      const timeline={version:2,duration:3,tracks:[{type:'interaction',id:'track',clips:[{...clip,startTime:0,duration:3,activity,pauseOnShow:activity.mode==='paused'}]}]};
+      if(clickCount>20)expect(()=>validateTimeline(timeline)).toThrow();
+      else validateTimeline(timeline);
     }
   });
   it('stops a large update, rejects early submission, resumes once and deduplicates', () => {
@@ -128,8 +124,9 @@ describe('REQ-027 stop-frame activities', () => {
     expect(time(0.9).activity).toBeUndefined();
     expect(time(4).timelineTime).toBe(1);
     expect(send('submit').activity.rejected).toBe(true);
-    send('open', 'photo', null, 'same');
+    send('open', 'photo', undefined, 'same');
     expect(send('undo', undefined, null, 'same').activity.values.photo).toBe(true);
+    send('close');
     expect(send('submit').records.case.count).toBe(1);
     expect(send('submit').records.case.count).toBe(1);
     expect(time(2).activity).toBeUndefined();
@@ -152,8 +149,8 @@ describe('REQ-027 stop-frame activities', () => {
         send('open', 'photo'),
         send('close'),
         send('open', 'photo'),
-        send('open', 'sound'),
-        send('submit'),
+        (send('close'),send('open', 'sound')),
+        (send('close'),send('submit')),
       ];
       expect(counts.map((s) => Object.keys(s.activity?.values ?? s.records.case.values).length)).toEqual([
         1, 1, 1, 2, 2,
@@ -179,8 +176,8 @@ describe('REQ-027 stop-frame activities', () => {
     for (const id of ['photo', 'sound', 'cancel', 'fallback']) {
       const { time, send } = session({ ...a, minimum: 0 });
       time(1);
-      if (id === 'photo') send('open', 'photo');
-      if (id === 'photo' || id === 'sound') send('open', 'sound');
+      if (id === 'photo') {send('open', 'photo');send('close');}
+      if (id === 'photo' || id === 'sound') {send('open', 'sound');send('close');}
       const state = send(id === 'cancel' ? 'cancel' : 'submit');
       expect(state.lastActivityExit).toBe(
         { photo: 'done', sound: 'other', fallback: 'fallback', cancel: 'back' }[id],

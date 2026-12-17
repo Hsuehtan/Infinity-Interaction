@@ -2,8 +2,6 @@ import { achievementActionsSchema } from '@/shared/achievements';
 import {
   NodeTimeline,
   OverlayRect,
-  ButtonQteConfig,
-  ButtonStyleConfig,
   TimelineBookmark,
   TimelineClip,
   TimelineClipKeyframe,
@@ -19,6 +17,7 @@ import {
   TimelineTrackType,
 } from '@/app/_types';
 
+import { normalizeInteractions } from '@/shared/normalize-interactions';
 import { normalizeButtonStyleConfig } from './button-style';
 import {
   DEFAULT_INTERACTION_CLIP_DURATION,
@@ -202,36 +201,6 @@ export const getDefaultOverlayRect = (type: TimelineInteractionClipType): Overla
   return { x: 0.39, y: 0.72, width: 0.22, height: 0.1 };
 };
 
-export const getButtonMode = (clip: Pick<TimelineInteractionClip, 'mode'> | null | undefined) => (
-  clip?.mode === 'qte' ? 'qte' : 'normal'
-);
-
-export const isQteButtonClip = (clip: Pick<TimelineInteractionClip, 'mode'> | null | undefined) => (
-  getButtonMode(clip) === 'qte'
-);
-
-const normalizeButtonQteConfig = (value: unknown): ButtonQteConfig => {
-  const source = value && typeof value === 'object' ? value as Record<string, unknown> : {};
-  const input = source.input === 'space' ? 'space' : 'click';
-  const prompt = typeof source.prompt === 'string' && source.prompt.trim() ? source.prompt : undefined;
-  const clickCount = Number.isFinite(Number(source.clickCount)) ? Math.max(1, Math.min(20, Math.round(Number(source.clickCount)))) : 1;
-  const keyLabel = typeof source.keyLabel === 'string' && source.keyLabel.trim()
-    ? input === 'space' && source.keyLabel === 'Click' ? 'Space' : source.keyLabel
-    : input === 'space' ? 'Space' : 'Click';
-  return {
-    input,
-    ...(prompt ? { prompt } : {}),
-    clickCount,
-    keyLabel,
-    showCountdown: source.showCountdown !== false,
-    showCueLabel: source.showCueLabel !== false,
-  };
-};
-
-const normalizeButtonStyle = (value: unknown, mode?: 'normal' | 'qte'): ButtonStyleConfig | undefined => {
-  return normalizeButtonStyleConfig(value, mode);
-};
-
 export const createEmptyTimelineTrack = (
   type: TimelineTrackType,
   id = getDefaultTrackIdForType(type),
@@ -265,6 +234,7 @@ const normalizeBaseClip = <TClip extends ClipRecord>(clip: TClip) => {
     sourceStart: Number.isFinite(Number(clip.sourceStart)) ? Math.max(0, roundTimelineTime(Number(clip.sourceStart))) : undefined,
     sourceDuration: Number.isFinite(Number(clip.sourceDuration)) ? Math.max(0, roundTimelineTime(Number(clip.sourceDuration))) : undefined,
     name: typeof clip.name === 'string' ? clip.name : undefined,
+    ...(typeof clip.authorAlias === 'string' && clip.authorAlias.trim() ? {authorAlias:clip.authorAlias.trim().slice(0,80)} : {}),
     enabled: clip.enabled !== false,
     hidden: clip.hidden === true,
     opacity: clampTimelineClipOpacity(clip.opacity),
@@ -299,24 +269,16 @@ const normalizeInteractionClip = (clip: ClipRecord): TimelineInteractionClip | n
   if (!isInteractionClipType(clip.type)) return null;
   const base = normalizeBaseClip(clip);
   const label = typeof clip.label === 'string' ? clip.label : 'Choice';
-  const mode = clip.mode === 'qte' ? 'qte' : undefined;
-  const style = normalizeButtonStyle(clip.style, mode === 'qte' ? 'qte' : 'normal');
-
   return {
     ...base,
     type: 'button',
     ...(clip.activity ? {activity: structuredClone(clip.activity) as TimelineInteractionClip['activity']} : {}),
     ...(clip.achievementActions && achievementActionsSchema.safeParse(clip.achievementActions).success ? {achievementActions: achievementActionsSchema.parse(clip.achievementActions)} : {}),
-    ...(mode ? { mode } : {}),
     label,
     rect: clampOverlayRect((clip.rect as OverlayRect | undefined) || getDefaultOverlayRect('button')),
     pauseOnShow: clip.pauseOnShow === true,
-    ...(['choice','timed_click','rapid_click','region'].includes(String(clip.template)) ? { template: clip.template as TimelineInteractionClip['template'] } : {}),
-    ...(typeof clip.choiceGroupId === 'string' && clip.choiceGroupId ? { choiceGroupId: clip.choiceGroupId } : {}),
     ...(typeof clip.relatedMediaClipId === 'string' ? { relatedMediaClipId: clip.relatedMediaClipId } : {}),
     ...(clip.reviewRequired === 'position' ? { reviewRequired: 'position' as const } : {}),
-    ...(mode === 'qte' ? { qte: normalizeButtonQteConfig(clip.qte) } : {}),
-    ...(style ? { style } : {}),
   };
 };
 
@@ -325,7 +287,7 @@ const normalizeAchievementClip = (clip: ClipRecord): TimelineAchievementClip | n
   return {...normalizeBaseClip(clip),type:'achievement',componentId:clip.componentId,rect:clampOverlayRect((clip.rect as OverlayRect) || {x:0.05,y:0.05,width:0.4,height:0.2})};
 };
 
-export const normalizeTimelineClip = (clip: ClipRecord): TimelineClip | null => {
+const normalizeTimelineClip = (clip: ClipRecord): TimelineClip | null => {
   return normalizeMediaClip(clip) || normalizeInteractionClip(clip) || normalizeAchievementClip(clip);
 };
 
@@ -363,7 +325,24 @@ const normalizeTimelineBookmark = (bookmark: BookmarkRecord, timelineDuration: n
 
 export const ensureNodeTimeline = (timeline?: TimelineRecord | null, duration = DEFAULT_NODE_TIMELINE_DURATION): NodeTimeline => {
   const fallback = createEmptyNodeTimeline(duration);
-  const sourceTracks = Array.isArray(timeline?.tracks) ? timeline.tracks : [];
+  let sourceTracks = Array.isArray(timeline?.tracks) ? timeline.tracks : [];
+  // Normal project imports normalize the complete graph, including edges, before editing.
+  // Isolated timeline snapshots (e.g. clipboard fixtures) still need one pass across all tracks.
+  if (sourceTracks.some(track => Array.isArray(track.clips) && track.clips.some(
+    clip => clip.type === 'button' && (!clip.activity || ('preset' in clip.activity && clip.activity.preset))
+  ))) {
+    const tracks = sourceTracks.map(track => ({
+      ...track,
+      clips: Array.isArray(track.clips) ? track.clips.map(clip =>
+        clip.type === 'button' && !clip.activity && clip.style
+          ? { ...clip, style: normalizeButtonStyleConfig(clip.style, clip.mode) }
+          : clip
+      ) : [],
+    }));
+    const scene = { id: 'timeline', type: 'scene' as const, position: {x:0,y:0},
+      data: {type: 'scene' as const, title: '', timeline: {...fallback, tracks}} };
+    sourceTracks = normalizeInteractions({nodes: [scene], edges: []}).nodes[0].data.timeline.tracks;
+  }
   const tracks = sourceTracks.map((track) => {
     const rawType = (track as { type?: unknown }).type;
     const legacyType: TimelineTrackType = rawType === 'interaction' ? 'interaction' : 'media';
@@ -492,50 +471,12 @@ export const resolveTimelineClipKeyframes = <TClip extends TimelineClip>(clip: T
   return nextClip;
 };
 
-export const getTimelineQteDisplayName = (clip: Pick<TimelineInteractionClip, 'label' | 'name'>) => {
-  const rawLabel = typeof clip.label === 'string'
-    ? clip.label
-    : typeof clip.name === 'string'
-      ? clip.name
-      : undefined;
-  if (typeof rawLabel !== 'string') return 'QTE';
-
-  const label = rawLabel.trim();
-  if (!label) return '';
-  return label === 'New choice' || label === 'Choice' ? 'QTE' : label;
-};
-
 export const getTimelineClipLabel = (clip: TimelineClip) => {
   if (clip.type === 'button') {
-    if (isQteButtonClip(clip)) {
-      const clickCount = Number.isFinite(Number(clip.qte?.clickCount)) ? Math.max(1, Math.round(Number(clip.qte?.clickCount))) : 1;
-      const input = clip.qte?.input === 'space' ? clip.qte.keyLabel || 'Space' : clickCount > 1 ? `Click x${clickCount}` : 'Click';
-      const name = getTimelineQteDisplayName(clip);
-      return [name, input, `${roundTimelineTime(clip.duration).toFixed(2)}s`].filter(Boolean).join(' · ');
-    }
     return typeof clip.label === 'string' ? clip.label : clip.name || 'Continue';
   }
   if (isMediaClipType(clip.type) && 'src' in clip) return clip.name || clip.src.split(/[\\/]/).pop() || clip.type;
   return clip.name || clip.type;
-};
-
-export const createInteractionClip = (type: TimelineInteractionClipType, startTime: number, timelineDuration: number): TimelineInteractionClip => {
-  const safeStart = clampTimelineTime(startTime, timelineDuration);
-  const duration = Math.min(DEFAULT_INTERACTION_CLIP_DURATION, Math.max(MIN_TIMELINE_CLIP_DURATION, timelineDuration - safeStart || DEFAULT_INTERACTION_CLIP_DURATION));
-
-  return {
-    id: createTimelineId(),
-    type,
-    name: 'Button',
-    label: 'New choice',
-    startTime: safeStart,
-    duration,
-    rect: getDefaultOverlayRect(type),
-    pauseOnShow: false,
-    enabled: true,
-    opacity: 1,
-    rotation: 0,
-  };
 };
 
 export const createMediaClip = ({

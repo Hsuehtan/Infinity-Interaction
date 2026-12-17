@@ -1,3 +1,7 @@
+import {interactionGroups as parallelModule} from './parallel.mjs';
+const interactionGroups=parallelModule;
+import {hitContains as hitModule} from './hit.mjs';
+const hitContains=hitModule;
 import {temporalStep as timeReducer,targetRect as interpolateTarget} from './temporalRuntime.mjs';
 const temporalStep=timeReducer,targetRect=interpolateTarget;
 import {activityStep as stepModule} from './activityRuntime.mjs';
@@ -56,7 +60,7 @@ export function isTimelineInteractionClipType(type) {
 }
 
 export function getTimelineClipOutputHandleId(clipId, kind = 'click') {
-  return kind === 'timeout' ? `button:${clipId}:timeout` : `button:${clipId}:click`;
+  return `activity:${clipId}:${kind}`;
 }
 
 export function resolveOutputTargetNodeId(node, edges, outputId) {
@@ -94,7 +98,7 @@ export function getTimelineInteractionClips(node) {
   return getVisibleTimelineTracks(node)
     .filter((track) => track?.type === 'interaction')
     .flatMap((track) => (Array.isArray(track.clips) ? track.clips : []))
-    .filter((clip) => clip?.enabled !== false && clip?.hidden !== true && !clip.activity && isTimelineInteractionClipType(clip?.type))
+    .filter((clip) => clip?.enabled !== false && clip?.hidden !== true && isTimelineInteractionClipType(clip?.type))
     .sort((first, second) => (Number(first.startTime) || 0) - (Number(second.startTime) || 0));
 }
 
@@ -220,15 +224,6 @@ export function clampRuntimeTimelineTime(time, duration = 0) {
 export function getTimelineAchievementClips(node) {
   return getVisibleTimelineTracks(node).filter(track=>track.type==='achievement').flatMap(track=>track.clips||[]).filter(clip=>clip.type==='achievement'&&clip.enabled!==false&&clip.hidden!==true);
 }
-function settleClipAchievements(program,state,clip,outcome) {
-  if (state.practice||!program.achievementSystem) return state;
-  const eventKey=`${state.history.length}:${clip.choiceGroupId || clip.id}`;
-  return {...state,achievements:settleAchievementEvent(program.achievementSystem,state.achievements,clip.achievementActions?.[outcome]||[],eventKey)};
-}
-function isClipSettled(state,clip) {
-  return Boolean(state.achievements?.settled[`${state.history.length}:${clip.choiceGroupId || clip.id}`]);
-}
-
 export function getTimelineDuration(node) {
   const mediaDuration = getTimelineMediaClips(node).reduce((duration, clip) => Math.max(duration, getTimelineClipRuntimeEndTime(clip)), 0);
   const interactionDuration = getTimelineInteractionClips(node).reduce((duration, clip) => Math.max(duration, getTimelineClipEndTime(clip)), 0);
@@ -394,6 +389,8 @@ export function getRuntimeSnapshot(program, state) {
     history: [...state.history],
     ...(state.activity?{activity:state.activity}:{}),
     ...(state.records?{records:state.records}:{}),
+    ...(state.timedCue?{timedCue:state.timedCue}:{}),
+    ...(state.lastActivityExits?{lastActivityExits:state.lastActivityExits}:{}),
     ...(state.lastActivityExit?{lastActivityExit:state.lastActivityExit}:{}),
     lastTransition: state.lastTransition,
     variables: { ...state.variables },
@@ -404,7 +401,7 @@ export function getRuntimeSnapshot(program, state) {
 }
 
 function enterActivity(program,state){
-  return activityStep(program,state,{type:'timeline.time.update',time:state.timelineTime},settleAchievementEvent,temporalStep,targetRect)??state;
+  return activityStep(program,state,{type:'timeline.time.update',time:state.timelineTime},settleAchievementEvent,temporalStep,targetRect,hitContains,interactionGroups)??state;
 }
 export function dispatchRuntimeEvent(program,state,event){
   let next=dispatchBaseEvent(program,state,event);
@@ -426,7 +423,7 @@ function dispatchBaseEvent(program, state, event) {
     return createRuntimeState(program,{practice:state.practice});
   }
 
-  const isNodeScopedTimelineEvent = type === 'timeline.seek' || type === 'timeline.time.update' || type === 'timeline.clip.triggered' || type === 'timeline.clip.timeout';
+  const isNodeScopedTimelineEvent = type === 'timeline.seek' || type === 'timeline.time.update';
   if (isNodeScopedTimelineEvent && event?.visit !== undefined && event.visit !== state.history.length) return state;
   if (isNodeScopedTimelineEvent && event?.nodeId && event.nodeId !== state.currentNodeId) {
     return state;
@@ -442,55 +439,17 @@ function dispatchBaseEvent(program, state, event) {
     const retry={...state,timelineTime:pending.startTime,activity:undefined,attemptSeed:(state.activity?.attempt??state.attemptSeed??0)+1};
     return enterActivity(program,retry);
   }
-  const activityResult=activityStep(program,state,event,settleAchievementEvent,temporalStep,targetRect);
+  const activityResult=activityStep(program,state,event,settleAchievementEvent,temporalStep,targetRect,hitContains,interactionGroups);
   if(activityResult&&activityResult.history.length!==state.history.length)return activityResult;
   if(activityResult&&(type!=='timeline.time.update'||state.activity))return activityResult;
   if (type === 'timeline.time.update') {
     const currentNode = getNodeById(program.graph.nodes, state.currentNodeId);
     if (!currentNode || state.status !== 'running') return state;
     let nextTime = clampRuntimeTimelineTime(activityResult?.timelineTime??event.time, getTimelineDuration(currentNode));
-    const clips = getTimelineInteractionClips(currentNode).sort((a,b) => getTimelineClipEndTime(a)-getTimelineClipEndTime(b));
-    for (const clip of clips) {
-      const end = getTimelineClipEndTime(clip);
-      if (nextTime < end || state.timelineTime > end) continue;
-      if (clip.mode === 'qte' && !clip.pauseOnShow) {
-        const target = getNodeById(program.graph.nodes, resolveOutputTargetNodeId(currentNode, program.graph.edges, getTimelineClipOutputHandleId(clip.id,'timeout')));
-        if (target && !isClipSettled(state,clip)) return { ...settleClipAchievements(program,state,clip,'timeout'),currentNodeId:target.id,history:[...state.history,target.id],timelineTime:0,lastTransition:{sourceSceneId:currentNode.id,outputId:getTimelineClipOutputHandleId(clip.id,'timeout'),targetSceneId:target.id} };
-      } else if (clip.pauseOnShow && clip.mode !== 'qte') {
-        nextTime = Math.max(clip.startTime,end-0.001); break;
-      }
-    }
     return activityResult?.timelineTime===nextTime?activityResult:{ ...state,timelineTime:nextTime };
   }
 
-  if (type === 'timeline.clip.triggered' || type === 'timeline.clip.timeout') {
-    const currentNode = getNodeById(program.graph.nodes, state.currentNodeId);
-    if (!currentNode || state.status !== 'running') return state;
-    const compiledTimeline = compileNodeTimeline(currentNode);
-    const currentTimelineTime = clampRuntimeTimelineTime(state.timelineTime, compiledTimeline.duration);
-    const interactionClip = compiledTimeline.interactionClips.find((item) => item.id === event.clipId);
-    if (interactionClip && isClipSettled(state,interactionClip)) return state;
-    const isQteInteractionClip = interactionClip?.type === 'button' && interactionClip.mode === 'qte';
-
-    if (type === 'timeline.clip.triggered' && (!interactionClip || !isTimelineClipActive(interactionClip, currentTimelineTime))) return state;
-    if (type === 'timeline.clip.timeout' && (!interactionClip || !isQteInteractionClip)) return state;
-    if (type === 'timeline.clip.timeout' && isQteInteractionClip && currentTimelineTime < (interactionClip.startTime || 0)) return state;
-    if (type === 'timeline.clip.timeout' && isQteInteractionClip && !interactionClip.pauseOnShow && currentTimelineTime < getTimelineClipEndTime(interactionClip)) return state;
-
-    const outputId = getTimelineClipOutputHandleId(interactionClip.id, type === 'timeline.clip.timeout' ? 'timeout' : 'click');
-    const targetNodeId = resolveOutputTargetNodeId(currentNode, program.graph.edges, outputId);
-    const targetNode = getNodeById(program.graph.nodes, targetNodeId);
-    if (!targetNode) return state;
-    return {
-      ...settleClipAchievements(program,state,interactionClip,type==='timeline.clip.timeout'?'timeout':'success'),
-      status: 'running',
-      currentNodeId: targetNode.id,
-      lastTransition: {sourceSceneId:currentNode.id,outputId,targetSceneId:targetNode.id},
-      history: [...state.history, targetNode.id],
-      timelineTime: 0,
-    };
-  }
-
+  if(type!=='navigate' && type!=='continue')return state;
   const currentNode = getNodeById(program.graph.nodes, state.currentNodeId);
   if (!currentNode || state.status !== 'running') return state;
 
@@ -591,11 +550,11 @@ export function buildRuntimeCoreBrowserScript() {
   const evaluateAchievementFormula = ${evaluateAchievementFormula.toString()};
   const initialAchievementState = ${initialAchievementState.toString()};
   const settleAchievementEvent = ${settleAchievementEvent.toString()};
-  const settleClipAchievements = ${settleClipAchievements.toString()};
-  const isClipSettled = ${isClipSettled.toString()};
   const getTimelineAchievementClips = ${getTimelineAchievementClips.toString()};
   const temporalStep = ${temporalStep.toString()};
   const targetRect = ${targetRect.toString()};
+  const hitContains = ${hitContains.toString()};
+  const interactionGroups = ${interactionGroups.toString()};
   const activityStep = ${activityStep.toString()};
   const enterActivity = ${enterActivity.toString()};
   const dispatchBaseEvent = ${dispatchBaseEvent.toString()};

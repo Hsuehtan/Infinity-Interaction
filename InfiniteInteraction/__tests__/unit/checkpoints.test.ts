@@ -18,6 +18,7 @@ const achievementSystem = {
 };
 const act = {
   ...defaultActivity('a'),
+  targets:defaultActivity('a').targets.map(t=>({...t,detail:false})),
   effects: [{ achievementId: 'art', formula: 'X+1' }],
   milestone: 'award',
 };
@@ -237,7 +238,7 @@ describe('REQ-029 isolated checked points', () => {
     expect(captureCheckpoint(r.program, policy, { ...s, practice: true }, initial)).toBeNull();
     expect(checkpointPolicySchema.safeParse({ ...policy, clips: [rule, rule] }).success).toBe(false);
     const doc = { ...blankDocument('sample'), graph, achievements: achievementSystem };
-    expect(playbackSnapshot(doc, 'v').schemaVersion).toBe(3);
+    expect(playbackSnapshot(doc, 'v').schemaVersion).toBe(4);
     expect(() =>
       applyOperations(doc, [
         { type: 'checkpoints.set', policy: { ...policy, clips: [{ ...rule, clipId: 'missing' }] } },

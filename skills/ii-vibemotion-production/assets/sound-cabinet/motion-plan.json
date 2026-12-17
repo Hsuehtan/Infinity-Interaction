@@ -1,0 +1,558 @@
+{
+  "version": 2,
+  "title": "三号声筒",
+  "canvas": {
+    "width": 540,
+    "height": 960,
+    "fps": 24
+  },
+  "style": {
+    "paper": "#e6d6ad",
+    "ink": "#172d30",
+    "wire": "#80ad8c",
+    "brass": "#ceac70",
+    "font": "\"Songti SC\",\"Noto Serif CJK SC\",\"Source Han Serif SC\",\"SimSun\",serif"
+  },
+  "resources": {
+    "hall": {
+      "kind": "image",
+      "path": "art/hall.svg"
+    },
+    "horn": {
+      "kind": "image",
+      "path": "art/horn.svg"
+    },
+    "engineer": {
+      "kind": "image",
+      "path": "art/engineer.svg"
+    },
+    "print": {
+      "kind": "image",
+      "path": "art/session-print.svg"
+    },
+    "bell": {
+      "kind": "audio",
+      "path": "audio/bell.wav"
+    },
+    "cloth": {
+      "kind": "audio",
+      "path": "audio/cloth.wav"
+    },
+    "knock": {
+      "kind": "audio",
+      "path": "audio/knock.wav"
+    },
+    "breath": {
+      "kind": "audio",
+      "path": "audio/breath.wav"
+    },
+    "step": {
+      "kind": "audio",
+      "path": "audio/step.wav"
+    },
+    "chair": {
+      "kind": "audio",
+      "path": "audio/chair.wav"
+    },
+    "archiveVocal": {
+      "kind": "audio",
+      "path": "audio/archiveVocal.wav"
+    },
+    "liveVocal": {
+      "kind": "audio",
+      "path": "audio/liveVocal.wav"
+    },
+    "roomTone": {
+      "kind": "audio",
+      "path": "audio/room.wav"
+    }
+  },
+  "clips": [
+    {
+      "sceneKey": "OPEN",
+      "clipKey": "OPEN",
+      "template": "kinetic-type",
+      "sceneStartFrame": 0,
+      "frameCount": 552,
+      "cues": {
+        "establish": 0,
+        "question": 60,
+        "answerSpace": 180,
+        "hand": 290,
+        "rest": 425,
+        "choose": 528
+      },
+      "copy": {
+        "title": "三号声筒",
+        "lines": [
+          "当年，",
+          "她站在哪儿唱？"
+        ],
+        "voice": "老调音师"
+      },
+      "art": {
+        "room": "hall",
+        "horn": "horn",
+        "actor": "engineer"
+      },
+      "audio": [
+        {
+          "asset": "roomTone",
+          "at": 0,
+          "gain": 0.24
+        },
+        {
+          "asset": "bell",
+          "at": 0,
+          "gain": 0.36
+        },
+        {
+          "asset": "cloth",
+          "at": 290,
+          "gain": 0.4
+        }
+      ],
+      "exit": {
+        "type": "activity"
+      },
+      "activities": [
+        {
+          "interactionId": "first_clue",
+          "label": "先查哪条线索",
+          "window": [
+            528,
+            552
+          ],
+          "activity": {
+            "version": 1,
+            "record": "first_clue_result",
+            "completion": "auto",
+            "minimum": 1,
+            "targets": [
+              {
+                "kind": "select",
+                "id": "clue",
+                "name": "先查哪条线索",
+                "feedback": "",
+                "layout": "objects",
+                "rect": {
+                  "x": 0.09,
+                  "y": 0.8,
+                  "width": 0.82,
+                  "height": 0.08
+                },
+                "options": [
+                  {
+                    "id": "photo",
+                    "label": "看旧合照",
+                    "rect": {
+                      "x": 0.09,
+                      "y": 0.8,
+                      "width": 0.36,
+                      "height": 0.08
+                    },
+                    "style": {
+                      "normal": {
+                        "fill": "#172d30",
+                        "opacity": 0.86,
+                        "color": "#e6d6ad",
+                        "stroke": "#ceac70",
+                        "strokeWidth": 1,
+                        "fontSize": 18,
+                        "showLabel": true
+                      },
+                      "focus": {
+                        "strokeWidth": 3
+                      }
+                    }
+                  },
+                  {
+                    "id": "listen",
+                    "label": "听一段试音",
+                    "rect": {
+                      "x": 0.55,
+                      "y": 0.8,
+                      "width": 0.36,
+                      "height": 0.08
+                    },
+                    "style": {
+                      "normal": {
+                        "fill": "#172d30",
+                        "opacity": 0.86,
+                        "color": "#e6d6ad",
+                        "stroke": "#ceac70",
+                        "strokeWidth": 1,
+                        "fontSize": 18,
+                        "showLabel": true
+                      },
+                      "focus": {
+                        "strokeWidth": 3
+                      }
+                    }
+                  }
+                ]
+              }
+            ],
+            "exits": [
+              {
+                "id": "go_photo",
+                "name": "看旧合照",
+                "when": {
+                  "field": "clue",
+                  "equals": "photo"
+                }
+              },
+              {
+                "id": "go_listen",
+                "name": "听一段试音",
+                "when": {
+                  "field": "clue",
+                  "equals": "listen"
+                }
+              },
+              {
+                "id": "fallback",
+                "name": "前往照片柜"
+              }
+            ]
+          },
+          "connections": [
+            {
+              "exitId": "go_photo",
+              "targetSceneId": "FIND_A"
+            },
+            {
+              "exitId": "go_listen",
+              "targetSceneId": "FIND_B"
+            },
+            {
+              "exitId": "fallback",
+              "targetSceneId": "FIND_A"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sceneKey": "FIND_A",
+      "clipKey": "FIND_A",
+      "template": "archive",
+      "sceneStartFrame": 0,
+      "frameCount": 408,
+      "cues": {
+        "establish": 0,
+        "lift": 22,
+        "detail": 96,
+        "read": 168,
+        "return": 259,
+        "rest": 353
+      },
+      "copy": {
+        "caption": "她的手肘，压着那根绿线。"
+      },
+      "art": {
+        "room": "hall",
+        "horn": "horn",
+        "actor": "engineer",
+        "photo": "print"
+      },
+      "audio": [
+        {
+          "asset": "roomTone",
+          "at": 0,
+          "gain": 0.24
+        },
+        {
+          "asset": "cloth",
+          "at": 22,
+          "gain": 0.8
+        },
+        {
+          "asset": "cloth",
+          "at": 259,
+          "gain": 0.55
+        }
+      ],
+      "exit": {
+        "type": "next",
+        "to": "MEET"
+      }
+    },
+    {
+      "sceneKey": "FIND_B",
+      "clipKey": "FIND_B",
+      "template": "signal-path",
+      "sceneStartFrame": 0,
+      "frameCount": 456,
+      "cues": {
+        "establish": 0,
+        "tapLeft": 58,
+        "tapRight": 117,
+        "breathe": 185,
+        "rest": 350
+      },
+      "copy": {
+        "caption": "两声空响之后，中间传来吸气声。"
+      },
+      "art": {
+        "room": "hall",
+        "horn": "horn",
+        "actor": "engineer"
+      },
+      "audio": [
+        {
+          "asset": "roomTone",
+          "at": 0,
+          "gain": 0.24
+        },
+        {
+          "asset": "knock",
+          "at": 58,
+          "gain": 0.8
+        },
+        {
+          "asset": "knock",
+          "at": 117,
+          "gain": 0.6
+        },
+        {
+          "asset": "breath",
+          "at": 185,
+          "gain": 0.9
+        },
+        {
+          "asset": "cloth",
+          "at": 350,
+          "gain": 0.56
+        }
+      ],
+      "exit": {
+        "type": "next",
+        "to": "MEET"
+      }
+    },
+    {
+      "sceneKey": "MEET",
+      "clipKey": "MEET",
+      "template": "signal-path",
+      "sceneStartFrame": 0,
+      "frameCount": 408,
+      "cues": {
+        "establish": 0,
+        "trace": 29,
+        "breathe": 108,
+        "hat": 176,
+        "settle": 267,
+        "operate": 312
+      },
+      "copy": {},
+      "art": {
+        "room": "hall",
+        "horn": "horn",
+        "actor": "engineer"
+      },
+      "audio": [
+        {
+          "asset": "roomTone",
+          "at": 0,
+          "gain": 0.24
+        },
+        {
+          "asset": "breath",
+          "at": 108,
+          "gain": 0.76
+        },
+        {
+          "asset": "cloth",
+          "at": 176,
+          "gain": 0.47
+        }
+      ],
+      "exit": {
+        "type": "activity"
+      },
+      "activities": [
+        {
+          "interactionId": "listen_horn",
+          "label": "接通中筒",
+          "window": [
+            312,
+            408
+          ],
+          "activity": {
+            "version": 2,
+            "kind": "native",
+            "mode": "playing",
+            "record": "horn_result",
+            "completion": {
+              "any": true
+            },
+            "targets": [
+              {
+                "kind": "inspect",
+                "id": "middle",
+                "name": "接通中筒",
+                "action": "tap",
+                "feedback": "",
+                "rect": {
+                  "x": 0.386,
+                  "y": 0.449,
+                  "width": 0.228,
+                  "height": 0.11
+                },
+                "hit": {
+                  "type": "ellipse"
+                },
+                "style": {
+                  "normal": {
+                    "showLabel": false,
+                    "opacity": 0,
+                    "strokeWidth": 0
+                  },
+                  "pressed": {
+                    "stroke": "#ceac70",
+                    "strokeWidth": 2,
+                    "opacity": 1
+                  },
+                  "focus": {
+                    "stroke": "#ceac70",
+                    "strokeWidth": 2,
+                    "opacity": 1
+                  }
+                }
+              }
+            ],
+            "exits": [
+              {
+                "id": "connected",
+                "name": "接通录音"
+              }
+            ],
+            "timeout": {
+              "id": "late",
+              "name": "老调音师接唱"
+            }
+          },
+          "connections": [
+            {
+              "exitId": "connected",
+              "targetSceneId": "YES"
+            },
+            {
+              "exitId": "late",
+              "targetSceneId": "LATE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sceneKey": "YES",
+      "clipKey": "YES",
+      "template": "morph",
+      "sceneStartFrame": 0,
+      "frameCount": 408,
+      "cues": {
+        "establish": 0,
+        "breathe": 8,
+        "sing": 32,
+        "travel": 85,
+        "tile": 206,
+        "step": 270,
+        "rest": 352
+      },
+      "copy": {
+        "caption": "原来，她站在这里。"
+      },
+      "art": {
+        "room": "hall",
+        "horn": "horn",
+        "actor": "engineer"
+      },
+      "audio": [
+        {
+          "asset": "roomTone",
+          "at": 0,
+          "gain": 0.24
+        },
+        {
+          "asset": "breath",
+          "at": 8,
+          "gain": 0.8
+        },
+        {
+          "asset": "archiveVocal",
+          "at": 32,
+          "gain": 0.85
+        },
+        {
+          "asset": "step",
+          "at": 270,
+          "gain": 0.6
+        },
+        {
+          "asset": "step",
+          "at": 289,
+          "gain": 0.49
+        }
+      ],
+      "exit": {
+        "type": "end"
+      }
+    },
+    {
+      "sceneKey": "LATE",
+      "clipKey": "LATE",
+      "template": "puppet",
+      "sceneStartFrame": 0,
+      "frameCount": 456,
+      "cues": {
+        "establish": 0,
+        "power": 13,
+        "breathe": 69,
+        "sing": 96,
+        "release": 203,
+        "chair": 279,
+        "rest": 386
+      },
+      "copy": {
+        "caption": "她没唱完的那个音，他记得。"
+      },
+      "art": {
+        "room": "hall",
+        "horn": "horn",
+        "actor": "engineer"
+      },
+      "audio": [
+        {
+          "asset": "roomTone",
+          "at": 0,
+          "gain": 0.24
+        },
+        {
+          "asset": "knock",
+          "at": 13,
+          "gain": 0.38
+        },
+        {
+          "asset": "breath",
+          "at": 69,
+          "gain": 0.8
+        },
+        {
+          "asset": "liveVocal",
+          "at": 96,
+          "gain": 0.77
+        },
+        {
+          "asset": "chair",
+          "at": 279,
+          "gain": 0.72
+        }
+      ],
+      "exit": {
+        "type": "end"
+      }
+    }
+  ]
+}

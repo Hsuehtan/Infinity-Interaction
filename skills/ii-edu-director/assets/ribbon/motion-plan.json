@@ -1,0 +1,1048 @@
+{
+  "version": 2,
+  "title": "两段彩带一共多长？",
+  "canvas": {
+    "width": 720,
+    "height": 1280,
+    "fps": 24
+  },
+  "resources": {
+    "voice_MEASURE": {
+      "kind": "audio",
+      "path": "audio/MEASURE.wav"
+    },
+    "voice_UNIT": {
+      "kind": "audio",
+      "path": "audio/UNIT.wav"
+    },
+    "voice_COUNT": {
+      "kind": "audio",
+      "path": "audio/COUNT.wav"
+    },
+    "voice_JOIN": {
+      "kind": "audio",
+      "path": "audio/JOIN.wav"
+    },
+    "voice_TRANSFER": {
+      "kind": "audio",
+      "path": "audio/TRANSFER.wav"
+    },
+    "voice_T_UNIT": {
+      "kind": "audio",
+      "path": "audio/T_UNIT.wav"
+    },
+    "voice_T_COUNT": {
+      "kind": "audio",
+      "path": "audio/T_COUNT.wav"
+    },
+    "voice_DONE": {
+      "kind": "audio",
+      "path": "audio/DONE.wav"
+    }
+  },
+  "clips": [
+    {
+      "clipKey": "MEASURE",
+      "sceneKey": "MEASURE",
+      "sceneStartFrame": 0,
+      "frameCount": 229,
+      "template": "ribbon-ruler",
+      "objective": "O1",
+      "interactionKey": "I_SUM",
+      "cues": {
+        "line1": 8,
+        "line2": 61,
+        "line3": 145,
+        "open": 207,
+        "hold": 221
+      },
+      "copy": {
+        "title": "两段彩带一共多长？",
+        "lines": [
+          {
+            "spoken": "把两段彩带首尾接起来。",
+            "caption": "把两段彩带首尾接起来。"
+          },
+          {
+            "spoken": "一段长三分之一米，另一段长四分之一米。",
+            "caption": "一段长 1/3 米，另一段长 1/4 米。"
+          },
+          {
+            "spoken": "看同一把米尺，你估计一共多长？",
+            "caption": "看同一把米尺，一共多长？"
+          }
+        ]
+      },
+      "art": {},
+      "audio": [
+        {
+          "asset": "voice_MEASURE",
+          "at": 0
+        }
+      ],
+      "exit": {
+        "type": "activity"
+      },
+      "activities": [
+        {
+          "interactionId": "I_SUM",
+          "label": "彩带总长",
+          "window": [
+            221,
+            229
+          ],
+          "activity": {
+            "version": 1,
+            "record": "answer_MEASURE",
+            "completion": "auto",
+            "minimum": 1,
+            "targets": [
+              {
+                "id": "answer",
+                "kind": "select",
+                "name": "彩带总长",
+                "feedback": "",
+                "layout": "objects",
+                "rect": {
+                  "x": 0.125,
+                  "y": 0.738,
+                  "width": 0.75,
+                  "height": 0.23
+                },
+                "style": {
+                  "normal": {
+                    "fill": "#f3eee2",
+                    "opacity": 0.97,
+                    "color": "#1f3b45",
+                    "stroke": "#588887",
+                    "strokeWidth": 2,
+                    "fontSize": 21,
+                    "radius": 18,
+                    "showLabel": true
+                  },
+                  "focus": {
+                    "stroke": "#1f3b45",
+                    "strokeWidth": 4
+                  }
+                },
+                "options": [
+                  {
+                    "id": "unequal",
+                    "label": "2/7 米",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.738,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  },
+                  {
+                    "id": "equal",
+                    "label": "7/12 米",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.818,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  },
+                  {
+                    "id": "renamed",
+                    "label": "2/12 米",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.898,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  }
+                ]
+              }
+            ],
+            "exits": [
+              {
+                "id": "go_unequal",
+                "name": "2/7 米",
+                "when": {
+                  "field": "answer",
+                  "equals": "unequal"
+                }
+              },
+              {
+                "id": "go_equal",
+                "name": "7/12 米",
+                "when": {
+                  "field": "answer",
+                  "equals": "equal"
+                }
+              },
+              {
+                "id": "go_renamed",
+                "name": "2/12 米",
+                "when": {
+                  "field": "answer",
+                  "equals": "renamed"
+                }
+              },
+              {
+                "id": "fallback",
+                "name": "重看判断依据"
+              }
+            ]
+          },
+          "connections": [
+            {
+              "exitId": "go_unequal",
+              "targetSceneId": "UNIT"
+            },
+            {
+              "exitId": "go_equal",
+              "targetSceneId": "JOIN"
+            },
+            {
+              "exitId": "go_renamed",
+              "targetSceneId": "COUNT"
+            },
+            {
+              "exitId": "fallback",
+              "targetSceneId": "UNIT"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clipKey": "UNIT",
+      "sceneKey": "UNIT",
+      "sceneStartFrame": 0,
+      "frameCount": 273,
+      "template": "ribbon-ruler",
+      "objective": "O1",
+      "interactionKey": "I_UNIT",
+      "cues": {
+        "line1": 8,
+        "line2": 62,
+        "line3": 172,
+        "open": 251,
+        "hold": 265
+      },
+      "copy": {
+        "title": "每一份有多长？",
+        "lines": [
+          {
+            "spoken": "先只看每一份有多长。",
+            "caption": "先看每一份有多长。"
+          },
+          {
+            "spoken": "一米分成三份，和一米分成四份，每一份的长度不同。",
+            "caption": "一米分成 3 份和 4 份，每份长度不同。"
+          },
+          {
+            "spoken": "把格数相加之前，先找到同样长的小格。",
+            "caption": "要把格数相加，先找到同样长的小格。"
+          }
+        ]
+      },
+      "art": {},
+      "audio": [
+        {
+          "asset": "voice_UNIT",
+          "at": 0
+        }
+      ],
+      "exit": {
+        "type": "activity"
+      },
+      "activities": [
+        {
+          "interactionId": "I_UNIT",
+          "label": "重试或看演示",
+          "window": [
+            265,
+            273
+          ],
+          "activity": {
+            "version": 1,
+            "record": "answer_UNIT",
+            "completion": "auto",
+            "minimum": 1,
+            "targets": [
+              {
+                "id": "answer",
+                "kind": "select",
+                "name": "重试或看演示",
+                "feedback": "",
+                "layout": "objects",
+                "rect": {
+                  "x": 0.125,
+                  "y": 0.757,
+                  "width": 0.75,
+                  "height": 0.16
+                },
+                "style": {
+                  "normal": {
+                    "fill": "#f3eee2",
+                    "opacity": 0.97,
+                    "color": "#1f3b45",
+                    "stroke": "#588887",
+                    "strokeWidth": 2,
+                    "fontSize": 21,
+                    "radius": 18,
+                    "showLabel": true
+                  },
+                  "focus": {
+                    "stroke": "#1f3b45",
+                    "strokeWidth": 4
+                  }
+                },
+                "options": [
+                  {
+                    "id": "retry",
+                    "label": "重新作答",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.757,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  },
+                  {
+                    "id": "show",
+                    "label": "看拼接演示",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.847,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  }
+                ]
+              }
+            ],
+            "exits": [
+              {
+                "id": "go_retry",
+                "name": "重新作答",
+                "when": {
+                  "field": "answer",
+                  "equals": "retry"
+                }
+              },
+              {
+                "id": "go_show",
+                "name": "看拼接演示",
+                "when": {
+                  "field": "answer",
+                  "equals": "show"
+                }
+              },
+              {
+                "id": "fallback",
+                "name": "重看判断依据"
+              }
+            ]
+          },
+          "connections": [
+            {
+              "exitId": "go_retry",
+              "targetSceneId": "MEASURE"
+            },
+            {
+              "exitId": "go_show",
+              "targetSceneId": "JOIN"
+            },
+            {
+              "exitId": "fallback",
+              "targetSceneId": "MEASURE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clipKey": "COUNT",
+      "sceneKey": "COUNT",
+      "sceneStartFrame": 0,
+      "frameCount": 255,
+      "template": "ribbon-ruler",
+      "objective": "O1",
+      "interactionKey": "I_COUNT",
+      "cues": {
+        "line1": 8,
+        "line2": 91,
+        "line3": 157,
+        "open": 233,
+        "hold": 247
+      },
+      "copy": {
+        "title": "分成十二份，再数一次",
+        "lines": [
+          {
+            "spoken": "换成十二等份时，彩带的端点挪了吗？",
+            "caption": "换成 12 等份，彩带的端点挪了吗？"
+          },
+          {
+            "spoken": "三分之一米正好占四个小格。",
+            "caption": "1/3 米正好占 4 个小格。"
+          },
+          {
+            "spoken": "沿着红带数一数，它占几个同样的小格？",
+            "caption": "沿红带数一数，它占几个同样的小格？"
+          }
+        ]
+      },
+      "art": {},
+      "audio": [
+        {
+          "asset": "voice_COUNT",
+          "at": 0
+        }
+      ],
+      "exit": {
+        "type": "activity"
+      },
+      "activities": [
+        {
+          "interactionId": "I_COUNT",
+          "label": "重试或看演示",
+          "window": [
+            247,
+            255
+          ],
+          "activity": {
+            "version": 1,
+            "record": "answer_COUNT",
+            "completion": "auto",
+            "minimum": 1,
+            "targets": [
+              {
+                "id": "answer",
+                "kind": "select",
+                "name": "重试或看演示",
+                "feedback": "",
+                "layout": "objects",
+                "rect": {
+                  "x": 0.125,
+                  "y": 0.757,
+                  "width": 0.75,
+                  "height": 0.16
+                },
+                "style": {
+                  "normal": {
+                    "fill": "#f3eee2",
+                    "opacity": 0.97,
+                    "color": "#1f3b45",
+                    "stroke": "#588887",
+                    "strokeWidth": 2,
+                    "fontSize": 21,
+                    "radius": 18,
+                    "showLabel": true
+                  },
+                  "focus": {
+                    "stroke": "#1f3b45",
+                    "strokeWidth": 4
+                  }
+                },
+                "options": [
+                  {
+                    "id": "retry",
+                    "label": "重新作答",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.757,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  },
+                  {
+                    "id": "show",
+                    "label": "看拼接演示",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.847,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  }
+                ]
+              }
+            ],
+            "exits": [
+              {
+                "id": "go_retry",
+                "name": "重新作答",
+                "when": {
+                  "field": "answer",
+                  "equals": "retry"
+                }
+              },
+              {
+                "id": "go_show",
+                "name": "看拼接演示",
+                "when": {
+                  "field": "answer",
+                  "equals": "show"
+                }
+              },
+              {
+                "id": "fallback",
+                "name": "重看判断依据"
+              }
+            ]
+          },
+          "connections": [
+            {
+              "exitId": "go_retry",
+              "targetSceneId": "MEASURE"
+            },
+            {
+              "exitId": "go_show",
+              "targetSceneId": "JOIN"
+            },
+            {
+              "exitId": "fallback",
+              "targetSceneId": "MEASURE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clipKey": "JOIN",
+      "sceneKey": "JOIN",
+      "sceneStartFrame": 0,
+      "frameCount": 316,
+      "template": "ribbon-ruler",
+      "objective": "O1",
+      "cues": {
+        "line1": 8,
+        "line2": 89,
+        "line3": 156,
+        "line4": 206
+      },
+      "copy": {
+        "title": "把同长的小格接起来",
+        "lines": [
+          {
+            "spoken": "沿着同一把米尺，把一米均分成十二格。",
+            "caption": "沿同一把米尺，把一米均分成 12 格。"
+          },
+          {
+            "spoken": "蓝带占四格，红带占三格。",
+            "caption": "蓝带占 4 格，红带占 3 格。"
+          },
+          {
+            "spoken": "把红带移到蓝带末端。",
+            "caption": "把红带移到蓝带末端。"
+          },
+          {
+            "spoken": "七个十二分之一米，就是十二分之七米。",
+            "caption": "7 个 1/12 米，就是 7/12 米。"
+          }
+        ]
+      },
+      "art": {},
+      "audio": [
+        {
+          "asset": "voice_JOIN",
+          "at": 0
+        }
+      ],
+      "exit": {
+        "type": "next",
+        "to": "TRANSFER"
+      }
+    },
+    {
+      "clipKey": "TRANSFER",
+      "sceneKey": "TRANSFER",
+      "sceneStartFrame": 0,
+      "frameCount": 197,
+      "template": "ribbon-ruler",
+      "objective": "O2",
+      "interactionKey": "I_MODEL",
+      "cues": {
+        "line1": 8,
+        "line2": 87,
+        "open": 175,
+        "hold": 189
+      },
+      "copy": {
+        "title": "换一对彩带试一试",
+        "lines": [
+          {
+            "spoken": "换一对彩带。蓝带长二分之一米，红带长三分之一米。",
+            "caption": "换一对彩带，蓝带 1/2 米，红带 1/3 米。"
+          },
+          {
+            "spoken": "哪种拼法能用同样长的小格，把这两段量出来？",
+            "caption": "哪种拼法能用同样长的小格量出两段？"
+          }
+        ]
+      },
+      "art": {},
+      "audio": [
+        {
+          "asset": "voice_TRANSFER",
+          "at": 0
+        }
+      ],
+      "exit": {
+        "type": "activity"
+      },
+      "activities": [
+        {
+          "interactionId": "I_MODEL",
+          "label": "判断拼法",
+          "window": [
+            189,
+            197
+          ],
+          "activity": {
+            "version": 1,
+            "record": "answer_TRANSFER",
+            "completion": "auto",
+            "minimum": 1,
+            "targets": [
+              {
+                "id": "answer",
+                "kind": "select",
+                "name": "判断拼法",
+                "feedback": "",
+                "layout": "objects",
+                "rect": {
+                  "x": 0.125,
+                  "y": 0.738,
+                  "width": 0.75,
+                  "height": 0.23
+                },
+                "style": {
+                  "normal": {
+                    "fill": "#f3eee2",
+                    "opacity": 0.97,
+                    "color": "#1f3b45",
+                    "stroke": "#588887",
+                    "strokeWidth": 2,
+                    "fontSize": 21,
+                    "radius": 18,
+                    "showLabel": true
+                  },
+                  "focus": {
+                    "stroke": "#1f3b45",
+                    "strokeWidth": 4
+                  }
+                },
+                "options": [
+                  {
+                    "id": "count",
+                    "label": "每格 1/6 米，1 格加 1 格",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.738,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  },
+                  {
+                    "id": "unit",
+                    "label": "每格 1/5 米，1 格加 1 格",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.818,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  },
+                  {
+                    "id": "scale",
+                    "label": "每格 1/6 米，3 格加 2 格",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.898,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  }
+                ]
+              }
+            ],
+            "exits": [
+              {
+                "id": "go_count",
+                "name": "每格 1/6 米，1 格加 1 格",
+                "when": {
+                  "field": "answer",
+                  "equals": "count"
+                }
+              },
+              {
+                "id": "go_unit",
+                "name": "每格 1/5 米，1 格加 1 格",
+                "when": {
+                  "field": "answer",
+                  "equals": "unit"
+                }
+              },
+              {
+                "id": "go_scale",
+                "name": "每格 1/6 米，3 格加 2 格",
+                "when": {
+                  "field": "answer",
+                  "equals": "scale"
+                }
+              },
+              {
+                "id": "fallback",
+                "name": "重看判断依据"
+              }
+            ]
+          },
+          "connections": [
+            {
+              "exitId": "go_count",
+              "targetSceneId": "T_COUNT"
+            },
+            {
+              "exitId": "go_unit",
+              "targetSceneId": "T_UNIT"
+            },
+            {
+              "exitId": "go_scale",
+              "targetSceneId": "DONE"
+            },
+            {
+              "exitId": "fallback",
+              "targetSceneId": "T_COUNT"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clipKey": "T_UNIT",
+      "sceneKey": "T_UNIT",
+      "sceneStartFrame": 0,
+      "frameCount": 227,
+      "template": "ribbon-ruler",
+      "objective": "O2",
+      "cues": {
+        "line1": 8,
+        "line2": 117,
+        "open": 205,
+        "hold": 219
+      },
+      "copy": {
+        "title": "两个端点都对齐了吗？",
+        "lines": [
+          {
+            "spoken": "一米分成五份时，两条彩带的端点都没有落在刻线上。",
+            "caption": "一米分成 5 份，两个端点都没有对齐。"
+          },
+          {
+            "spoken": "换一种等分方法，让两个端点都落在刻线上。",
+            "caption": "换一种等分方法，让端点对齐刻线。"
+          }
+        ]
+      },
+      "art": {},
+      "audio": [
+        {
+          "asset": "voice_T_UNIT",
+          "at": 0
+        }
+      ],
+      "exit": {
+        "type": "activity"
+      },
+      "interactionKey": "I_T_UNIT",
+      "activities": [
+        {
+          "interactionId": "I_T_UNIT",
+          "label": "重试或看演示",
+          "window": [
+            219,
+            227
+          ],
+          "activity": {
+            "version": 1,
+            "record": "answer_T_UNIT",
+            "completion": "auto",
+            "minimum": 1,
+            "targets": [
+              {
+                "id": "answer",
+                "kind": "select",
+                "name": "重试或看演示",
+                "feedback": "",
+                "layout": "objects",
+                "rect": {
+                  "x": 0.125,
+                  "y": 0.798,
+                  "width": 0.75,
+                  "height": 0.158
+                },
+                "style": {
+                  "normal": {
+                    "fill": "#f3eee2",
+                    "opacity": 0.97,
+                    "color": "#1f3b45",
+                    "stroke": "#588887",
+                    "strokeWidth": 2,
+                    "fontSize": 21,
+                    "radius": 18,
+                    "showLabel": true
+                  },
+                  "focus": {
+                    "stroke": "#1f3b45",
+                    "strokeWidth": 4
+                  }
+                },
+                "options": [
+                  {
+                    "id": "retry",
+                    "label": "再试一次",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.798,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  },
+                  {
+                    "id": "show",
+                    "label": "看完整解法",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.886,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  }
+                ]
+              }
+            ],
+            "exits": [
+              {
+                "id": "go_retry",
+                "name": "再试一次",
+                "when": {
+                  "field": "answer",
+                  "equals": "retry"
+                }
+              },
+              {
+                "id": "go_show",
+                "name": "看完整解法",
+                "when": {
+                  "field": "answer",
+                  "equals": "show"
+                }
+              },
+              {
+                "id": "fallback",
+                "name": "重看判断依据"
+              }
+            ]
+          },
+          "connections": [
+            {
+              "exitId": "go_retry",
+              "targetSceneId": "TRANSFER"
+            },
+            {
+              "exitId": "go_show",
+              "targetSceneId": "DONE"
+            },
+            {
+              "exitId": "fallback",
+              "targetSceneId": "TRANSFER"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clipKey": "T_COUNT",
+      "sceneKey": "T_COUNT",
+      "sceneStartFrame": 0,
+      "frameCount": 198,
+      "template": "ribbon-ruler",
+      "objective": "O2",
+      "cues": {
+        "line1": 8,
+        "line2": 84,
+        "open": 175,
+        "hold": 189
+      },
+      "copy": {
+        "title": "每段各占几格？",
+        "lines": [
+          {
+            "spoken": "每格六分之一米，格子大小选对了。",
+            "caption": "每格 1/6 米，格子大小选对了。"
+          },
+          {
+            "spoken": "从零数到两条彩带的末端，再看看各占几格。",
+            "caption": "从零数到两条彩带的末端，各占几格？"
+          }
+        ]
+      },
+      "art": {},
+      "audio": [
+        {
+          "asset": "voice_T_COUNT",
+          "at": 0
+        }
+      ],
+      "exit": {
+        "type": "activity"
+      },
+      "interactionKey": "I_T_COUNT",
+      "activities": [
+        {
+          "interactionId": "I_T_COUNT",
+          "label": "重试或看演示",
+          "window": [
+            189,
+            198
+          ],
+          "activity": {
+            "version": 1,
+            "record": "answer_T_COUNT",
+            "completion": "auto",
+            "minimum": 1,
+            "targets": [
+              {
+                "id": "answer",
+                "kind": "select",
+                "name": "重试或看演示",
+                "feedback": "",
+                "layout": "objects",
+                "rect": {
+                  "x": 0.125,
+                  "y": 0.798,
+                  "width": 0.75,
+                  "height": 0.158
+                },
+                "style": {
+                  "normal": {
+                    "fill": "#f3eee2",
+                    "opacity": 0.97,
+                    "color": "#1f3b45",
+                    "stroke": "#588887",
+                    "strokeWidth": 2,
+                    "fontSize": 21,
+                    "radius": 18,
+                    "showLabel": true
+                  },
+                  "focus": {
+                    "stroke": "#1f3b45",
+                    "strokeWidth": 4
+                  }
+                },
+                "options": [
+                  {
+                    "id": "retry",
+                    "label": "再试一次",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.798,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  },
+                  {
+                    "id": "show",
+                    "label": "看完整解法",
+                    "rect": {
+                      "x": 0.125,
+                      "y": 0.886,
+                      "width": 0.75,
+                      "height": 0.07
+                    }
+                  }
+                ]
+              }
+            ],
+            "exits": [
+              {
+                "id": "go_retry",
+                "name": "再试一次",
+                "when": {
+                  "field": "answer",
+                  "equals": "retry"
+                }
+              },
+              {
+                "id": "go_show",
+                "name": "看完整解法",
+                "when": {
+                  "field": "answer",
+                  "equals": "show"
+                }
+              },
+              {
+                "id": "fallback",
+                "name": "重看判断依据"
+              }
+            ]
+          },
+          "connections": [
+            {
+              "exitId": "go_retry",
+              "targetSceneId": "TRANSFER"
+            },
+            {
+              "exitId": "go_show",
+              "targetSceneId": "DONE"
+            },
+            {
+              "exitId": "fallback",
+              "targetSceneId": "TRANSFER"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clipKey": "DONE",
+      "sceneKey": "DONE",
+      "sceneStartFrame": 0,
+      "frameCount": 314,
+      "template": "ribbon-ruler",
+      "objective": "O2",
+      "cues": {
+        "line1": 8,
+        "line2": 117,
+        "line3": 192
+      },
+      "copy": {
+        "title": "同样长的格子可以相加",
+        "lines": [
+          {
+            "spoken": "半米是三个六分之一米，三分之一米是两个六分之一米。",
+            "caption": "1/2 米占 3 格，1/3 米占 2 格。"
+          },
+          {
+            "spoken": "接起来共五格，也就是六分之五米。",
+            "caption": "接起来共 5 格，就是 5/6 米。"
+          },
+          {
+            "spoken": "下次遇到不同分母，先问自己，每一格一样长吗？",
+            "caption": "下次先问自己，每一格一样长吗？"
+          }
+        ]
+      },
+      "art": {},
+      "audio": [
+        {
+          "asset": "voice_DONE",
+          "at": 0
+        }
+      ],
+      "exit": {
+        "type": "end"
+      }
+    }
+  ]
+}

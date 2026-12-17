@@ -86,7 +86,7 @@ async function main() {
     await click('退出');
     await click('返回编辑器');
     await click('项目');
-    await page.getByText('按场景调整检查点与禁存片段').click();
+    await page.getByText('按场景调整存档').click();
     await page.getByLabel('检查点场景').selectOption('firstresult');
     const checkbox = page.getByLabel('敏感片段', { exact: false });
     await checkbox.uncheck();
@@ -190,13 +190,12 @@ async function main() {
     );
     await click('退出');
     await click('返回编辑器');
-    await page.goto(site + '?id=' + project.id + '&scene=first#studio');
-    await page.locator('[data-node-timeline-clip-id="first"]').first().click();
-    await page
-      .getByText(/本机检查点 ·/)
-      .first()
-      .click();
-    await page.getByLabel('互动开始前', { exact: false }).first().selectOption('manual');
+    await click('项目');
+    await page.getByText('按场景调整存档').waitFor();
+    if (!(await page.getByLabel('检查点场景').isVisible())) await page.getByText('按场景调整存档').click();
+    await page.getByLabel('检查点场景').selectOption('first');
+    await page.locator('[data-checkpoint-clip="first"]').getByLabel('互动前').selectOption('manual');
+    await click('保存存档策略');
     for (let i = 0; i < 45 && (await getProject(actor, project.id)).revision === 2; i++)
       await page.waitForTimeout(100);
     const inspector = await read(3);

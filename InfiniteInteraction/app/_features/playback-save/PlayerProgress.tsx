@@ -229,7 +229,7 @@ function Last({ session, view }: { session: Session; view: View }) {
     <>
       {view.slot?.problem === 'backup' && <p>当前进度损坏，可从上一次完整备份继续。</p>}
       {view.slot?.problem === 'corrupt' && <p>进度和备份均无法读取。可删除后重新开始。</p>}
-      {view.slot?.problem === 'unsupported' && <p>本机进度格式暂不支持。请使用兼容版本，或仅本次游玩。</p>}
+      {view.slot?.problem === 'unsupported' && <p>无法安全还原此进度。已保留原存档，可选择仅本次游玩。</p>}
       {item && (
         <p>
           上次保存 · {label(session.ctx, item.point)}

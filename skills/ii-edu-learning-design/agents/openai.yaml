@@ -1,0 +1,4 @@
+interface:
+  display_name: "学习目标与教学设计"
+  short_description: "把选题缩成可观察的学习目标，对齐先备知识、教学活动和迁移任务"
+  default_prompt: "使用 $ii-edu-learning-design 把当前选题写成一页教学设计，给出先备知识、目标、活动和独立检验。"

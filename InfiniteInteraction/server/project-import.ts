@@ -1,3 +1,4 @@
+import {normalizeDocument} from '../shared/normalize-interactions';
 import {unpackPackages,storePackage,packageClosure} from './interaction-packages';
 import {checkpointPolicySchema,validCheckpoints} from '../shared/checkpoint-policy';
 import {activityReferences,activityAssets,activitySchema} from '../shared/activity';
@@ -204,7 +205,14 @@ function migrateDocument(parsed:ParsedImport,idMap:Map<string,string>,projectId:
           compatibility.push({nodeId:node.id,nodeType:String(node.type),title:data.title,location:c.id,reason:'旧版播放器连点上限为 20，导入副本沿用 20 次。'});
         }
       }
-      validateTimeline(timeline);delete timeline.playheadTime;delete timeline.zoom;for(const track of timeline.tracks){if(track.type==='interaction'){const buttons=track.clips.filter(clip=>clip.type==='button');const groups=new Map<string,typeof buttons>();for(const clip of buttons){if(clip.activity||clip.choiceGroupId||clip.mode==='qte'||!clip.pauseOnShow)continue;const key=`${clip.startTime}:${clip.duration}`;groups.set(key,[...(groups.get(key)??[]),clip]);}for(const group of groups.values())if(group.length>=2){const groupId=`import-choice-${createHash('sha256').update(group.map(clip=>clip.id).join('\0')).digest('hex').slice(0,16)}`;for(const clip of group)clip.choiceGroupId=groupId;}}for(const clip of track.clips){
+      validateTimeline(timeline,true);delete timeline.playheadTime;delete timeline.zoom;for(const track of timeline.tracks){if(track.type==='interaction'){const buttons=track.clips.filter(clip=>clip.type==='button');const groups=new Map<string,typeof buttons>();for(const clip of buttons){if(clip.activity||clip.choiceGroupId||clip.mode==='qte'||!clip.pauseOnShow)continue;const key=`${clip.startTime}:${clip.duration}`;groups.set(key,[...(groups.get(key)??[]),clip]);}for(const group of groups.values())if(group.length>=2){const groupId=`import-choice-${createHash('sha256').update(group.map(clip=>clip.id).join('\0')).digest('hex').slice(0,16)}`;for(const clip of group)clip.choiceGroupId=groupId;}}for(const clip of track.clips){
+      if(clip.type==='button'&&clip.activity&&'targets' in clip.activity)for(const t of clip.activity.targets){
+        for(const ref of [t,...('options' in t?t.options??[]:[])])if(ref.backgroundImageAssetId){
+          const id=idMap.get(ref.backgroundImageAssetId);
+          requireCondition(id,400,'MISSING_ASSET','互动背景图片缺失');
+          ref.backgroundImageAssetId=id;
+        }
+      }
       if(clip.type==='button'&&clip.activity?.version===2){
         const a=clip.activity;
         for(const ref of a.kind==='component'?Object.values(a.resources):a.targets)if(ref.assetId){
@@ -251,7 +259,8 @@ export async function commitProjectImport(actor:Actor,source:Uint8Array,sourceNa
   try{
     const legacyAssets=(parsed.manifest.assets as LegacyAsset[]);requireCondition(legacyAssets.length<=500,400,'ASSET_LIMIT','素材数量超过 500 个。');
     const prepared:PreparedAsset[]=[];for(const asset of legacyAssets){requireCondition(typeof asset.id==='string'&&asset.id.length<=100&&!prepared.some(a=>a.legacyId===asset.id),400,'INVALID_ASSET','素材身份缺失或重复。');const item=await normalizeAsset(parsed,asset,dir);prepared.push(item);stored.push(item.row.storageKey);}
-    const projectId=randomUUID(),idMap=new Map(prepared.map(item=>[item.legacyId,item.row.id])),document=migrateDocument(parsed,idMap,projectId);
+    const projectId=randomUUID(),idMap=new Map(prepared.map(item=>[item.legacyId,item.row.id])),document=normalizeDocument(migrateDocument(parsed,idMap,projectId));
+    for(const node of document.graph.nodes)if(node.data.timeline)validateTimeline(node.data.timeline);
     const invalid=activityReferences(document.graph.nodes);
     requireCondition(!invalid.length,400,'ACTIVITY_BINDING',invalid[0]?.message??'');
     for(const n of document.graph.nodes)for(const track of n.data.timeline?.tracks??[])for(const c of track.clips)if(c.type==='button'&&c.activity)

@@ -15,6 +15,28 @@ function button(name:string){return [...document.querySelectorAll('button')].fin
 const check={revision:3,issues:[],assetCount:0,canPublish:true};
 const summary={id:'version',number:1,sourceRevision:3,status:'pending',createdAt:'2026-09-16T00:00:00Z',error:null,url:null};
 describe('发布页面操作恢复',()=>{
+  it('reuses an existing snapshot and only posts on explicit save-as',async()=>{
+    vi.mocked(api).mockImplementation(async(url,options)=>options?.method==='POST'?{...summary,id:'copy',number:2} as never:(url.endsWith('publish-check')?check:[summary]) as never);
+    await render();
+    expect(button('固定当前版本 r3')).toBeUndefined();
+    await act(async()=>button('查看已有版本').click());
+    expect(document.activeElement?.id).toBe('snapshot-version');
+    expect(vi.mocked(api).mock.calls.some(([,options])=>options?.method==='POST')).toBe(false);
+    await act(async()=>button('另存为新版本').click());
+    expect(vi.mocked(api).mock.calls.filter(([,options])=>options?.method==='POST')).toHaveLength(1);
+  });
+  it('keeps the acknowledged snapshot available if refreshing the list fails',async()=>{
+    let acknowledged=false;
+    vi.mocked(api).mockImplementation(async(url,options)=>{
+      if(options?.method==='POST'){acknowledged=true;return summary as never;}
+      if(acknowledged)throw new Error('offline');
+      return (url.endsWith('publish-check')?check:[]) as never;
+    });
+    await render();
+    await act(async()=>button('固定当前版本 r3').click());
+    expect(button('查看已有版本')).toBeTruthy();
+    expect(document.body.textContent).toContain('快照已保存');
+  });
   it('requires sharing confirmation before queueing a private snapshot',async()=>{
     vi.mocked(api).mockImplementation(async(url,options)=>options?.method==='POST'?{generation:1} as never:(url.endsWith('publish-check')?check:[summary]) as never);
     await render();await act(async()=>button('发布此版本').click());

@@ -1,3 +1,4 @@
+import {normalizeDocument} from '../../shared/normalize-interactions';
 import {playerNames,playerBytes} from './player-files';
 import {componentEnabled} from '../component-policy';
 import {packageClosure} from '../interaction-packages';
@@ -20,7 +21,10 @@ export async function runPublishBuild(lease:BuildLease){
     requireCondition(lease.attempts<=5,503,'BUILD_ATTEMPTS','构建多次中断，请手动重试。');
     const {rows:[version]}=await database().query<{snapshot:PlaybackSnapshot;source_revision:number;project_id:string}>('SELECT snapshot,source_revision,project_id FROM published_versions WHERE id=$1',[lease.version_id]);
     requireCondition(version,404,'VERSION_NOT_FOUND','版本不存在。');
+    if(version.snapshot.interactionVersion===7&&version.snapshot.schemaVersion===4)
+      requireCondition(version.snapshot.playerFiles,409,'PLAYER_MISSING','缺少固定播放器文件');
     if(version.snapshot.playerFiles)for(const name of playerNames)await playerBytes(version.snapshot.playerFiles[name]);
+    version.snapshot=normalizeDocument(version.snapshot);
     const pkgs=await packageClosure(database(),version.project_id,version.snapshot.graph.nodes);
     if(pkgs.size){
       const pinned=await database().query('SELECT digest FROM published_interaction_packages WHERE version_id=$1',[lease.version_id]);

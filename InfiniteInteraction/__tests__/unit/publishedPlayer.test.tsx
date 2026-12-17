@@ -14,6 +14,8 @@ const snapshot:PlaybackSnapshot={schemaVersion:1,title:'公开作品',ratio:'16:
 const button=(label:string)=>[...document.querySelectorAll('button')].find(button=>button.textContent===label)!;
 describe('独立玩家播放入口',()=>{
   it.each([3,20,21,100])('renders QTE and settles on the effective final click for legacy count %i',async(clickCount)=>{
+    // Freeze the paused countdown while exercising taps; async act otherwise drains the entire frame loop.
+    vi.spyOn(window,'requestAnimationFrame').mockImplementation(()=>0);
     vi.spyOn(HTMLMediaElement.prototype,'play').mockResolvedValue();vi.spyOn(HTMLMediaElement.prototype,'pause').mockImplementation(()=>{});
     const playable=structuredClone(snapshot);playable.schemaVersion=2;
     playable.achievements={version:1,definitions:[{id:'score',name:'Score',description:'',min:0,max:10,initial:0,target:5}],components:[{id:'hud',name:'Score HUD',width:200,height:50,layers:[{id:'bar',name:'Score',type:'progress',x:0,y:0,width:200,height:50,rotation:0,opacity:1,visible:true,achievementId:'score',style:'bar',color:'#ffffff',background:'#000000',borderColor:'#ffffff',borderWidth:0,showValue:true,segments:5}]}]};
@@ -21,7 +23,7 @@ describe('独立玩家播放入口',()=>{
     playable.graph.edges=[{id:'success',source:'start',sourceHandle:'button:qte:click',target:'end'}];
     container=document.createElement('div');document.body.appendChild(container);root=createRoot(container);
     await act(async()=>root!.render(<NextIntlClientProvider locale="zh-CN" messages={messages}><PublishedPlayer snapshot={playable}/></NextIntlClientProvider>));await act(async()=>button('开始体验').click());
-    const label=[...document.querySelectorAll('span')].find(el=>el.textContent==='点亮信标')!;
+    const label=[...document.querySelectorAll('.tp-zone span')].find(el=>el.textContent==='点亮信标' && (el as HTMLElement).style.fontSize) as HTMLElement;
     expect(label.style.fontSize).toBe('22px');expect(label.style.whiteSpace).toBe('normal');
     expect(document.querySelector('[aria-label="Score HUD"]')).not.toBeNull();
     const qte=label.closest('button')!;

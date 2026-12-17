@@ -1,0 +1,12 @@
+{
+  "name": "ii-vibemotion-tools",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "playwright-core": "1.62.1"
+  }
+}

@@ -1,0 +1,209 @@
+{
+  "version": 2,
+  "title": "VibeMotion · 证据与动作",
+  "canvas": {
+    "width": 960,
+    "height": 540,
+    "fps": 24
+  },
+  "style": {
+    "designSize": [
+      960,
+      540
+    ],
+    "font": "\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans CJK SC\",sans-serif",
+    "paper": "#eee8d8",
+    "ink": "#243932",
+    "red": "#a84f3c"
+  },
+  "resources": {
+    "signed": {
+      "kind": "image",
+      "path": "art/signed.png"
+    },
+    "incoming": {
+      "kind": "image",
+      "path": "art/incoming.png"
+    },
+    "paper": {
+      "kind": "audio",
+      "path": "art/cloth.wav"
+    }
+  },
+  "clips": [
+    {
+      "sceneKey": "P17",
+      "clipKey": "P17",
+      "template": "document-compare",
+      "sceneStartFrame": 0,
+      "frameCount": 192,
+      "cues": {
+        "incoming": 30,
+        "align": 86,
+        "read": 118
+      },
+      "copy": {
+        "title": "交班时，哪张签样有效？",
+        "context": "印刷夜班　／　机器队列　P17 · V3",
+        "prompt": "请核对版本、数量，以及谁确认了签样。",
+        "marks": [
+          [
+            0.73,
+            0.065,
+            0.77
+          ]
+        ]
+      },
+      "art": {
+        "signed": "signed",
+        "incoming": "incoming"
+      },
+      "audio": [
+        {
+          "asset": "paper",
+          "at": 30,
+          "gain": 0.4
+        }
+      ],
+      "exit": {
+        "type": "end"
+      }
+    },
+    {
+      "sceneKey": "RAIN",
+      "clipKey": "RAIN",
+      "template": "quantity-flow",
+      "sceneStartFrame": 0,
+      "frameCount": 164,
+      "cues": {
+        "rain": 15,
+        "stop": 124
+      },
+      "copy": {
+        "title": "箱满以后，水去了哪里？",
+        "context": "空箱开始　·　不计蒸发和渗漏",
+        "tank": "水箱留存",
+        "tray": "溢流收集",
+        "supply": "累计来水",
+        "limit": "水箱容量"
+      },
+      "data": {
+        "incoming": 12,
+        "capacity": 8
+      },
+      "exit": {
+        "type": "end"
+      }
+    },
+    {
+      "sceneKey": "SOIL",
+      "clipKey": "SOIL",
+      "template": "system-section",
+      "sceneStartFrame": 0,
+      "frameCount": 154,
+      "cues": {
+        "open": 13,
+        "inspect": 53,
+        "close": 102,
+        "settle": 137
+      },
+      "copy": {
+        "title": "一小块屋顶花园",
+        "context": "从表面到排水层",
+        "layers": [
+          "植被层 · 覆盖表面",
+          "基质层 · 容纳根系",
+          "排水层 · 导出余水"
+        ],
+        "caption": "结构示意，层厚与间距未按比例绘制。"
+      },
+      "exit": {
+        "type": "end"
+      }
+    },
+    {
+      "sceneKey": "ODDS",
+      "clipKey": "ODDS",
+      "template": "board-proof",
+      "sceneStartFrame": 0,
+      "frameCount": 138,
+      "cues": {
+        "build": 18,
+        "finish": 100
+      },
+      "copy": {
+        "title": "正方形怎样长大一圈？",
+        "context": "逐圈数新添的方块"
+      },
+      "data": {
+        "side": 3
+      },
+      "exit": {
+        "type": "end"
+      }
+    },
+    {
+      "sceneKey": "QUEUE",
+      "clipKey": "QUEUE",
+      "template": "operation-focus",
+      "sceneStartFrame": 0,
+      "frameCount": 122,
+      "cues": {
+        "move": 13,
+        "press": 47,
+        "ack": 60
+      },
+      "copy": {
+        "title": "把冲突的订单留在队列里",
+        "context": "排版工作室　／　训练用界面",
+        "job": "P17　·　V3　·　800 份",
+        "before": "排队中",
+        "after": "已挂起",
+        "action": "挂起订单",
+        "receipt": "下一步　由当班负责人核对新稿签样。"
+      },
+      "exit": {
+        "type": "end"
+      }
+    },
+    {
+      "sceneKey": "READINGS",
+      "clipKey": "READINGS",
+      "template": "data-trend",
+      "sceneStartFrame": 0,
+      "frameCount": 152,
+      "cues": {
+        "trace": 16,
+        "last": 92,
+        "inspect": 105
+      },
+      "copy": {
+        "title": "读数何时由上升转为下降？",
+        "context": "收集槽水量　／　升",
+        "unit": "L",
+        "periods": [
+          "08时",
+          "09时",
+          "10时",
+          "11时",
+          "12时"
+        ],
+        "source": "课堂虚构记录 · 每小时读取一次，折线连接相邻观测。"
+      },
+      "data": {
+        "axisMax": 16,
+        "values": [
+          3,
+          7,
+          12,
+          8,
+          6
+        ],
+        "focusIndex": 2
+      },
+      "exit": {
+        "type": "end"
+      }
+    }
+  ]
+}

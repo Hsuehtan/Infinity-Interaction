@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import type { RuntimeProgram } from '@/app/_utils/graphRuntime';
 import type { CheckpointPolicy } from '@/shared/checkpoint-policy';
-import { maxCheckpointBytes, validateCheckpoint, type Checkpoint } from '@/shared/checkpoints';
+import type { PlaybackSnapshot } from '@/shared/publishing';
+import { maxCheckpointBytes, validateCheckpoint, upgradeCheckpoint, type Checkpoint } from '@/shared/checkpoints';
 
 export type PlayerPartition = {
   environment: 'preview' | 'published' | 'offline';
@@ -9,7 +10,7 @@ export type PlayerPartition = {
   versionId: string;
   player: string;
 };
-export type SaveContext = { scope: PlayerPartition; program: RuntimeProgram; policy: CheckpointPolicy };
+export type SaveContext = { original?:PlaybackSnapshot; scope: PlayerPartition; program: RuntimeProgram; policy: CheckpointPolicy };
 const itemSchema = z
   .object({
     format: z.literal(1),
@@ -113,6 +114,11 @@ export async function readSlot(context: SaveContext): Promise<Slot> {
   if (!Number.isSafeInteger(row.sequence) || row.sequence < 0 || !z.uuid().safeParse(row.generation).success)
     return { ...base, problem: 'corrupt' };
   if (row.sequence === 0 && !row.current && !row.backup) return base;
+  const source=context.original;
+  const originalDigest=source?.checkpoints && scope.environment!=='preview'
+    ? await sha(JSON.stringify([key,{nodes:source.graph.nodes,edges:source.graph.edges},source.achievements,source.checkpoints]))
+    : undefined;
+  let incompatible=false;
   for (const candidate of [row.current, row.backup]) {
     if (!candidate) continue;
     try {
@@ -125,13 +131,15 @@ export async function readSlot(context: SaveContext): Promise<Slot> {
       const backup = candidate === row.backup;
       if (
         item.scope !== key ||
-        item.digest !== digest ||
+        (item.digest !== digest && item.digest !== originalDigest) ||
         item.runId !== row.generation ||
         item.sequence > row.sequence ||
         (!backup && item.sequence !== row.sequence)
       )
         continue;
-      const point = validateCheckpoint(program, policy, item.point);
+      const old=source && item.digest!==digest;
+      if(old)incompatible=true;
+      const point = old ? upgradeCheckpoint(source,program,policy,item.point) : validateCheckpoint(program, policy, item.point);
       return {
         ...base,
         item: { ...item, point },
@@ -142,7 +150,7 @@ export async function readSlot(context: SaveContext): Promise<Slot> {
       /* Try the previous committed copy. */
     }
   }
-  return { ...base, problem: 'corrupt' };
+  return { ...base, problem: incompatible?'unsupported':'corrupt' };
 }
 function compare(previous: Slot, row?: Row) {
   if ((row?.generation ?? '') !== previous.generation || (row?.sequence ?? 0) !== previous.sequence)

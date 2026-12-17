@@ -48,7 +48,18 @@ export function achievementReferences(system:AchievementSystem,graph:OpenFMVGrap
   const uses:Array<{label:string;nodeId?:string;clipId?:string;componentId?:string;trackId?:string;startTime?:number;duration?:number;rect?:{x:number;y:number;width:number;height:number}}>=[];
   if(kind==='definition')for(const component of system.components)if(componentAchievementIds(component).includes(id))uses.push({label:`组件 · ${component.name}`,componentId:component.id});
   for(const node of graph.nodes)for(const track of node.data.timeline?.tracks??[])for(const clip of track.clips){
-    if(kind==='component'?clip.type==='achievement'&&clip.componentId===id:[...((clip.type==='button'?clip.activity?.effects:[])??[]),...((clip.type==='button'?clip.achievementActions?.success:[])??[]),...((clip.type==='button'?clip.achievementActions?.timeout:[])??[])].some(effect=>effect.achievementId===id))uses.push({label:`${node.data.title||node.id} · ${(clip.type==='achievement'?system.components.find(component=>component.id===clip.componentId)?.name:clip.type==='button'?clip.label:clip.name)||clip.id}`,nodeId:node.id,clipId:clip.id,trackId:track.id,startTime:clip.startTime,duration:clip.duration,...(clip.type==='achievement'||clip.type==='button'?{rect:clip.rect}:{})});
+    if(kind==='component'?clip.type==='achievement'&&clip.componentId===id:[...(clip.type==='button'?interactionEffects(clip.activity):[]),...((clip.type==='button'?clip.achievementActions?.success:[])??[]),...((clip.type==='button'?clip.achievementActions?.timeout:[])??[])].some(effect=>effect.achievementId===id))uses.push({label:`${node.data.title||node.id} · ${(clip.type==='achievement'?system.components.find(component=>component.id===clip.componentId)?.name:clip.type==='button'?clip.label:clip.name)||clip.id}`,nodeId:node.id,clipId:clip.id,trackId:track.id,startTime:clip.startTime,duration:clip.duration,...(clip.type==='achievement'||clip.type==='button'?{rect:clip.rect}:{})});
   }
   return uses;
+}
+
+export function interactionEffects(a?: import('./activity').Activity): AchievementEffect[] {
+ if (!a) return [];
+ const effects = [...(a.effects ?? [])];
+ if(a.version===1) {
+   for(const t of a.targets)for(const o of t.options??[])effects.push(...(o.effects??[]));
+ } else if(a.kind==='native'){
+   for(const t of a.targets)effects.push(...(t.effects??[]));
+ }
+ return effects;
 }

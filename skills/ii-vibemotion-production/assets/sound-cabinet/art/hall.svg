@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 960" width="540" height="960">
+  <defs>
+    <linearGradient id="wall" x2=".8" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#223a39"/><stop offset=".45" stop-color="#142c2d"/><stop offset="1" stop-color="#091d22"/>
+    </linearGradient>
+    <radialGradient id="window"><stop stop-color="#ecd2a1"/><stop offset=".44" stop-color="#acb8a1"/><stop offset="1" stop-color="#587974"/></radialGradient>
+    <linearGradient id="stone" x2="0" y2="1"><stop stop-color="#47605a"/><stop offset="1" stop-color="#172d30"/></linearGradient>
+    <linearGradient id="floor" x1=".3" y1="0" x2=".7" y2="1"><stop stop-color="#53615a"/><stop offset=".35" stop-color="#304743"/><stop offset="1" stop-color="#172a2a"/></linearGradient>
+    <linearGradient id="beam" x1=".1" y1="0" x2=".86" y2=".9"><stop stop-color="#d6d5ab" stop-opacity=".22"/><stop offset="1" stop-color="#afcdb6" stop-opacity="0"/></linearGradient>
+    <pattern id="seams" width="96" height="48" patternUnits="userSpaceOnUse"><path d="M0 0H96M0 24H96M17 0V24M65 24V48" fill="none" stroke="#91a89a" opacity=".11"/></pattern>
+    <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".62" fill="#122328" opacity=".23"/></pattern>
+    <clipPath id="arched"><path d="M-52 349V167a108 108 0 0 1 216 0v182z"/></clipPath>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h540v960H0z"/><path fill="url(#seams)" d="M0 0h540v624H0z"/>
+  <g fill="none" stroke="#6c8275" opacity=".53">
+    <path d="M-84 369V165a140 140 0 0 1 280 0v204" stroke-width="9"/><path d="M-71 367V165a127 127 0 0 1 254 0v202" stroke-width="2"/>
+    <path d="M-63 364V165a119 119 0 0 1 238 0v199" stroke-width="5"/>
+  </g>
+  <g clip-path="url(#arched)">
+    <path d="M-53 40h220v313H-53z" fill="url(#window)"/>
+    <g fill="#8b9782"><path d="m-40 272 31-37 16 18 21-49 18 21 30-63 39 72 27-17 51 43v125H-40z"/></g>
+    <path d="M-20 332c40-61 66-46 101-65s51-10 99-38v130H-20z" fill="#647e70"/>
+    <g fill="none" stroke="#334c48" stroke-width="5"><path d="M-40 171H167M-40 259H167M22 139v220m67-221v221m-33-190L-14 88m70 81 65-89m-65 88V48"/></g>
+    <g stroke="#d5d3af" stroke-width="1" opacity=".6"><path d="M25 172v175m67-175v175M-20 263h183"/></g>
+  </g>
+  <path d="M0 350h177l13 10v8H0z" fill="#748174"/><path d="M0 368h191l-6 7H0z" fill="#101e22"/>
+  <path d="m0 344 161-126 367 416-287 70z" fill="url(#beam)"/>
+  <g fill="none" stroke="#758a7a" opacity=".46"><path d="M299 487V218a70 70 0 0 1 140 0v269m-125 0V220a55 55 0 0 1 110 0v267"/><path d="M323 487V221a46 46 0 0 1 92 0v266" stroke-width="4"/></g>
+  <path d="M332 511V226a37 37 0 0 1 74 0v285z" fill="#12272a"/>
+  <path d="M0 591h540v24H0z" fill="url(#stone)"/><path d="M0 615h540v345H0z" fill="url(#floor)"/>
+  <g stroke="#132827" stroke-width="2" fill="none"><path d="m253 615-490 345m520-345L22 960m295-345L230 960m121-345 91 345m-63-345 310 345"/><path d="M0 648h540M0 693h540M0 758h540M0 852h540"/></g>
+  <g stroke="#a6ad8d" opacity=".26"><path d="M0 650h540M0 695h540M0 760h540M0 854h540"/></g>
+  <path d="m324 618 216-72v14l-216 78z" fill="#293d3b"/><path d="m324 638 216-78v8l-216 80z" fill="#607368"/>
+  <g stroke="#b8ac7e" fill="none" stroke-linecap="round">
+    <path d="m321 590 219-94" stroke-width="5"/><path d="m321 587 219-94" stroke="#e1cc9b"/>
+    <g stroke-width="3"><path d="M329 586v48m28-60v50m31-64v53m34-68v56m39-73v60m43-79v63"/></g>
+  </g>
+  <path fill="url(#dots)" d="M0 0h540v960H0z"/>
+</svg>

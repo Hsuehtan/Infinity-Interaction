@@ -88,7 +88,7 @@ describe('graphRuntime', () => {
       { id: 'button-edge', source: 'timeline', sourceHandle: outputId, target: 'end' },
     ] as AppEdge[];
 
-    expect(outputId).toBe('button:button-1:click');
+    expect(outputId).toBe('activity:button-1:click');
     expect(resolveOutputTargetNodeId(timelineNode, edges, outputId)).toBe('end');
     expect(resolveOutputTargetNodeId(timelineNode, edges, getTimelineClipOutputHandleId('missing'))).toBeNull();
   });
@@ -133,7 +133,7 @@ describe('graphRuntime', () => {
     const start = runtime.start();
     expect(start.effects).toContainEqual(expect.objectContaining({ type: 'timelineOverlay' }));
 
-    const finished = runtime.dispatch({ type: 'timeline.clip.triggered', clipId: 'button-1' });
+    const finished = runtime.dispatch({type:'temporal.input',action:'tap',targetId:'click',nodeId:'timeline',clipId:'button-1',visit:1,attempt:1,eventId:'tap',time:0});
     expect(finished.currentNodeId).toBe('end');
     expect(finished.history).toEqual(['timeline', 'end']);
   });
@@ -165,7 +165,7 @@ describe('graphRuntime', () => {
     expect(staleUpdate.currentNodeId).toBe('story');
     expect(staleUpdate.timelineTime).toBe(0);
 
-    const staleContinue = runtime.dispatch({ type: 'timeline.clip.triggered', nodeId: 'timeline-start', clipId: 'button-1' });
+    const staleContinue = runtime.dispatch({ type:'activity.action', action:'open', attempt:1, visit:1, eventId:'late', nodeId: 'timeline-start', clipId: 'button-1' });
     expect(staleContinue.currentNodeId).toBe('story');
     expect(staleContinue.timelineTime).toBe(0);
   });

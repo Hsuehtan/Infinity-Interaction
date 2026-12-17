@@ -24,7 +24,7 @@ import {GET as projectGET} from '../../app/api/projects/[[...parts]]/route';
 import {deleteMedia,putMedia} from '../../server/storage';
 import {listAssets,updateAsset} from '../../server/assets';
 import {probeMedia} from '../../server/media-probe';
-import {createInteractionTemplate} from '../../app/_features/node-timeline/interaction-templates';
+import {modernTemplate} from '../fixtures/modern-interactions';
 import type {ProviderRequester,VideoProvider,VideoGenerationInput} from '../../server/generation/provider';
 
 let admin:Actor,owner:Actor,projectId:string,connectionId:string,readyJobId:string,adminCookie:string,ownerCookie:string;
@@ -689,9 +689,9 @@ describe('durable generation submission',()=>{
     const project=await getProject(owner,projectId),scene=project.graph.nodes.find(node=>node.data.title==='采用目标')!;
     const timeline=structuredClone(scene.data.timeline!),video=timeline.tracks.flatMap(track=>track.clips).find(clip=>clip.type==='video')!;
     const interactionTrack=timeline.tracks.find(track=>track.type==='interaction')!;
-    const affected=createInteractionTemplate('region',video.startTime+0.2,timeline.duration)[0];
-    const unrelated=createInteractionTemplate('region',video.startTime+video.duration+5,timeline.duration)[0];
-    const choice=createInteractionTemplate('choice',video.startTime+0.5,timeline.duration)[0];
+    const affected=modernTemplate('region',video.startTime+0.2,timeline.duration)[0];
+    const unrelated=modernTemplate('region',video.startTime+video.duration+5,timeline.duration)[0];
+    const choice=modernTemplate('choice',video.startTime+0.5,timeline.duration)[0];
     interactionTrack.clips.push(affected,unrelated,choice);
     const prepared=await executeCommand(owner,projectId,{commandId:randomUUID(),baseRevision:project.revision,action:'edit',operations:[{type:'timeline.replace',id:scene.id,timeline}]});
     const savedTimeline=prepared.graph.nodes.find(node=>node.id===scene.id)!.data.timeline!;

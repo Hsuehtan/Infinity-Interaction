@@ -1,0 +1,536 @@
+{
+  "graph": {
+    "edges": [
+      {
+        "id": "949f8c1a-c3cc-41fa-9617-9e3cc1289856",
+        "source": "letter",
+        "target": "stamp",
+        "sourceHandle": "activity:190d6d81-97cc-4e24-8bb0-e53849049c30:go0"
+      },
+      {
+        "id": "5fe31d4b-a720-4216-8b31-20553416875b",
+        "source": "stamp",
+        "target": "ticket",
+        "sourceHandle": "activity:86a0a98f-c568-4cac-b5fa-600c6a50ae4b:go0"
+      },
+      {
+        "id": "60b0517a-ff3b-4af9-9c18-5dd4e30bf373",
+        "source": "ticket",
+        "target": "sent",
+        "sourceHandle": "activity:1f7ed97f-dcfb-436c-a4aa-0619a32d7d09:go0"
+      }
+    ],
+    "nodes": [
+      {
+        "id": "letter",
+        "data": {
+          "type": "start",
+          "title": "填写明信片",
+          "timeline": {
+            "tracks": [
+              {
+                "id": "letter-base",
+                "name": "Media",
+                "type": "media",
+                "clips": [
+                  {
+                    "id": "letter-still",
+                    "fit": "contain",
+                    "src": "/api/published/9e52ddfc-4e19-4247-bef2-4a2165371671/assets/da55b291-bbc4-4885-94f1-7ddfb502f030",
+                    "type": "image",
+                    "assetId": "da55b291-bbc4-4885-94f1-7ddfb502f030",
+                    "enabled": true,
+                    "opacity": 1,
+                    "duration": 8,
+                    "rotation": 0,
+                    "startTime": 0
+                  }
+                ],
+                "muted": false,
+                "mediaRole": "main"
+              },
+              {
+                "id": "84558cba-9d31-4b0a-a724-de6bcdff0540",
+                "name": "Interaction",
+                "type": "interaction",
+                "clips": [
+                  {
+                    "id": "190d6d81-97cc-4e24-8bb0-e53849049c30",
+                    "rect": {
+                      "x": 0,
+                      "y": 0,
+                      "width": 1,
+                      "height": 1
+                    },
+                    "type": "button",
+                    "label": "填写收件人并贴邮票",
+                    "enabled": true,
+                    "opacity": 1,
+                    "activity": {
+                      "exits": [
+                        {
+                          "id": "go0",
+                          "name": "继续"
+                        }
+                      ],
+                      "record": "letter",
+                      "effects": [
+                        {
+                          "formula": "X+1",
+                          "achievementId": "done"
+                        }
+                      ],
+                      "targets": [
+                        {
+                          "id": "recipient",
+                          "hint": "请填昵称",
+                          "kind": "text",
+                          "name": "收件人",
+                          "rect": {
+                            "x": 0.11481481481481481,
+                            "y": 0.353125,
+                            "width": 0.7703703703703704,
+                            "height": 0.1375
+                          },
+                          "style": {
+                            "normal": {
+                              "fill": "#fffaf0",
+                              "color": "#153f40",
+                              "radius": 6,
+                              "stroke": "#155351",
+                              "opacity": 1,
+                              "fontSize": 16,
+                              "strokeWidth": 0
+                            }
+                          },
+                          "feedback": "",
+                          "required": true,
+                          "errorHint": "先写下收件人",
+                          "maxLength": 12
+                        },
+                        {
+                          "id": "stamp",
+                          "max": 1,
+                          "drop": {
+                            "x": 0.5777777777777777,
+                            "y": 0.553125,
+                            "width": 0.2962962962962963,
+                            "height": 0.13541666666666666
+                          },
+                          "kind": "place",
+                          "name": "邮票",
+                          "rect": {
+                            "x": 0.1037037037037037,
+                            "y": 0.553125,
+                            "width": 0.2962962962962963,
+                            "height": 0.13541666666666666
+                          },
+                          "media": "image",
+                          "style": {
+                            "normal": {
+                              "fill": "#fff9e9",
+                              "opacity": 0,
+                              "showLabel": false,
+                              "strokeWidth": 0
+                            }
+                          },
+                          "assetId": "37f595be-67a2-46bb-9400-2149b9da9ca6",
+                          "feedback": "邮票已贴好",
+                          "required": true,
+                          "errorHint": "请把邮票贴进虚线框"
+                        }
+                      ],
+                      "version": 1,
+                      "milestone": "first",
+                      "completion": "submit",
+                      "submitLabel": "去盖邮戳",
+                      "submitStyle": {
+                        "normal": {
+                          "fill": "#9e3e2e",
+                          "color": "#fff9e9",
+                          "radius": 7,
+                          "stroke": "#9e3e2e",
+                          "opacity": 1,
+                          "fontSize": 16,
+                          "strokeWidth": 0
+                        },
+                        "pressed": {
+                          "fill": "#743123"
+                        }
+                      }
+                    },
+                    "duration": 2,
+                    "rotation": 0,
+                    "startTime": 0,
+                    "pauseOnShow": true
+                  }
+                ],
+                "muted": false
+              }
+            ],
+            "version": 2,
+            "duration": 8,
+            "bookmarks": []
+          }
+        },
+        "type": "start",
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": "stamp",
+        "data": {
+          "type": "scene",
+          "title": "盖邮戳",
+          "timeline": {
+            "tracks": [
+              {
+                "id": "stamp-base",
+                "name": "Media",
+                "type": "media",
+                "clips": [
+                  {
+                    "id": "stamp-still",
+                    "fit": "contain",
+                    "src": "/api/published/9e52ddfc-4e19-4247-bef2-4a2165371671/assets/a3cebed9-fb56-411f-b414-ca3cfa365ded",
+                    "type": "image",
+                    "assetId": "a3cebed9-fb56-411f-b414-ca3cfa365ded",
+                    "enabled": true,
+                    "opacity": 1,
+                    "duration": 8,
+                    "rotation": 0,
+                    "startTime": 0
+                  }
+                ],
+                "muted": false,
+                "mediaRole": "main"
+              },
+              {
+                "id": "18cdfade-344e-4332-aca6-850901b6cf29",
+                "name": "Interaction",
+                "type": "interaction",
+                "clips": [
+                  {
+                    "id": "86a0a98f-c568-4cac-b5fa-600c6a50ae4b",
+                    "rect": {
+                      "x": 0,
+                      "y": 0,
+                      "width": 1,
+                      "height": 1
+                    },
+                    "type": "button",
+                    "label": "盖邮戳",
+                    "enabled": true,
+                    "opacity": 1,
+                    "activity": {
+                      "exits": [
+                        {
+                          "id": "go0",
+                          "name": "继续"
+                        }
+                      ],
+                      "record": "stamp",
+                      "targets": [
+                        {
+                          "id": "boat",
+                          "hit": {
+                            "type": "ellipse"
+                          },
+                          "kind": "step",
+                          "name": "帆船",
+                          "rect": {
+                            "x": 0.07407407407407407,
+                            "y": 0.4114583333333333,
+                            "width": 0.25925925925925924,
+                            "height": 0.14583333333333334
+                          },
+                          "style": {
+                            "done": {
+                              "fill": "#efbd78",
+                              "color": "#572514",
+                              "radius": 8,
+                              "stroke": "#a64529",
+                              "opacity": 0.47,
+                              "fontSize": 15,
+                              "strokeWidth": 3
+                            }
+                          },
+                          "feedback": "帆船已盖好",
+                          "errorHint": "日出已盖好，接着盖帆船"
+                        },
+                        {
+                          "id": "sun",
+                          "hit": {
+                            "type": "ellipse"
+                          },
+                          "kind": "step",
+                          "name": "日出",
+                          "rect": {
+                            "x": 0.37037037037037035,
+                            "y": 0.4114583333333333,
+                            "width": 0.25925925925925924,
+                            "height": 0.14583333333333334
+                          },
+                          "style": {
+                            "done": {
+                              "fill": "#efbd78",
+                              "color": "#572514",
+                              "radius": 8,
+                              "stroke": "#a64529",
+                              "opacity": 0.47,
+                              "fontSize": 15,
+                              "strokeWidth": 3
+                            }
+                          },
+                          "feedback": "日出已盖好",
+                          "errorHint": "先盖日出"
+                        },
+                        {
+                          "id": "tower",
+                          "hit": {
+                            "type": "ellipse"
+                          },
+                          "kind": "step",
+                          "name": "灯塔",
+                          "rect": {
+                            "x": 0.6666666666666666,
+                            "y": 0.4114583333333333,
+                            "width": 0.25925925925925924,
+                            "height": 0.14583333333333334
+                          },
+                          "style": {
+                            "done": {
+                              "fill": "#efbd78",
+                              "color": "#572514",
+                              "radius": 8,
+                              "stroke": "#a64529",
+                              "opacity": 0.47,
+                              "fontSize": 15,
+                              "strokeWidth": 3
+                            }
+                          },
+                          "feedback": "灯塔已盖好",
+                          "errorHint": "最后盖上灯塔"
+                        }
+                      ],
+                      "version": 1,
+                      "sequence": [
+                        "sun",
+                        "boat",
+                        "tower"
+                      ],
+                      "completion": "auto"
+                    },
+                    "duration": 2,
+                    "rotation": 0,
+                    "startTime": 0,
+                    "pauseOnShow": true
+                  }
+                ],
+                "muted": false
+              }
+            ],
+            "version": 2,
+            "duration": 8,
+            "bookmarks": []
+          }
+        },
+        "type": "scene",
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": "ticket",
+        "data": {
+          "type": "scene",
+          "title": "寄件回执",
+          "timeline": {
+            "tracks": [
+              {
+                "id": "ticket-base",
+                "name": "Media",
+                "type": "media",
+                "clips": [
+                  {
+                    "id": "ticket-still",
+                    "fit": "contain",
+                    "src": "/api/published/9e52ddfc-4e19-4247-bef2-4a2165371671/assets/acc8b0c7-28dd-40bc-bc2a-c5739d143130",
+                    "type": "image",
+                    "assetId": "acc8b0c7-28dd-40bc-bc2a-c5739d143130",
+                    "enabled": true,
+                    "opacity": 1,
+                    "duration": 8,
+                    "rotation": 0,
+                    "startTime": 0
+                  }
+                ],
+                "muted": false,
+                "mediaRole": "main"
+              },
+              {
+                "id": "b6ea9296-7d16-4b2b-a80e-22f926ba69b7",
+                "name": "Interaction",
+                "type": "interaction",
+                "clips": [
+                  {
+                    "id": "1f7ed97f-dcfb-436c-a4aa-0619a32d7d09",
+                    "rect": {
+                      "x": 0,
+                      "y": 0,
+                      "width": 1,
+                      "height": 1
+                    },
+                    "type": "button",
+                    "label": "核对收件人",
+                    "enabled": true,
+                    "opacity": 1,
+                    "activity": {
+                      "exits": [
+                        {
+                          "id": "go0",
+                          "name": "继续"
+                        }
+                      ],
+                      "record": "ticket",
+                      "targets": [
+                        {
+                          "id": "name",
+                          "kind": "display",
+                          "name": "收件人",
+                          "rect": {
+                            "x": 0.1111111111111111,
+                            "y": 0.3770833333333333,
+                            "width": 0.7777777777777778,
+                            "height": 0.13541666666666666
+                          },
+                          "style": {
+                            "normal": {
+                              "fill": "#fffaf0",
+                              "color": "#153f40",
+                              "radius": 6,
+                              "stroke": "#155351",
+                              "opacity": 1,
+                              "fontSize": 23,
+                              "showLabel": false,
+                              "strokeWidth": 0
+                            }
+                          },
+                          "source": {
+                            "empty": "未填写",
+                            "field": "recipient",
+                            "record": "letter"
+                          },
+                          "feedback": ""
+                        }
+                      ],
+                      "version": 1,
+                      "completion": "submit",
+                      "submitLabel": "收好回执",
+                      "submitStyle": {
+                        "normal": {
+                          "fill": "#9e3e2e",
+                          "color": "#fff9e9",
+                          "radius": 7,
+                          "stroke": "#9e3e2e",
+                          "opacity": 1,
+                          "fontSize": 16,
+                          "strokeWidth": 0
+                        },
+                        "pressed": {
+                          "fill": "#743123"
+                        }
+                      }
+                    },
+                    "duration": 2,
+                    "rotation": 0,
+                    "startTime": 0,
+                    "pauseOnShow": true
+                  }
+                ],
+                "muted": false
+              }
+            ],
+            "version": 2,
+            "duration": 8,
+            "bookmarks": []
+          }
+        },
+        "type": "scene",
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": "sent",
+        "data": {
+          "type": "end",
+          "title": "信件已送出",
+          "timeline": {
+            "tracks": [
+              {
+                "id": "sent-base",
+                "name": "Media",
+                "type": "media",
+                "clips": [
+                  {
+                    "id": "sent-still",
+                    "fit": "contain",
+                    "src": "/api/published/9e52ddfc-4e19-4247-bef2-4a2165371671/assets/434bb089-064f-49ab-b117-3133df8beb2c",
+                    "type": "image",
+                    "assetId": "434bb089-064f-49ab-b117-3133df8beb2c",
+                    "enabled": true,
+                    "opacity": 1,
+                    "duration": 8,
+                    "rotation": 0,
+                    "startTime": 0
+                  }
+                ],
+                "muted": false,
+                "mediaRole": "main"
+              }
+            ],
+            "version": 2,
+            "duration": 8,
+            "bookmarks": []
+          }
+        },
+        "type": "end",
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    ]
+  },
+  "ratio": "9:16",
+  "title": "海岸邮局",
+  "language": "zh-CN",
+  "playerFiles": {
+    "player.js": "b4075561ff761a069fc24c25ff6b8856b74ff51af12adab771b8f44640093958",
+    "player.css": "8e02ec8ad898fdc8ee6cb41eafb0c771fafa25d94e3862d8f784d23116740c2e"
+  },
+  "achievements": {
+    "version": 1,
+    "assetUrls": {
+      "37f595be-67a2-46bb-9400-2149b9da9ca6": "/api/published/9e52ddfc-4e19-4247-bef2-4a2165371671/assets/37f595be-67a2-46bb-9400-2149b9da9ca6"
+    },
+    "components": [],
+    "definitions": [
+      {
+        "id": "done",
+        "max": 5,
+        "min": 0,
+        "name": "首次完成",
+        "target": 1,
+        "initial": 0,
+        "description": "海岸邮局"
+      }
+    ]
+  },
+  "schemaVersion": 4
+}

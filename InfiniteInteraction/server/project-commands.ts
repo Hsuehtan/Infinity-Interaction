@@ -13,7 +13,7 @@ function getNode(doc: ProjectDocument, id: string) {
   requireCondition(node, 409, 'TARGET_MISSING', '目标场景已删除，请重新选择。');
   return node;
 }
-export function validateTimeline(value: unknown): asserts value is NodeTimeline {
+export function validateTimeline(value: unknown, importing=false): asserts value is NodeTimeline {
   const timeline = value as NodeTimeline;
   requireCondition(timeline?.version === 2 && Array.isArray(timeline.tracks) && timeline.tracks.length <= 100, 400, 'INVALID_TIMELINE', '时间线格式不正确。');
   requireCondition(Number.isFinite(timeline.duration) && timeline.duration >= 0 && timeline.duration <= 86400, 400, 'INVALID_TIMELINE', '场景时长超出范围。');
@@ -28,6 +28,7 @@ export function validateTimeline(value: unknown): asserts value is NodeTimeline 
       if (clip.type === 'achievement') {
         requireCondition(typeof clip.componentId === 'string' && clip.rect && ['x','y','width','height'].every(key=>Number.isFinite(clip.rect[key as keyof typeof clip.rect])),400,'INVALID_COMPONENT_CLIP','成就组件片段无效。');
       } else if (clip.type === 'button') {
+        requireCondition(importing || (clip.activity && !('preset' in clip.activity) && !clip.mode && !clip.template && !clip.choiceGroupId && !clip.qte),400,'INVALID_ACTIVITY','请使用新版互动并刷新工程。');
         if(clip.activity!==undefined){
           const parsed=activitySchema.safeParse(clip.activity);
           requireCondition(parsed.success,400,'INVALID_ACTIVITY',parsed.success?'':clip.id+' · '+parsed.error.issues[0].path.join('.')+' '+parsed.error.issues[0].message);

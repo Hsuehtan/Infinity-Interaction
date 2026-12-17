@@ -40,6 +40,10 @@ const buttonTimeline = (): NodeTimeline => ({
           id: 'button-1',
           type: 'button',
           label: 'Choice',
+          activity:{version:2,kind:'native',record:'choice',mode:'playing',completion:{any:true},
+            targets:[{id:'tap',name:'Choice',kind:'inspect',feedback:'',action:'tap',rect:{x:.4,y:.7,width:.2,height:.1}}],
+            exits:[{id:'click',name:'Choice success'}],timeout:{id:'timeout',name:'Choice fail'}},
+
           startTime: 0,
           duration: 4,
           rect: { x: 0.4, y: 0.7, width: 0.2, height: 0.1 },
@@ -187,10 +191,7 @@ describe('ProjectSession', () => {
     const timeline = buttonTimeline();
     const clip = timeline.tracks[0].clips[0];
     if (clip.type !== 'button') throw new Error('Expected button clip');
-    timeline.tracks[0].clips[0] = {
-      ...clip,
-      mode: 'qte',
-    };
+
     const nodeWithQte = {
       ...startNode,
       data: {

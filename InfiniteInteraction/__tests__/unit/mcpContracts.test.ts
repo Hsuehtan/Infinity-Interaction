@@ -24,7 +24,7 @@ describe('MCP v1 contracts',()=>{
   it('keeps simulation events and interaction preview inputs strict',()=>{
     const projectId='11111111-1111-4111-8111-111111111111';
     expect(mcpInputSchemas.mcp_simulate_playthrough.safeParse({projectId,expectedRevision:0,steps:[{type:'advance',sceneId:'scene-1',toTime:1,unexpected:true}]}).success).toBe(false);
-    expect(mcpInputSchemas.mcp_simulate_playthrough.safeParse({projectId,expectedRevision:0,steps:[{type:'resolve_interaction',sceneId:'scene-1',interactionId:'button-1',outcome:'success',atTime:1}]}).success).toBe(true);
+    expect(mcpInputSchemas.mcp_simulate_playthrough.safeParse({projectId,expectedRevision:0,steps:[{type:'resolve_interaction',sceneId:'scene-1',interactionId:'button-1',outcome:'success',atTime:1}]}).success).toBe(false);
     expect(mcpInputSchemas.mcp_get_preview.safeParse({projectId,expectedRevision:0,interactionId:'button-1'}).success).toBe(false);
     expect(mcpInputSchemas.mcp_get_preview.safeParse({projectId,expectedRevision:0,sceneId:'scene-1',interactionId:'button-1'}).success).toBe(true);
   });

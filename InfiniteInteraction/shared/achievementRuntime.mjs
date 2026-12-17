@@ -60,23 +60,25 @@ export function initialAchievementState(system) {
   }
   return { values, achieved, settled, diagnostics };
 }
-/** An entire result group commits together, using values from before the event. */
+/** Commit atomically. Apply the clip first, then each selected option in target order. */
 export function settleAchievementEvent(system, current, effects, eventKey, evaluate = evaluateAchievementFormula) {
   const state = current ?? initialAchievementState(system);
   if (state.settled[eventKey]) return state;
   const next = { ...state, values: { ...state.values }, achieved: { ...state.achieved }, settled: { ...state.settled, [eventKey]: true } };
   try {
+    for (const batch of Array.isArray(effects?.[0]) ? effects : [effects ?? []]) {
     const seen = new Set();
-    for (const effect of effects ?? []) {
+    for (const effect of batch) {
       if (seen.has(effect.achievementId)) throw new Error('同一事件不能重复修改同一成就。');
       seen.add(effect.achievementId);
       const definition = system?.definitions?.find(item => item.id === effect.achievementId);
       if (!definition) throw new Error('成就引用已失效。');
-      const result = evaluate(effect.formula, state.values[definition.id] ?? definition.initial);
+      const result = evaluate(effect.formula, next.values[definition.id] ?? definition.initial);
       const bounded = Math.max(definition.min, Math.min(definition.max, result));
       const value = Math.sign(bounded) * Math.round(Math.abs(bounded) * 10000) / 10000;
       next.values[definition.id] = value;
       if (value >= definition.target) next.achieved[definition.id] = true;
+    }
     }
     return next;
   } catch (error) {

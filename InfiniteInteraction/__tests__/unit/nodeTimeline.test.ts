@@ -1,3 +1,5 @@
+import {normalizeButtonStyleConfig} from '../../app/_features/node-timeline/button-style';
+import {createInteractionClip} from '../fixtures/legacy-templates';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AppEdge, AppNode, NodeTimeline, OpenFMVGraph } from '@/app/_types';
@@ -7,7 +9,7 @@ import {
   buildPreviewSnapTargets,
   buildTimelineSnapPoints,
   clampTimelineZoom,
-  createInteractionClip,
+
   createTimelineKeyframeClipboardItems,
   createMediaClip,
   deleteTimelineClips,
@@ -28,7 +30,6 @@ import {
   getNodeTimelineTrackHeight,
   getTimelineClipLabel,
   getTimelineEdgeScroll,
-  getTimelineQteDisplayName,
   getTimelineRulerTicks,
   getTimelineSplitTargetClipIds,
   insertTimelineClip,
@@ -110,7 +111,7 @@ describe('NodeTimeline v2', () => {
   it('preserves intentionally empty QTE display names', () => {
     const qteClip = { ...createInteractionClip('button', 1, 8), mode: 'qte' as const, label: '', name: '' };
 
-    expect(getTimelineQteDisplayName(qteClip)).toBe('');
+    expect(getTimelineClipLabel(qteClip)).toBe('');
     expect(getTimelineClipLabel(qteClip)).not.toContain('QTE');
   });
 
@@ -142,7 +143,8 @@ describe('NodeTimeline v2', () => {
     } as unknown as NodeTimeline);
 
     const clip = getInteractionTimelineClips(timeline)[0];
-    expect(clip?.qte?.showCueLabel).toBe(false);
+    expect(clip?.activity).toMatchObject({version:2,targets:[{key:'Space',showCueLabel:false}]});
+    expect(clip).not.toHaveProperty('qte');
   });
 
   it('normalizes QTE button clips while keeping old buttons compatible', () => {
@@ -189,13 +191,26 @@ describe('NodeTimeline v2', () => {
     expect(clips[0]?.qte).toBeUndefined();
     expect(clips[1]).toMatchObject({
       id: 'space-qte',
-      mode: 'qte',
       pauseOnShow: true,
-      qte: { input: 'space', keyLabel: 'Space', showCountdown: true },
+      activity: {version:2,mode:'paused',targets:[{key:'Space',keyLabel:'Space',showCountdown:true}]},
     });
   });
 
   it('normalizes button style fields without requiring legacy clips to define style', () => {
+    const sourceStyle = {
+      preset: 'glass',
+      shape: 'hexagon',
+      fillColor: '22c55e',
+      textColor: '#fff',
+      borderColor: 'not-a-color',
+      fillOpacity: 2,
+      borderOpacity: -1,
+      borderWidth: 9,
+      shadow: 'strong',
+      backgroundImageAssetId: 'background-asset',
+      backgroundImageSrc: 'assets/button-background.png',
+      backgroundImageFit: 'contain',
+    };
     const timeline = ensureNodeTimeline({
       version: 2,
       duration: 8,
@@ -215,20 +230,7 @@ describe('NodeTimeline v2', () => {
               label: 'Styled',
               rect: { x: 0.1, y: 0.2, width: 0.3, height: 0.1 },
               pauseOnShow: false,
-              style: {
-                preset: 'glass',
-                shape: 'hexagon',
-                fillColor: '22c55e',
-                textColor: '#fff',
-                borderColor: 'not-a-color',
-                fillOpacity: 2,
-                borderOpacity: -1,
-                borderWidth: 9,
-                shadow: 'strong',
-                backgroundImageAssetId: 'background-asset',
-                backgroundImageSrc: 'assets/button-background.png',
-                backgroundImageFit: 'contain',
-              },
+              style: sourceStyle,
             },
             {
               id: 'old-button',
@@ -246,7 +248,12 @@ describe('NodeTimeline v2', () => {
     } as unknown as NodeTimeline);
 
     const [styledButton, oldButton] = getInteractionTimelineClips(timeline);
-    expect(styledButton?.style).toEqual({
+    expect(styledButton?.activity).toMatchObject({version:2,targets:[{
+      hit:{type:'polygon'},backgroundImageAssetId:'background-asset',
+      style:{normal:{fill:'#22c55e',opacity:1,color:'#ffffff',stroke:'#fed7aa',strokeWidth:0}},
+    }]});
+    expect(styledButton).not.toHaveProperty('style');
+    expect(normalizeButtonStyleConfig(sourceStyle, 'normal')).toEqual({
       preset: 'glass',
       shape: 'hexagon',
       fillColor: '#22c55e',
@@ -1983,7 +1990,7 @@ describe('NodeTimeline v2', () => {
     expect(start.effects).toContainEqual(expect.objectContaining({ type: 'timelineOverlay', clips: [expect.objectContaining({ id: buttonClip.id, opacity: 0.5, rotation: -12 })] }));
 
     runtime.dispatch({ type: 'timeline.time.update', time: 1.25 });
-    const next = runtime.dispatch({ type: 'timeline.clip.triggered', clipId: buttonClip.id });
+    const next = runtime.dispatch({type:'temporal.input',action:'tap',targetId:'click',nodeId:'start',clipId:buttonClip.id,visit:1,attempt:1,eventId:'tap',time:1.25});
     expect(next.currentNodeId).toBe('next');
     expect(next.history).toEqual(['start', 'next']);
   });
@@ -2135,7 +2142,7 @@ describe('NodeTimeline v2', () => {
     expect(timed.timelineTime).toBe(1.25);
     expect(timed.effects).toContainEqual(expect.objectContaining({ type: 'timelineOverlay', clips: [expect.objectContaining({ id: buttonClip.id })] }));
 
-    const next = runtime.dispatch({ type: 'timeline.clip.triggered', clipId: buttonClip.id });
+    const next = runtime.dispatch({type:'temporal.input',action:'tap',targetId:'click',nodeId:'start',clipId:buttonClip.id,visit:1,attempt:1,eventId:'tap',time:1.25});
     expect(next.currentNodeId).toBe('next');
     expect(next.timelineTime).toBe(0);
   });
@@ -2173,25 +2180,27 @@ describe('NodeTimeline v2', () => {
 
     let runtime = createRuntime(graph, { entryNodeId: 'start' });
     runtime.start();
-    let early = runtime.dispatch({ type: 'timeline.clip.triggered', clipId: buttonClip.id });
+    let early = runtime.dispatch({type:'temporal.input',action:'tap',targetId:'click',nodeId:'start',clipId:buttonClip.id,visit:1,attempt:1,eventId:'tap',time:1.25});
     expect(early.currentNodeId).toBe('start');
     expect(early.timelineTime).toBe(0);
-    early = runtime.dispatch({ type: 'timeline.clip.timeout', clipId: buttonClip.id });
+    early = runtime.dispatch({type:'temporal.input',action:'tick',nodeId:'start',clipId:buttonClip.id,visit:1,attempt:1,eventId:'deadline',time:3});
     expect(early.currentNodeId).toBe('start');
 
     runtime = createRuntime(graph, { entryNodeId: 'start' });
     runtime.start();
     runtime.dispatch({ type: 'timeline.time.update', time: 1.25 });
-    const active = runtime.dispatch({ type: 'timeline.clip.triggered', clipId: buttonClip.id });
+    const active = runtime.dispatch({type:'temporal.input',action:'tap',targetId:'click',nodeId:'start',clipId:buttonClip.id,visit:1,attempt:1,eventId:'tap',time:1.25});
     expect(active.currentNodeId).toBe('next');
 
     runtime = createRuntime(graph, { entryNodeId: 'start' });
     runtime.start();
     runtime.dispatch({ type: 'timeline.time.update', time: 3.5 });
-    const lateTrigger = runtime.dispatch({ type: 'timeline.clip.triggered', clipId: buttonClip.id });
-    expect(lateTrigger.currentNodeId).toBe('start');
-    const timeout = runtime.dispatch({ type: 'timeline.clip.timeout', clipId: buttonClip.id });
-    expect(timeout.currentNodeId).toBe('start');
+    const lateTrigger = runtime.dispatch({type:'temporal.input',action:'tap',targetId:'click',nodeId:'start',clipId:buttonClip.id,visit:1,attempt:1,eventId:'tap',time:1.25});
+    expect(lateTrigger.currentNodeId).toBe('timeout');
+    expect(lateTrigger.history).toEqual(['start','timeout']);
+    const timeout = runtime.dispatch({type:'temporal.input',action:'tick',nodeId:'start',clipId:buttonClip.id,visit:1,attempt:1,eventId:'deadline',time:3});
+    expect(timeout.currentNodeId).toBe('timeout');
+    expect(timeout.history).toEqual(['start','timeout']);
   });
 
   it('allows QTE timeouts while the active clip is paused before its timeline end', () => {
@@ -2230,20 +2239,20 @@ describe('NodeTimeline v2', () => {
 
     let runtime = createRuntime(graph, { entryNodeId: 'start' });
     runtime.start();
-    const early = runtime.dispatch({ type: 'timeline.clip.timeout', clipId: qteClip.id });
+    const early = runtime.dispatch({type:'temporal.input',action:'tick',nodeId:'start',clipId:qteClip.id,visit:1,attempt:1,eventId:'deadline',time:3});
     expect(early.currentNodeId).toBe('start');
 
     runtime = createRuntime(graph, { entryNodeId: 'start' });
     runtime.start();
     runtime.dispatch({ type: 'timeline.time.update', time: 1 });
-    const timeout = runtime.dispatch({ type: 'timeline.clip.timeout', clipId: qteClip.id });
+    const timeout = runtime.dispatch({type:'temporal.input',action:'tick',nodeId:'start',clipId:qteClip.id,visit:1,attempt:1,eventId:'deadline',time:3});
     expect(timeout.currentNodeId).toBe('timeout');
     expect(timeout.timelineTime).toBe(0);
 
     runtime = createRuntime(graph, { entryNodeId: 'start' });
     runtime.start();
     runtime.dispatch({ type: 'timeline.time.update', time: 1.2 });
-    const success = runtime.dispatch({ type: 'timeline.clip.triggered', clipId: qteClip.id });
+    const success = runtime.dispatch({type:'temporal.input',action:'tap',targetId:'click',nodeId:'start',clipId:qteClip.id,visit:1,attempt:1,eventId:'tap',time:1.2,key:'Space'});
     expect(success.currentNodeId).toBe('success');
     expect(success.timelineTime).toBe(0);
   });
@@ -2270,7 +2279,7 @@ describe('NodeTimeline v2', () => {
 
     runtime.start();
     runtime.dispatch({ type: 'timeline.time.update', time: 1.25 });
-    const unchanged = runtime.dispatch({ type: 'timeline.clip.triggered', clipId: qteClip.id });
+    const unchanged = runtime.dispatch({type:'temporal.input',action:'tap',targetId:'click',nodeId:'start',clipId:qteClip.id,visit:1,attempt:1,eventId:'tap',time:1.2,key:'Space'});
 
     expect(unchanged.currentNodeId).toBe('start');
     expect(unchanged.timelineTime).toBe(1.25);

@@ -1,6 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {getButtonLabelStyle,getButtonCueStyle,normalizeButtonStyleConfig,resolveButtonStyleConfig} from '../../app/_features/node-timeline/button-style';
-import {interactionStylePatchSchema} from '../../shared/mcp-contracts';
+import {targetStyleSchema} from '../../shared/interaction-appearance';
+const interactionStylePatchSchema=targetStyleSchema.shape.normal.unwrap();
 
 describe('MCP interaction typography',()=>{
   it('retains configured typography and colors across normalization',()=>{
@@ -33,6 +34,6 @@ describe('MCP interaction typography',()=>{
     expect(getButtonLabelStyle({mode:'qte'})).toMatchObject({fontSize:12,fontWeight:700,lineHeight:1.25});
     expect(interactionStylePatchSchema.safeParse({backgroundImageSrc:'https://example.com/image.png'}).success).toBe(false);
     expect(interactionStylePatchSchema.safeParse({fontSize:500}).success).toBe(false);
-    expect(interactionStylePatchSchema.parse({fontSize:null,textWrap:null})).toEqual({fontSize:null,textWrap:null});
+    expect(targetStyleSchema.nullable().parse(null)).toBeNull();
   });
 });

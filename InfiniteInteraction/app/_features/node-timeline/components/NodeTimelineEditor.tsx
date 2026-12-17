@@ -1,21 +1,26 @@
 'use client';
+import {PanelsTopLeft, PanelLeftClose, Minimize2, Ellipsis, Layers3} from 'lucide-react';
+import {getActiveTimelineMediaClips} from '@/app/_utils/graphRuntime';
+import ActivityStage from '@/app/_components/player/ActivityStage';
+import {conflictingTracks,rehearse,reachedResult,TestSummary} from './SceneRehearsal';
+import './scene-workspace.css';
 import {ComponentLibrary} from './ComponentEditor';
-import {ClipCheckpoint} from '@/app/infinite/CheckpointSettings';
+
 import {reviewChangedWindow} from './TemporalEditor';
-import {ActivityEditor,ActivityLibrary,TargetOverlay,activitySources,makeActivity} from './ActivityEditor';
-import {getButtonLabelStyle,getButtonCueStyle,getButtonCounterStyle} from '@/app/_features/node-timeline/button-style';
+import {useAreas, peerZones, placeNewAction} from './AreaEditor';
+import {interactionGroups} from '@/shared/parallel.mjs';
+import {ActivityEditor,isActivityTool,type Tool,ActivityLibrary,TargetOverlay,activitySources,makeActivity} from './ActivityEditor';
+import * as Dialog from '@/app/_components/ui/dialog';
 import { Button } from '@/app/_components/ui/button';
 import { Input, Select } from '@/app/_components/ui/input';
 import { FormField } from '@/app/_components/ui/surface';
-import { PopoverRoot, PopoverAnchor, PopoverContent } from '@/app/_components/ui/overlays';
-import { Switch } from '@/app/_components/ui/tabs';
 
 import { componentAchievementIds, emptyAchievements, type AchievementSystem } from '@/shared/achievements';
 import TimelineAchievementLayer from '@/app/infinite/achievements/TimelineAchievementLayer';
 import AchievementView from '@/app/infinite/achievements/AchievementView';
-import AchievementEffectsEditor from '@/app/infinite/achievements/AchievementEffectsEditor';
+import ScoreEditor, {canEditScore} from './ScoreEditor';
 import AchievementClipInspector from '@/app/infinite/achievements/AchievementClipInspector';
-import { createInteractionTemplate, interactionTemplates, synchronizeChoiceGroups, type InteractionTemplate } from '../interaction-templates';
+
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -29,7 +34,6 @@ import {
   ArrowDownUp,
   ArrowUp,
   Bookmark,
-  Check,
   ChevronDown,
   ChevronsRight,
   ClipboardPaste,
@@ -44,14 +48,12 @@ import {
   Hand,
   Headphones,
   Image as ImageIcon,
-  Keyboard,
   Layers,
   Link as LinkIcon,
   List,
   Lock,
   Magnet,
   Maximize2,
-  Minus,
   MousePointerClick,
   Music,
   Pause,
@@ -61,7 +63,6 @@ import {
   SlidersHorizontal,
   Snowflake,
   Redo2,
-  RotateCw,
   Trash2,
   Trophy,
   Type,
@@ -78,14 +79,7 @@ import {
 } from 'lucide-react';
 
 import {
-  AppEdge,
   AppNode,
-  ButtonMode,
-  ButtonQteConfig,
-  ButtonQteInput,
-  ButtonStyleBackgroundFit,
-  ButtonStyleConfig,
-  ButtonStyleShape,
   NodeTimeline,
   OpenFMVAsset,
   OverlayRect,
@@ -112,11 +106,9 @@ import { useEditorStore } from '@/app/_store/useEditorStore';
 import { getAssetSource } from '@/app/_utils/assetIdentity';
 import { getLocalizedPath } from '@/app/_utils/localePaths';
 import { addAssetsToLocalProject, canUseNativeAssetPicker, importAssetFromFile, importAssetFromNativePicker, isStorageQuotaError, listLocalProjects, removeAssetFromLocalProject, resolveLocalProjectForEditor } from '@/app/_utils/localProjects';
-import { getTimelineClipOutputHandleId, removeTimelineOutputEdge } from '@/app/_utils/timelineOutputEdges';
+import { removeTimelineOutputEdge } from '@/app/_utils/timelineOutputEdges';
 import {
   addTimelineTrack,
-  BUTTON_STYLE_BACKGROUND_FITS,
-  BUTTON_STYLE_SWATCHES,
   buildAudioWaveformPeaks,
   buildPreviewSnapTargets,
   buildTimelineSnapPoints,
@@ -126,8 +118,6 @@ import {
   canTimelineTrackBeHidden,
   canTimelineTrackHaveAudio,
   canToggleTimelineSourceAudio,
-  clampButtonBorderWidth,
-  clampButtonStyleOpacity,
   clampTimelineZoom,
   clampTimelineClipOpacity,
   clampTimelineClipRotation,
@@ -135,7 +125,7 @@ import {
   clampOverlayRect,
   clampTimelineTime,
   compileNodeTimeline,
-  createInteractionClip,
+
   createTimelineKeyframeClipboardItems,
   createMediaClipFromTimelineAsset,
   DEFAULT_TIMELINE_ZOOM,
@@ -149,32 +139,25 @@ import {
   findTimelineBookmarkAtTime,
   freezeTimelineVideoClipAtTime,
   getAdjacentTimelineEditPoint,
-  getButtonClipInlineStyle,
-  getButtonStyleClipPath,
-  getButtonStyleRgba,
   getClipEndTime,
   getLinkedTimelineClipIds,
   getTimelineEdgeScroll,
   getFitTimelineZoom,
-  getButtonMode,
   getNodeTimelineTrackHeight,
   getTimelineRulerTicks,
   getSnapAdjustedClipStart,
   getTimelineClipLabel,
   getTimelineClipLocalTime,
-  getTimelineQteDisplayName,
   getTimelineSplitTargetClipIds,
   getMediaFilesFromClipboardData,
   getTimelineMediaElementTime,
   getTimelineMediaAssetPoster,
   getTimelineMediaPlaybackRate,
-  getTimelineMediaSourceEnd,
   getTrackMediaRole,
   hasTimelineMediaSourceEnded,
   insertTimelineClip,
   isInteractionClipType,
   isMediaClipType,
-  isQteButtonClip,
   isTimelineClipActive,
   isTimelineSourceAudioSeparated,
   isVisualMediaClip,
@@ -188,10 +171,6 @@ import {
   pasteTimelineClipKeyframes,
   reorderTimelineTrack,
   removeTimelineClipKeyframes,
-  normalizeButtonHexColor,
-  normalizeButtonStyleConfig,
-  type ResolvedButtonStyleConfig,
-  resolveButtonStyleConfig,
   resolveTimelineClipKeyframes,
   resolveTimelineSnap,
   roundTimelineTime,
@@ -200,8 +179,6 @@ import {
   setTimelineClipsHidden,
   setTimelineClipsMuted,
   setTimelineClipKeyframesInterpolation,
-  setTimelinePlayhead,
-  setTimelineZoom,
   shouldSyncTimelineToMediaElement,
   splitTimelineClips,
   SplitTimelineRetainSide,
@@ -241,6 +218,8 @@ export interface NodeTimelineAssetRequest {
 }
 
 interface NodeTimelineEditorProps {
+  sceneCodes?:Map<string,string>;
+  onOpenAchievements?: () => void;
   achievementSystem?: AchievementSystem;
   onExtractVideoFrame?: (operation: FrameExtractionOperation) => Promise<{ asset: OpenFMVAsset }>;
   historyControls?: { undo(): void; redo(): void; canUndo: boolean; canRedo: boolean };
@@ -266,16 +245,7 @@ type OverlayDragState =
       originX: number;
       originY: number;
     }
-  | {
-      clipId: string;
-      mode: 'rotate';
-      centerX: number;
-      centerY: number;
-      originAngle: number;
-      originRotation: number;
-      originX: number;
-      originY: number;
-    };
+;
 
 interface TimelineDragState {
   clipId: string;
@@ -324,6 +294,12 @@ interface TimelineMarqueeState {
   additive: boolean;
 }
 
+const clipPanels = {
+  rename: '片段重命名', track: '重命名轨道', group: '设置完成条件',
+  rules: '按结果跳转', leave: '设置取消与退出', escape: '设置取消与退出', effects: '调整成就数值',
+};
+type ClipPanel = keyof typeof clipPanels;
+
 interface TimelineContextMenuState {
   x: number;
   y: number;
@@ -360,9 +336,6 @@ type NodeTimelineTranslator = ReturnType<typeof useTranslations<'nodeTimeline'>>
 const TIMELINE_HISTORY_LIMIT = 80;
 const MAX_AUDIO_WAVEFORM_BARS = 160;
 const POINTER_DRAG_THRESHOLD_PX = 5;
-const OVERLAY_ROTATION_DEAD_ZONE_PX = 28;
-const OVERLAY_ROTATION_SNAP_THRESHOLD_DEG = 2;
-const OVERLAY_ROTATION_SNAP_ANGLES = [0, 90, 180, 270] as const;
 const AUDIO_VOLUME_LINE_HIT_AREA_PX = 16;
 const TIMELINE_KEYFRAME_INDICATOR_MIN_WIDTH_PX = 42;
 const TIMELINE_KEYFRAME_LANE_HEIGHT_PX = 24;
@@ -416,7 +389,7 @@ const interactionIcons = {
   button: MousePointerClick,
 } satisfies Record<TimelineInteractionClipType, LucideIcon>;
 
-const interactionPanelClipTypes = ['button'] as const satisfies readonly TimelineInteractionClipType[];
+
 
 const overlayResizeHandles = [
   { handle: 'nw', className: 'left-1 top-1 cursor-nwse-resize' },
@@ -554,51 +527,11 @@ const getAssetMetadataLabel = (asset: OpenFMVAsset) => {
   return [getAssetDurationLabel(asset), getAssetDimensionLabel(asset), getAssetSizeLabel(asset)].filter(Boolean).join(' / ');
 };
 
-const normalizeQteKeyLabel = (value: string | undefined) => {
-  const label = value?.trim();
-  if (!label) return 'Space';
-  if (label === ' ') return 'Space';
-  if (label.length === 1) return label.toUpperCase();
-  return label === 'Escape' ? 'Esc' : label;
-};
-
-const clampQteClickCount = (value: unknown) => {
-  const count = Number(value);
-  if (!Number.isFinite(count)) return 1;
-  return Math.max(1, Math.min(20, Math.round(count)));
-};
-
-const getQteClickLabel = (clickCount?: number) => {
-  const count = clampQteClickCount(clickCount);
-  return count > 1 ? `Click x${count}` : 'Click';
-};
-
-const getQteInputLabel = (input: ButtonQteInput | undefined, keyLabel?: string, clickCount?: number) => (
-  input === 'space' ? normalizeQteKeyLabel(keyLabel === 'Click' ? undefined : keyLabel) : getQteClickLabel(clickCount)
-);
-
-const getQteCueLabel = (config: ButtonQteConfig) => {
-  if (config.input === 'space') return normalizeQteKeyLabel(config.keyLabel);
-  const count = clampQteClickCount(config.clickCount);
-  return count > 1 ? `x${count}` : null;
-};
-
-const getQteConfig = (clip: TimelineInteractionClip): ButtonQteConfig => {
-  const input = clip.qte?.input === 'space' ? 'space' : 'click';
-  return {
-    input,
-    prompt: clip.qte?.prompt,
-    clickCount: clampQteClickCount(clip.qte?.clickCount),
-    keyLabel: getQteInputLabel(input, clip.qte?.keyLabel, clip.qte?.clickCount),
-    showCountdown: clip.qte?.showCountdown !== false,
-    showCueLabel: clip.qte?.showCueLabel !== false,
-  };
-};
-
 const getTrackIcon = (track: TimelineTrack) => {
-  if (track.type === 'interaction') return MousePointerClick;
-  if (getTrackMediaRole(track) === 'audio') return Music;
-  if (getTrackMediaRole(track) === 'overlay') return Layers;
+  if (track.type==='achievement') return Trophy;
+  if (track.type==='interaction') return MousePointerClick;
+  if (getTrackMediaRole(track)==='audio') return Music;
+  if (getTrackMediaRole(track)==='overlay') return Layers;
   return Film;
 };
 
@@ -611,49 +544,9 @@ const getClipTone = (clip: TimelineClip, selected: boolean) => {
   if (clip.type === 'video') return `${base} ${ring} ${disabled} ${muted} ${linked} border-sky-300/55 bg-sky-500/52 text-white`;
   if (clip.type === 'image') return `${base} ${ring} ${disabled} ${muted} ${linked} border-emerald-300/55 bg-emerald-500/48 text-white`;
   if (clip.type === 'audio') return `${base} ${ring} ${disabled} ${muted} ${linked} border-fuchsia-300/50 bg-fuchsia-500/42 text-white`;
-  if (clip.type === 'button' && isQteButtonClip(clip)) return `${base} ${ring} ${disabled} ${muted} ${linked} border-cyan-200/75 bg-cyan-500/52 text-white`;
+  if (clip.type === 'button' && clip.activity?.version===2 && clip.activity.kind==='native') return `${base} ${ring} ${disabled} ${muted} ${linked} border-cyan-200/75 bg-cyan-500/52 text-white`;
   if (clip.type === 'button') return `${base} ${ring} ${disabled} ${muted} ${linked} border-orange-200/70 bg-orange-500/72 text-white`;
   return `${base} ${ring} ${disabled} ${muted} ${linked} border-white/20 bg-white/12 text-white`;
-};
-
-const getPreviewClipClassName = (clip: TimelineInteractionClip, selected: boolean, active: boolean) => {
-  const base = 'absolute flex min-h-openfmv-control min-w-12 items-center justify-center overflow-hidden rounded-openfmv-tool border px-2 text-xs font-bold text-white shadow-[0_18px_52px_rgba(0,0,0,0.38)] backdrop-blur-xl transition hover:scale-[1.02]';
-  const tone = isQteButtonClip(clip) ? 'border-cyan-200/90 bg-cyan-500/92' : 'border-orange-200/90 bg-orange-500/92';
-  return `${base} ${tone} ${selected ? 'ring-2 ring-white ring-offset-2 ring-offset-black' : ''} ${active || selected ? '' : 'opacity-45'}`;
-};
-
-type FloatingToolbarPlacement = 'above' | 'below';
-
-const getButtonFloatingToolbarPlacement = (clip: TimelineInteractionClip): {
-  panelPlacement: FloatingToolbarPlacement;
-  style: React.CSSProperties;
-} => {
-  const rect = getClipRect(clip);
-  const centerX = Math.min(0.86, Math.max(0.14, rect.x + rect.width / 2));
-  const panelPlacement: FloatingToolbarPlacement = rect.y + rect.height <= 0.58 ? 'below' : 'above';
-  const top = panelPlacement === 'below'
-    ? Math.min(0.9, rect.y + rect.height + 0.035)
-    : Math.max(0.025, rect.y - 0.12);
-  return {
-    panelPlacement,
-    style: {
-      left: `${centerX * 100}%`,
-      top: `${top * 100}%`,
-      transform: 'translateX(-50%)',
-    },
-  };
-};
-
-const getButtonRotationHandleAnchorStyle = (clip: TimelineInteractionClip): React.CSSProperties => {
-  const rect = getClipRect(clip);
-  return {
-    left: `${rect.x * 100}%`,
-    top: `${rect.y * 100}%`,
-    width: `${rect.width * 100}%`,
-    height: `${rect.height * 100}%`,
-    transform: `rotate(${getTimelineClipRotation(clip)}deg)`,
-    transformOrigin: 'center',
-  };
 };
 
 const getPreviewFrameClassName = () => {
@@ -667,7 +560,9 @@ const getPauseOnShowPlaybackStop = ({
   currentTime,
   nextTime,
   pausedClipIds,
+  sharedWindows,
 }: {
+  sharedWindows: Map<string, {start:number}>;
   clips: TimelineInteractionClip[];
   currentTime: number;
   nextTime: number;
@@ -678,9 +573,7 @@ const getPauseOnShowPlaybackStop = ({
     .filter((clip) => clip.pauseOnShow && !pausedClipIds.has(clip.id))
     .map((clip) => ({
       clip,
-      pauseTime: isQteButtonClip(clip)
-        ? clip.startTime
-        : Math.max(clip.startTime, getClipEndTime(clip) - TIMELINE_PLAYBACK_PAUSE_EPSILON),
+      pauseTime: sharedWindows.get(clip.id)?.start ?? clip.startTime,
     }))
     .filter(({ pauseTime }) => pauseTime <= nextTime + TIMELINE_PLAYBACK_PAUSE_EPSILON && pauseTime >= currentTime - TIMELINE_PLAYBACK_PAUSE_EPSILON)
     .sort((first, second) => first.pauseTime - second.pauseTime || first.clip.duration - second.clip.duration)
@@ -711,35 +604,6 @@ const getTimelineClipOpacity = (clip?: Pick<TimelineClip, 'opacity'> | null) => 
 
 const getTimelineClipRotation = (clip?: Pick<TimelineClip, 'rotation'> | null) => {
   return clampTimelineClipRotation(clip?.rotation);
-};
-
-const getPointerAngleDegrees = (centerX: number, centerY: number, clientX: number, clientY: number) => {
-  return Math.atan2(clientY - centerY, clientX - centerX) * (180 / Math.PI);
-};
-
-const getShortestRotationDelta = (angle: number, originAngle: number) => {
-  const delta = angle - originAngle;
-  return ((((delta + 180) % 360) + 360) % 360) - 180;
-};
-
-const roundOverlayRotation = (rotation: number) => {
-  return Math.round(clampTimelineClipRotation(rotation) * 10) / 10;
-};
-
-const snapOverlayRotation = (rotation: number) => {
-  let closestRotation = rotation;
-  let closestDistance = Number.POSITIVE_INFINITY;
-
-  for (const snapAngle of OVERLAY_ROTATION_SNAP_ANGLES) {
-    const candidate = snapAngle + Math.round((rotation - snapAngle) / 360) * 360;
-    const distance = Math.abs(rotation - candidate);
-    if (distance < closestDistance) {
-      closestDistance = distance;
-      closestRotation = candidate;
-    }
-  }
-
-  return closestDistance <= OVERLAY_ROTATION_SNAP_THRESHOLD_DEG ? closestRotation : rotation;
 };
 
 const clampTimelineAudioVolume = (volume: unknown) => {
@@ -914,117 +778,9 @@ function PreviewAudioLayer({
   return <audio ref={audioRef} src={resolvedSrc} muted={clip.muted === true} className="hidden" />;
 }
 
-function PreviewButtonRotationHandle({
-  clip,
-  dragging,
-  label,
-  onPointerDown,
-}: {
-  clip: TimelineInteractionClip;
-  dragging: boolean;
-  label: string;
-  onPointerDown: (clip: TimelineInteractionClip, event: React.PointerEvent<HTMLElement>) => void;
-}) {
-  const rotation = getTimelineClipRotation(clip);
-
-  return (
-    <div
-      data-node-overlay-rotation-anchor={clip.id}
-      className="pointer-events-none absolute z-50"
-      style={getButtonRotationHandleAnchorStyle(clip)}
-    >
-      <button
-        type="button"
-        title={label}
-        aria-label={label}
-        data-node-overlay-rotation-handle={clip.id}
-        onPointerDown={(event) => onPointerDown(clip, event)}
-        className={`pointer-events-auto absolute -right-5 -top-5 grid h-6 w-6 touch-none place-items-center text-sky-300 drop-shadow-[0_2px_4px_rgba(0,0,0,0.6)] transition hover:text-sky-100 ${dragging ? 'cursor-grabbing scale-110 text-sky-100' : 'cursor-grab'}`}
-        style={{
-          transform: `rotate(${-rotation}deg)`,
-          transformOrigin: 'center',
-        }}
-      >
-        <RotateCw size={14} strokeWidth={2.4} />
-      </button>
-    </div>
-  );
-}
-
 const getClipRect = (clip: TimelineInteractionClip): OverlayRect => {
   if ('rect' in clip && clip.rect) return clip.rect;
   return { x: 0.38, y: 0.76, width: 0.24, height: 0.1 };
-};
-
-const updateInteractionLabel = (clip: TimelineInteractionClip, value: string): TimelineInteractionClip => {
-  return { ...clip, label: value, name: value };
-};
-
-const updateInteractionPauseMode = (clip: TimelineInteractionClip, pauseOnShow: boolean): TimelineInteractionClip => {
-  return { ...clip, pauseOnShow };
-};
-
-const updateButtonMode = (clip: TimelineInteractionClip, mode: ButtonMode): TimelineInteractionClip => {
-  if (mode !== 'qte') {
-    const buttonClip = { ...clip };
-    delete buttonClip.mode;
-    delete buttonClip.qte;
-    return buttonClip;
-  }
-
-  const qteConfig = getQteConfig(clip);
-  return {
-    ...clip,
-    mode: 'qte',
-    qte: {
-      input: qteConfig.input,
-      clickCount: clampQteClickCount(qteConfig.clickCount),
-      keyLabel: getQteInputLabel(qteConfig.input, qteConfig.keyLabel, qteConfig.clickCount),
-      showCountdown: qteConfig.showCountdown !== false,
-      showCueLabel: qteConfig.showCueLabel !== false,
-    },
-  };
-};
-
-const updateInteractionQteConfig = (clip: TimelineInteractionClip, patch: Partial<ButtonQteConfig>): TimelineInteractionClip => {
-  const currentQte = getQteConfig(clip);
-  const mergedQte = {
-    ...currentQte,
-    ...patch,
-  };
-  const input = mergedQte.input === 'space' ? 'space' : 'click';
-  const keyLabel = typeof patch.keyLabel === 'string'
-    ? patch.keyLabel
-    : input === currentQte.input ? currentQte.keyLabel : undefined;
-  const nextQte: ButtonQteConfig = {
-    input,
-    clickCount: clampQteClickCount(mergedQte.clickCount),
-    keyLabel: getQteInputLabel(input, keyLabel, mergedQte.clickCount),
-    showCountdown: mergedQte.showCountdown !== false,
-    showCueLabel: mergedQte.showCueLabel !== false,
-  };
-  return {
-    ...clip,
-    mode: 'qte',
-    qte: nextQte,
-  };
-};
-
-const getInteractionStyleMode = (clip: TimelineInteractionClip): ButtonMode => (
-  isQteButtonClip(clip) ? 'qte' : 'normal'
-);
-
-const updateInteractionStyle = (clip: TimelineInteractionClip, patch: ButtonStyleConfig): TimelineInteractionClip => {
-  const style = normalizeButtonStyleConfig({
-    ...resolveButtonStyleConfig(clip),
-    ...patch,
-  }, getInteractionStyleMode(clip));
-  return style ? { ...clip, style } : clip;
-};
-
-const updateInteractionRect = (clip: TimelineInteractionClip, rect: OverlayRect): TimelineInteractionClip => {
-  const safeRect = clampOverlayRect(rect);
-  return { ...clip, rect: safeRect };
 };
 
 const resizeOverlayRect = (originRect: OverlayRect, handle: OverlayResizeHandle, pointerX: number, pointerY: number) => {
@@ -1106,7 +862,7 @@ const getTimelineElementEdgeScroll = (
   });
 };
 
-export default function NodeTimelineEditor({ onRequestMediaClip, historyControls, onExtractVideoFrame, achievementSystem = emptyAchievements() }: NodeTimelineEditorProps) {
+export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRequestMediaClip, historyControls, onExtractVideoFrame, achievementSystem = emptyAchievements() }: NodeTimelineEditorProps) {
   const getAchievementClipLabel=(clip:TimelineClip)=>clip.type==='achievement'?achievementSystem.components.find(c=>c.id===clip.componentId)?.name??'成就组件不可用':getTimelineClipLabel(clip);
   const locale = useLocale();
   const t = useTranslations('nodeTimeline');
@@ -1142,17 +898,23 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
   const audioVolumeHistorySnapshotRef = useRef<NodeTimeline | null>(null);
   const overlayDragHistoryPushedRef = useRef(false);
   const overlayDragHistorySnapshotRef = useRef<NodeTimeline | null>(null);
-  const overlayRotateStateRef = useRef<{ lastAngle: number; rotation: number } | null>(null);
   const timelineScrubPointerRef = useRef<{ clientX: number; clientY: number; shiftKey: boolean } | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [previewViewportSize, setPreviewViewportSize] = useState({ width: 0, height: 0 });
   const [previewClipAspectRatios, setPreviewClipAspectRatios] = useState<Record<string, number>>({});
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null);
+  const areaUi=useAreas(selectedClipId);
   const [selectedClipIds, setSelectedClipIds] = useState<string[]>([]);
   const [selectedKeyframeIds, setSelectedKeyframeIds] = useState<string[]>([]);
   const [expandedKeyframeClipIds, setExpandedKeyframeClipIds] = useState<string[]>([]);
   const [clipClipboard, setClipClipboard] = useState<TimelineClipboardState | null>(null);
   const [keyframeClipboard, setKeyframeClipboard] = useState<TimelineKeyframeClipboardState | null>(null);
+  const [folded,setFolded]=useState(false);
+  const [enlarged,setEnlarged]=useState(false);
+  const [original,setOriginal]=useState(false);
+  const [dock,setDock]=useState<HTMLDivElement|null>(null);
+  const [test,setTest]=useState<ReturnType<typeof rehearse>>();
+  const [outline,setOutline]=useState(true);
   const [activeLibraryTab, setActiveLibraryTab] = useState<LibraryTab>('assets');
   const [assetLibrary, setAssetLibrary] = useState<TimelineAssetItem[]>([]);
   const [assetViewMode, setAssetViewMode] = useState<AssetViewMode>('grid');
@@ -1166,7 +928,7 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
   const frameScope = useRef('');
 
   const [draggedAssetId, setDraggedAssetId] = useState<string | null>(null);
-  const [draggedInteractionType, setDraggedInteractionType] = useState<TimelineInteractionClipType | null>(null);
+  const [draggedInteractionType, setDraggedInteractionType] = useState<Tool | null>(null);
   const [overlayDrag, setOverlayDrag] = useState<OverlayDragState | null>(null);
   const [overlaySnapLines, setOverlaySnapLines] = useState<PreviewSnapLine[]>([]);
   const [timelineDrag, setTimelineDrag] = useState<TimelineDragState | null>(null);
@@ -1174,6 +936,8 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
   const [timelineScrub, setTimelineScrub] = useState(false);
   const [bookmarkDrag, setBookmarkDrag] = useState<TimelineBookmarkDragState | null>(null);
   const [marqueeSelection, setMarqueeSelection] = useState<TimelineMarqueeState | null>(null);
+  const [clipPanel, setClipPanel] = useState<{kind: ClipPanel; id: string; scene?: string} | null>(null);
+  const [aliasInput, setAliasInput] = useState('');
   const [timelineContextMenu, setTimelineContextMenu] = useState<TimelineContextMenuState | null>(null);
   const [timelineHistory, setTimelineHistory] = useState<TimelineHistoryState>({ past: [], future: [] });
   const [dragTargetTrackId, setDragTargetTrackId] = useState<string | null>(null);
@@ -1185,6 +949,8 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
   const [isRippleEditingEnabled, setIsRippleEditingEnabled] = useState(false);
   const [isTimelinePlaying, setIsTimelinePlaying] = useState(false);
   const { zoom, setZoom, zoomIn, zoomOut } = useTimelineZoom();
+  const previousZoomScene = useRef<string | null>(null);
+  const previousZoom = useRef(zoom);
 
   const {
     nodes,
@@ -1313,10 +1079,21 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
   const canUnlinkSelectedClips = selectedEditableClipIds.length > 0 && hasLinkedEditableClip;
   const canToggleSelectedClipLink = hasLinkedEditableClip ? canUnlinkSelectedClips : canLinkSelectedClips;
   const selectedClip = selectedClipRef?.clip ?? null;
-  const selectedButtonToolbarClip = useMemo(() => {
-    if (!selectedClip || !isInteractionClip(selectedClip) || selectedClip.type !== 'button'||selectedClip.activity) return null;
-    return resolveTimelineClipKeyframes(selectedClip, currentTime);
-  }, [currentTime, selectedClip]);
+  const draggingClip = timelineDrag && findTimelineClip(timeline, timelineDrag.clipId)?.clip;
+  const groups = useMemo(()=>interactionGroups(timeline),[timeline]);
+  const selectedGroup = groups.find(g=>g.clips.some(c=>c.id===selectedClipId));
+  const sharedWindows = useMemo(()=>new Map(groups.filter(group=>group.clips.length>1)
+    .flatMap(group=>group.clips.map(clip=>[clip.id, group] as const))),[groups]);
+  const activeGroup = groups.find(g=>currentTime>=g.start && currentTime<g.end);
+  const currentClips = activeGroup?.clips ?? compiledTimeline.interactionClips.filter(
+    clip => clip.activity?.version === 2 && isTimelineClipActive(clip, currentTime),
+  );
+  const previewClips = isTimelinePlaying ? currentClips : selectedGroup?.clips ?? (
+    selectedClip?.type === 'button' && selectedClip.activity
+      ? (selectedClip.enabled && !selectedClip.hidden && !selectedClipRef?.track.hidden ? [selectedClip] : [])
+      : currentClips
+  );
+  const selectedUi = {...areaUi,dock,obstacles:peerZones(previewClips,selectedClipId ?? '')};
   const selectedClipKeyframesExpanded = Boolean(selectedClip && expandedKeyframeClipIdSet.has(selectedClip.id));
   const canToggleSelectedSourceAudio = selectedEditableClipRefs.length === 1 && selectedEditableClipRefs[0]?.clip.id === selectedClip?.id && canToggleTimelineSourceAudio(selectedClip);
   const selectedSourceAudioLabel = selectedClip && isTimelineSourceAudioSeparated(selectedClip) ? t('timeline.toolbar.recoverAudio') : t('timeline.toolbar.extractAudio');
@@ -1344,6 +1121,15 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
   const contextMenuTrackIndex = useMemo(() => (
     contextMenuTrack ? timeline.tracks.findIndex((track) => track.id === contextMenuTrack.id) : -1
   ), [contextMenuTrack, timeline.tracks]);
+  const menuButton = contextMenuClipRef?.clip.type==='button' ? contextMenuClipRef.clip : undefined;
+  const menuActivity = menuButton?.activity;
+  const packageActivity = menuActivity?.version === 2 && menuActivity.kind === 'component' ? menuActivity : null;
+  const fixedCompletion = packageActivity && (packageActivity.reviewOf ||
+    (packageActivity.manifest.modes.length <= 1 && !Object.keys(packageActivity.manifest.params).length));
+
+  const panel = clipPanel?.scene === selectedOrFirstNode?.id ? clipPanel : null;
+  const panelClip = panel && panel.kind !== 'track' ? findTimelineClip(timeline, panel.id)?.clip : undefined;
+  const panelTrack = panel?.kind === 'track' ? timeline.tracks.find(track => track.id === panel.id) : undefined;
   const canMoveContextTrackUp = contextMenuTrackIndex > 0;
   const canMoveContextTrackDown = contextMenuTrackIndex >= 0 && contextMenuTrackIndex < timeline.tracks.length - 1;
   const canDeleteContextTrack = Boolean(contextMenuTrack && canDeleteTimelineTrack(contextMenuTrack));
@@ -1388,7 +1174,7 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
     )))
   ), [expandedKeyframeClipIdSet]);
   const getRenderedTrackHeight = useCallback((track: TimelineTrack) => {
-    const baseHeight = getNodeTimelineTrackHeight(track);
+    const baseHeight = Math.min(44,getNodeTimelineTrackHeight(track));
     const laneCount = getExpandedKeyframeLaneCountForTrack(track);
     if (laneCount === 0) return baseHeight;
     return baseHeight + TIMELINE_KEYFRAME_LANES_GAP_PX + laneCount * TIMELINE_KEYFRAME_LANE_HEIGHT_PX + TIMELINE_KEYFRAME_LANES_BOTTOM_PADDING_PX;
@@ -1397,7 +1183,7 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
     const scrollElement = timelineScrollRef.current;
     if (!scrollElement) return;
 
-    setZoom(getFitTimelineZoom({ duration: timeline.duration, viewportWidth: scrollElement.clientWidth }));
+    setZoom(getFitTimelineZoom({ duration: timeline.duration, viewportWidth: scrollElement.clientWidth, padding:20 }));
     requestAnimationFrame(() => {
       scrollElement.scrollLeft = 0;
     });
@@ -1553,9 +1339,13 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
 
   useEffect(() => {
     if (!selectedOrFirstNode?.id) return;
-    const nextZoom = timelineRef.current.zoom || DEFAULT_TIMELINE_ZOOM;
-    setZoom((current) => (Math.abs(current - nextZoom) <= 0.001 ? current : nextZoom));
-  }, [selectedOrFirstNode?.id, setZoom]);
+    const viewportWidth = timelineScrollRef.current?.clientWidth;
+    const nextZoom = timelineRef.current.zoom || (viewportWidth
+      ? getFitTimelineZoom({duration:timelineRef.current.duration, viewportWidth, padding:20})
+      : DEFAULT_TIMELINE_ZOOM);
+    const saved = useEditorSession.getState().scenes[`${currentProjectId}:${selectedOrFirstNode.id}`];
+    setZoom(saved?.zoom ?? nextZoom);
+  }, [currentProjectId,selectedOrFirstNode?.id, setZoom]);
 
   useEffect(() => {
     const nextNodeId = selectedOrFirstNode?.id ?? null;
@@ -1567,12 +1357,14 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
 
   useEffect(() => {
     if (!selectedOrFirstNode?.id) return;
+    setClipPanel(null);
+    setTimelineContextMenu(null);
     const nextTimeline = timelineRef.current;
     const preferences = useEditorSession.getState().scenes[`${currentProjectId}:${selectedOrFirstNode.id}`];
     const nextTime = clampTimelineTime(preferences?.playhead ?? nextTimeline.playheadTime ?? 0, nextTimeline.duration);
     const restoredClip = preferences?.selectedClipId && findTimelineClip(nextTimeline,preferences.selectedClipId) ? preferences.selectedClipId : null;
     setSelectedClipId(restoredClip);setSelectedClipIds(restoredClip?[restoredClip]:[]);
-    if (preferences?.zoom) setZoom(preferences.zoom);
+
     if (Math.abs(currentTimeRef.current - nextTime) > 0.001) setCurrentTime(nextTime);
   }, [currentProjectId, selectedOrFirstNode?.id, setZoom]);
 
@@ -1600,7 +1392,7 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
     (nextTimeline: NodeTimeline, options: TimelineWriteOptions = {}) => {
       if (nextTimeline === timeline) return;
       if (options.history !== false) pushTimelineHistory(timeline);
-      applyTimeline(reviewChangedWindow(timeline,synchronizeChoiceGroups(timeline, nextTimeline)));
+      applyTimeline(reviewChangedWindow(timeline,nextTimeline));
     },
     [applyTimeline, pushTimelineHistory, timeline]
   );
@@ -1639,7 +1431,11 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
 
   useEffect(() => {
     if (!selectedOrFirstNode || !currentProjectId) return;
-    useEditorSession.getState().remember(currentProjectId, selectedOrFirstNode.id, { zoom });
+    // Persist only changes within this scene, never the previous scene's initial render.
+    if (previousZoomScene.current === selectedOrFirstNode.id && previousZoom.current !== zoom)
+      useEditorSession.getState().remember(currentProjectId, selectedOrFirstNode.id, { zoom });
+    previousZoomScene.current = selectedOrFirstNode.id;
+    previousZoom.current = zoom;
   }, [currentProjectId, selectedOrFirstNode, zoom]);
 
   useEffect(() => {
@@ -1661,11 +1457,11 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
     const pauseClipsById = new Map(compiledTimeline.interactionClips.map((clip) => [clip.id, clip]));
     previewPauseOnShowClipIdsRef.current.forEach((clipId) => {
       const clip = pauseClipsById.get(clipId);
-      if (!clip || currentTime < clip.startTime - TIMELINE_PLAYBACK_PAUSE_EPSILON) {
+      if (!clip || currentTime < (sharedWindows.get(clipId)?.start ?? clip.startTime) - TIMELINE_PLAYBACK_PAUSE_EPSILON) {
         previewPauseOnShowClipIdsRef.current.delete(clipId);
       }
     });
-  }, [compiledTimeline.interactionClips, currentTime]);
+  }, [compiledTimeline.interactionClips, currentTime, sharedWindows]);
 
   const updateCurrentTime = useCallback((time: number) => {
     const nextTime = clampTimelineTime(time, timeline.duration);
@@ -1724,9 +1520,12 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
           currentTime: time,
           nextTime,
           pausedClipIds: previewPauseOnShowClipIdsRef.current,
+          sharedWindows,
         });
         if (pauseStop) {
-          previewPauseOnShowClipIdsRef.current.add(pauseStop.clipId);
+          const shared=sharedWindows.get(pauseStop.clipId);
+          if(shared) shared.clips.forEach(clip=>previewPauseOnShowClipIdsRef.current.add(clip.id));
+          else previewPauseOnShowClipIdsRef.current.add(pauseStop.clipId);
           window.setTimeout(() => setIsTimelinePlaying(false), 0);
           return clampTimelineTime(pauseStop.time, timeline.duration);
         }
@@ -1740,7 +1539,7 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
 
     frame = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(frame);
-  }, [isTimelinePlaying, timeline.duration]);
+  }, [isTimelinePlaying, timeline.duration, sharedWindows]);
 
   useEffect(() => {
     if (!isTimelinePlaying || timelineScrub) return;
@@ -1782,7 +1581,7 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || visualMediaClip?.type !== 'video') return;
+    if (!isTimelinePlaying || !video || visualMediaClip?.type !== 'video') return;
 
     const syncTime = () => {
       if (!shouldSyncTimelineToMediaElement(visualMediaClip, currentTimeRef.current)) return;
@@ -1796,7 +1595,7 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
       video.removeEventListener('timeupdate', syncTime);
       video.removeEventListener('seeked', syncTime);
     };
-  }, [timeline.duration, visualMediaClip]);
+  }, [isTimelinePlaying, timeline.duration, visualMediaClip]);
 
   const updateClip = useCallback(
     (clipId: string, update: (clip: TimelineClip) => TimelineClip, options?: TimelineWriteOptions) => {
@@ -1912,14 +1711,12 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
     audioVolumeHistorySnapshotRef.current = null;
   }, []);
 
-  const addTemplate = (template: InteractionTemplate) => {
-    const clips = createInteractionTemplate(template,currentTime,timeline.duration);
-    let next = timeline;
-    for (const clip of clips) next = insertTimelineClip({ timeline:next,clip });
-    writeTimeline(next); selectSingleClip(clips[0].id); setActiveLibraryTab('interactions');
-  };
-  const addInteractionClip = (_type: TimelineInteractionClipType) => addTemplate('choice');
-
+  const linkVisibleMedia = useCallback((clip: TimelineInteractionClip) => {
+    const matching=timeline.tracks.flatMap(track=>track.hidden?[]:track.clips.filter(c=>
+      (c.type==='image'||c.type==='video')&&c.enabled!==false&&!c.hidden&&
+      c.startTime<=clip.startTime+0.00001&&c.startTime+c.duration>=clip.startTime+clip.duration-0.00001));
+    return matching.length===1?{...clip,relatedMediaClipId:matching[0].id}:clip;
+  },[timeline]);
   const deleteSelectedClip = useCallback(() => {
     if (selectedEditableClipIds.length === 0) return;
     const deleteTimeline = isRippleEditingEnabled ? deleteTimelineClipsWithRipple : deleteTimelineClips;
@@ -1964,7 +1761,7 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
   }, [selectClipIds, timeline, writeTimeline]);
 
   const updateTrack = useCallback(
-    (trackId: string, patch: Partial<Pick<TimelineTrack, 'hidden' | 'locked' | 'muted' | 'collapsed'>>) => {
+    (trackId: string, patch: Partial<Pick<TimelineTrack, 'name' | 'hidden' | 'locked' | 'muted' | 'collapsed'>>) => {
       writeTimeline(updateTimelineTrack({ timeline, trackId, patch }));
     },
     [timeline, writeTimeline]
@@ -2189,12 +1986,16 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
     writeTimeline(toggleTimelineBookmark({ timeline, time, label: t('timeline.markerLabel', { time: time.toFixed(2) }) }));
   }, [t, timeline, writeTimeline]);
 
-  const addInteractionClipAtTime = useCallback((type: TimelineInteractionClipType, time: number, trackId?: string | null, forceNewTrack = false, newTrackInsertIndex?: number | null) => {
-    const clip = createInteractionClip(type, time, timeline.duration);
-    writeTimeline(insertTimelineClip({ timeline, clip, trackId, forceNewTrack, newTrackInsertIndex }));
+  const addInteractionClipAtTime = useCallback((tool: Tool, time: number, trackId?: string | null, forceNewTrack = false, newTrackInsertIndex?: number | null) => {
+    const source=activitySources(nodes)[0];
+    if(tool==='display'&&!source) return;
+    const clip=linkVisibleMedia(makeActivity(tool,time,timeline.duration,source&&{record:source.record,field:source.field,empty:'尚未填写',options:source.options}));
+    const inserted=insertTimelineClip({timeline,clip,trackId,forceNewTrack,newTrackInsertIndex});
+    const peers=interactionGroups(inserted).find(g=>g.clips.some(c=>c.id===clip.id))?.clips ?? [];
+    writeTimeline(peers.length>1 ? updateTimelineClip({timeline:inserted,clipId:clip.id,update:item=>item.type==='button'?placeNewAction(item,peers):item}) : inserted);
     selectSingleClip(clip.id);
     setActiveLibraryTab('interactions');
-  }, [selectSingleClip, timeline, writeTimeline]);
+  }, [nodes,selectSingleClip,timeline,writeTimeline,linkVisibleMedia]);
 
   const closeTimelineContextMenu = useCallback(() => {
     setTimelineContextMenu(null);
@@ -2247,6 +2048,19 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
     };
   }, [closeTimelineContextMenu, timelineContextMenu]);
 
+  const openClipPanel = (kind: ClipPanel) => {
+    const clip = contextMenuClipRef?.clip;
+    const id = kind === 'track' ? contextMenuTrack?.id : clip?.id;
+    if (!id) return;
+    setIsTimelinePlaying(false);
+    if (clip && kind !== 'track') selectSingleClip(id);
+    if (kind === 'track') setAliasInput(contextMenuTrack?.name ?? '');
+    if (kind === 'rename' && clip) setAliasInput(clip.authorAlias || getAchievementClipLabel(clip));
+    setClipPanel({kind,id,scene:selectedOrFirstNode?.id});
+    closeTimelineContextMenu();
+  };
+  const closeClipPanel = () => setClipPanel(null);
+
   const selectAllTimelineClips = useCallback(() => {
     const clipIds = timeline.tracks.flatMap((track) => (
       track.locked ? [] : track.clips.map((clip) => clip.id)
@@ -2282,7 +2096,7 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || isShortcutEditingTarget(event.target) || timelineDrag || timelineKeyframeDrag || timelineScrub || bookmarkDrag || overlayDrag || marqueeSelection || timelineContextMenu || trackReorder) return;
+      if (event.defaultPrevented || document.querySelector('[data-timeline-panel], [data-testing-scene]') || isShortcutEditingTarget(event.target) || timelineDrag || timelineKeyframeDrag || timelineScrub || bookmarkDrag || overlayDrag || marqueeSelection || timelineContextMenu || trackReorder) return;
 
       const key = event.key.toLowerCase();
       const hasModifier = event.metaKey || event.ctrlKey;
@@ -2415,7 +2229,8 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
       const existingEdge = edges.find((edge) => edge.source === selectedOrFirstNode.id && edge.sourceHandle === outputId);
       if (!targetNodeId) {
         if (!existingEdge) return;
-        setEdges(removeTimelineOutputEdge(edges, selectedOrFirstNode.id, outputId));
+        // Several routes can disappear in one option deletion. Remove each from the latest graph.
+        setEdges(removeTimelineOutputEdge(useProjectSessionStore.getState().edges, selectedOrFirstNode.id, outputId));
         return;
       }
 
@@ -2560,34 +2375,9 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
     [persistImportedAssets, t]
   );
 
-  const importButtonBackgroundImage = useCallback(async (file: File): Promise<OpenFMVAsset | null> => {
-    setIsImportingAsset(true);
-    setAssetLibraryError('');
-    try {
-      const asset = await importAssetFromFile(file);
-      if (asset.type !== 'image') throw new Error(t('fields.buttonBackgroundImageOnly'));
-
-      const targetProjectId = currentProjectId ?? (await saveProjectSession())?.id;
-      if (!targetProjectId) throw new Error(t('panel.selectProjectBeforeImport'));
-
-      const savedProject = await addAssetsToLocalProject(targetProjectId, [asset]);
-      if (!savedProject) throw new Error(t('panel.selectProjectBeforeImport'));
-      refreshAssetLibrary();
-      return asset;
-    } catch (error) {
-      console.error('Failed to import button background image', error);
-      const message = isStorageQuotaError(error) ? t('panel.quotaExceeded') : error instanceof Error ? error.message : t('panel.importFailed');
-      setAssetLibraryError(message);
-      alert(message);
-      return null;
-    } finally {
-      setIsImportingAsset(false);
-    }
-  }, [currentProjectId, refreshAssetLibrary, saveProjectSession, t]);
-
   useEffect(() => {
     const handlePaste = (event: ClipboardEvent) => {
-      if (event.defaultPrevented || isShortcutEditingTarget(event.target)) return;
+      if (event.defaultPrevented || document.querySelector('[data-timeline-panel]') || isShortcutEditingTarget(event.target)) return;
 
       const files = getMediaFilesFromClipboardData(event.clipboardData);
       if (files.length > 0) {
@@ -2709,7 +2499,7 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
     const hasFiles = files.length > 0 || event.dataTransfer.types.includes('Files');
 
     return {
-      interactionType: isInteractionClipType(interactionType) ? interactionType : null,
+      interactionType: isActivityTool(interactionType) ? interactionType : null,
       assetItem,
       files,
       hasFiles,
@@ -3329,7 +3119,8 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
       clipId: clip.id,
       clipIds: linkedDragClipIds,
       mode,
-      offsetTime: mode === 'move' ? Math.max(0, pointerTime(event.clientX) - clip.startTime) : 0,
+      // Anchor the actual edge, even for a short clip rendered at minimum width.
+      offsetTime: pointerTime(event.clientX) - (mode === 'trim-right' ? getClipEndTime(clip) : clip.startTime),
       originX: event.clientX,
       originY: event.clientY,
     });
@@ -3468,16 +3259,16 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
     };
 
     const applyTimelineDrag = (clientX: number, clientY: number) => {
-      if (!hasPointerMovedPastDragThreshold(timelineDrag.originX, timelineDrag.originY, clientX, clientY)) return;
+      if (!timelineDragHistoryPushedRef.current && !hasPointerMovedPastDragThreshold(timelineDrag.originX, timelineDrag.originY, clientX, clientY)) return;
       const clipRef = findTimelineClip(timeline, timelineDrag.clipId);
       if (!clipRef) return;
       const dragClipIds = timelineDrag.clipIds.length > 0 ? timelineDrag.clipIds : [timelineDrag.clipId];
       const isGroupMove = timelineDrag.mode === 'move' && dragClipIds.length > 1;
       const snapPoints = isSnappingEnabled ? buildTimelineSnapPoints({ timeline, playheadTime: currentTime, excludeClipIds: dragClipIds }) : [];
-      const rawTime = pointerTime(clientX);
+      const rawTime = Math.max(0, pointerTime(clientX) - timelineDrag.offsetTime);
 
       if (timelineDrag.mode === 'move') {
-        const rawStart = Math.max(0, rawTime - timelineDrag.offsetTime);
+        const rawStart = rawTime;
         const snappedStart = isSnappingEnabled ? getSnapAdjustedClipStart({ clip: clipRef.clip, targetStartTime: rawStart, snapPoints }) : rawStart;
         const boundedStart = Math.max(0, roundTimelineTime(snappedStart));
         const newTrackInsertTarget = getNewTrackInsertTargetAtPointer(clientY);
@@ -3579,10 +3370,12 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
 
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp, { once: true });
+    window.addEventListener('pointercancel', handlePointerUp, { once: true });
     return () => {
       if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
     };
   }, [applyTimelineEdgeScroll, currentTime, getNewTrackInsertTargetAtPointer, getTrackAtPointer, isRippleEditingEnabled, isSnappingEnabled, pointerTime, pushTimelineHistory, timeline, timelineDrag, writeTimeline]);
 
@@ -3624,38 +3417,6 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
     event.currentTarget.setPointerCapture(event.pointerId);
   };
 
-  const handleOverlayRotatePointerDown = (clip: TimelineInteractionClip, event: React.PointerEvent<HTMLElement>) => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-    const frame = previewFrameRef.current;
-    if (!frame) return;
-    const bounds = frame.getBoundingClientRect();
-    const clipRect = getClipRect(clip);
-    const centerX = bounds.left + (clipRect.x + clipRect.width / 2) * bounds.width;
-    const centerY = bounds.top + (clipRect.y + clipRect.height / 2) * bounds.height;
-    const originAngle = getPointerAngleDegrees(centerX, centerY, event.clientX, event.clientY);
-    const originRotation = getTimelineClipRotation(clip);
-    selectSingleClip(clip.id);
-    overlayDragHistoryPushedRef.current = false;
-    overlayDragHistorySnapshotRef.current = timeline;
-    overlayRotateStateRef.current = {
-      lastAngle: originAngle,
-      rotation: originRotation,
-    };
-    setOverlayDrag({
-      clipId: clip.id,
-      mode: 'rotate',
-      centerX,
-      centerY,
-      originAngle,
-      originRotation,
-      originX: event.clientX,
-      originY: event.clientY,
-    });
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-
   useEffect(() => {
     if (!overlayDrag) return;
 
@@ -3682,34 +3443,6 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
       const clip = clipRef?.clip;
       const canTransformClip = clip && !clipRef.track.locked && (isInteractionClip(clip) || (isMediaClip(clip) && isVisualMediaClip(clip)));
       if (!canTransformClip) return;
-
-      if (overlayDrag.mode === 'rotate') {
-        const pointerDistance = Math.hypot(event.clientX - overlayDrag.centerX, event.clientY - overlayDrag.centerY);
-        if (pointerDistance < OVERLAY_ROTATION_DEAD_ZONE_PX) return;
-        const pointerAngle = getPointerAngleDegrees(overlayDrag.centerX, overlayDrag.centerY, event.clientX, event.clientY);
-        const rotateState = overlayRotateStateRef.current ?? {
-          lastAngle: overlayDrag.originAngle,
-          rotation: overlayDrag.originRotation,
-        };
-        const rawRotation = rotateState.rotation + getShortestRotationDelta(pointerAngle, rotateState.lastAngle);
-        const nextRotation = roundOverlayRotation(isSnappingEnabledRef.current ? snapOverlayRotation(rawRotation) : rawRotation);
-        overlayRotateStateRef.current = {
-          lastAngle: pointerAngle,
-          rotation: nextRotation,
-        };
-        if (getTimelineClipRotation(clip) === nextRotation) return;
-        updateOverlaySnapLines([]);
-        writeOverlayDrag(updateTimelineClip({
-          timeline: sourceTimeline,
-          clipId: overlayDrag.clipId,
-          update: (item) => (
-            isInteractionClip(item) || (isMediaClip(item) && isVisualMediaClip(item))
-              ? { ...item, rotation: nextRotation }
-              : item
-          ),
-        }));
-        return;
-      }
 
       const snapTargets = buildPreviewSnapTargets(
         [...sourceCompiledTimeline.visualMediaClips, ...sourceCompiledTimeline.interactionClips]
@@ -3741,7 +3474,6 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
     const handlePointerUp = () => {
       overlayDragHistoryPushedRef.current = false;
       overlayDragHistorySnapshotRef.current = null;
-      overlayRotateStateRef.current = null;
       setOverlayDrag(null);
       updateOverlaySnapLines([]);
     };
@@ -3765,6 +3497,22 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
     insertAchievementComponent(componentId,target?pointerTime(event.clientX):currentTime,track?.type==='achievement'?track.id:undefined);
   };
 
+  useEffect(()=>{setTest(undefined);setOriginal(false)},[selectedOrFirstNode?.id,currentProjectId]);
+  useEffect(()=>{
+    if(!test&&!enlarged&&!original)return;
+    const escape=(e:KeyboardEvent)=>{
+      if(e.key!=='Escape'||e.defaultPrevented)return;
+      if(test)setTest(undefined);else if(original)setOriginal(false);else setEnlarged(false);
+    };
+    window.addEventListener('keydown',escape);
+    return ()=>window.removeEventListener('keydown',escape);
+  },[test,enlarged,original]);
+  const result=test&&reachedResult(test.snapshot,test.group);
+  const previewTime=test?.snapshot.timelineTime??currentTime;
+  const previewMedia=test?.snapshot.currentNode?getActiveTimelineMediaClips(test.snapshot.currentNode,previewTime)
+    .filter((clip):clip is TimelineMediaClip&{type:'video'|'image'}=>isVisualMediaClip(clip)):activeVisualMediaClips;
+  const grouped=selectedGroup&&selectedGroup.clips.length>1?selectedGroup:null;
+  const conflict=grouped&&conflictingTracks(grouped,selectedOrFirstNode?.id??'',edges);
   if (!selectedOrFirstNode) {
     return (
       <div className="flex h-full items-center justify-center p-8 text-white">
@@ -3789,9 +3537,9 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
         {frameStatus.text}
         {frameStatus.kind !== 'busy' && <Button variant="ghost" size="icon" type="button" onClick={() => setFrameStatus(null)} aria-label={t('timeline.context.dismissFrameStatus')}><X size={16} /></Button>}
       </div>}
-      <div className="ii-editor" onDropCapture={dropAchievement} onDragOverCapture={event=>{if(Array.from(event.dataTransfer.types).includes('application/ii-achievement-component')){event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect='copy';}}}>
+      <div className="ii-editor scene-workspace" data-folded={folded||enlarged} data-expanded={enlarged} data-testing-scene={test?'true':undefined} onDropCapture={dropAchievement} onDragOverCapture={event=>{if(Array.from(event.dataTransfer.types).includes('application/ii-achievement-component')){event.preventDefault();event.stopPropagation();event.dataTransfer.dropEffect='copy';}}}>
       <div className="ii-editor-grid">
-      <aside className="ii-ui ii-editor-panel ii-editor-library grid min-h-0 grid-cols-[48px_minmax(0,1fr)] overflow-hidden">
+      <aside inert={!!test} className="ii-ui ii-editor-panel ii-editor-library grid min-h-0 grid-cols-[48px_minmax(0,1fr)] overflow-hidden">
         <div className="flex flex-col border-r border-white/10 bg-[#141516]">
           <div className="flex flex-col gap-1 p-1.5">
             {([
@@ -3805,13 +3553,13 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
                 <Button variant="ghost" size="icon"
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveLibraryTab(item.id)}
+                  onClick={() => {setActiveLibraryTab(item.id);setFolded(false);setEnlarged(false)}}
                   aria-label={item.label}
                   title={item.label}
                   aria-pressed={activeLibraryTab === item.id}
                   className={`grid h-openfmv-editor w-openfmv-editor place-items-center rounded-openfmv-tool border transition ${activeLibraryTab === item.id ? 'border-sky-400/45 bg-sky-500/14 text-sky-200' : 'border-transparent text-openfmv-muted hover:bg-white/[0.06] hover:text-white'}`}
                 >
-                  <Icon size={17} />
+                  <Icon size={17} /><span>{item.id==='achievements'?'成就':item.id==='interactions'?'交互':item.label}</span>
                 </Button>
               );
             })}
@@ -3820,7 +3568,8 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
 
         <div className="ii-editor-library-content grid min-h-0 grid-rows-[76px_minmax(0,1fr)]">
           <div className="flex items-center justify-between border-b border-white/10 px-3">
-            <div className="min-w-0 text-sm font-semibold text-openfmv-sub">{activePanelTitle}</div>
+            <div className="min-w-0 text-sm font-semibold text-openfmv-sub">{activeLibraryTab==='interactions'?'交互':activePanelTitle}</div>
+            <button className="scene-fold" type="button" title="收起资源库" aria-label="收起资源库" onClick={()=>setFolded(true)}><PanelLeftClose size={16}/></button>
             {isMediaLibraryTab ? (
               <div className="flex items-center gap-1">
                 <Button variant="ghost" size="icon" type="button" onClick={() => setAssetViewMode((mode) => (mode === 'grid' ? 'list' : 'grid'))} className="grid h-openfmv-tool w-openfmv-tool place-items-center rounded-openfmv-tool text-openfmv-muted transition hover:bg-white/[0.06] hover:text-white" title={t(assetViewMode === 'grid' ? 'panel.listView' : 'panel.gridView')} aria-label={t(assetViewMode === 'grid' ? 'panel.listView' : 'panel.gridView')}>
@@ -3833,35 +3582,6 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
                   <Upload size={14} />
                   {isImportingAsset ? t('panel.importing') : t('actions.import')}
                 </Button>
-              </div>
-            ) : activeLibraryTab === 'interactions' ? (
-              <div className="flex items-center gap-1">
-                {interactionPanelClipTypes.map((type) => {
-                  const Icon = interactionIcons[type];
-                  return (
-                    <Button variant="ghost" size="icon"
-                      key={type}
-                      type="button"
-                      draggable
-                      onClick={() => addInteractionClip(type)}
-                      onDragStart={(event) => {
-                        setDraggedInteractionType(type);
-                        event.dataTransfer.effectAllowed = 'copy';
-                        event.dataTransfer.setData('application/openfmv-interaction-type', type);
-                        event.dataTransfer.setData('text/plain', t(`clipTypes.${type}`));
-                      }}
-                      onDragEnd={() => {
-                        setDraggedInteractionType(null);
-                        setDragTargetTrackId(null);
-                      }}
-                      className="grid h-openfmv-tool w-openfmv-tool place-items-center rounded-openfmv-tool border border-white/10 text-openfmv-sub transition hover:bg-white/[0.07] hover:text-white"
-                      title={t(`clipTypes.${type}`)}
-                      aria-label={t(`clipTypes.${type}`)}
-                    >
-                      <Icon size={15} />
-                    </Button>
-                  );
-                })}
               </div>
             ) : (
               <div />
@@ -3949,20 +3669,17 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
               )}
             </div>
           ) : activeLibraryTab === 'achievements' ? (
-            <div className="min-h-0 overflow-y-auto p-3"><div className="grid gap-3">{achievementSystem.components.map(component=><Button variant="surface" key={component.id} className="rounded-openfmv-tool border border-white/10 bg-white/5 p-3 text-left text-xs" draggable onDragStart={event=>{event.dataTransfer.setData('application/ii-achievement-component',component.id);event.dataTransfer.effectAllowed='copy';}} onClick={()=>insertAchievementComponent(component.id)}><div style={{height:100}}><AchievementView component={component} system={achievementSystem} assetUrl={id=>`/api/projects/${currentProjectId}/assets/${id}/content`}/></div><strong>{component.name}</strong><small className="block text-openfmv-muted">{componentAchievementIds(component).map(id=>achievementSystem.definitions.find(d=>d.id===id)?.name??'失效绑定').join(' · ')||'未绑定成就'}</small><small className="block text-openfmv-muted">点击添加或拖入轨道</small></Button>)}</div>{!achievementSystem.components.length&&<p className="text-sm text-openfmv-muted">在左侧「成就 → 组件设计」创建组件后，即可添加到时间线。</p>}</div>
+            <div className="min-h-0 overflow-y-auto p-3"><div className="grid gap-3">{achievementSystem.components.map(component=><Button variant="surface" key={component.id} className="rounded-openfmv-tool border border-white/10 bg-white/5 p-3 text-left text-xs" draggable onDragStart={event=>{event.dataTransfer.setData('application/ii-achievement-component',component.id);event.dataTransfer.effectAllowed='copy';}} onClick={()=>insertAchievementComponent(component.id)}><div style={{height:100}}><AchievementView component={component} system={achievementSystem} assetUrl={id=>`/api/projects/${currentProjectId}/assets/${id}/content`}/></div><strong>{component.name}</strong><small className="block text-openfmv-muted">{componentAchievementIds(component).map(id=>achievementSystem.definitions.find(d=>d.id===id)?.name??'失效绑定').join(' · ')||'未绑定成就'}</small><small className="block text-openfmv-muted">点击添加或拖入轨道</small></Button>)}</div>{!achievementSystem.components.length&&<div className="scene-no-achievements"><p>成就组件用于在画面上展示数值和进度。创建组件后，可以点击或拖入时间线。</p>
+                {onOpenAchievements&&<Button size="sm" onClick={onOpenAchievements}>前往成就</Button>}
+                <p>需要计分？右键互动片段选择「调整成就数值」，或在选择中设置「选项计分」。</p></div>}</div>
           ) : activeLibraryTab === 'interactions' ? (
             <div className="min-h-0 overflow-y-auto p-3">
-              <h3 className="mb-3 text-xs font-semibold text-white">添加互动</h3>
+
               <div className="grid grid-cols-1 gap-2">
+                <ActivityLibrary drag={setDraggedInteractionType} hasSource={!!activitySources(nodes).length} add={tool=>addInteractionClipAtTime(tool,currentTime)}/>
                 <ComponentLibrary time={currentTime} duration={timeline.duration} add={clip=>{writeTimeline(insertTimelineClip({timeline,clip}));selectSingleClip(clip.id)}}/>
-                <ActivityLibrary hasSource={!!activitySources(nodes).length} add={preset=>{
- const source=activitySources(nodes)[0];
- const clip=makeActivity(preset,currentTime,timeline.duration,source&&{record:source.record,field:source.field,empty:'尚未填写'});
- writeTimeline(insertTimelineClip({timeline,clip}));selectSingleClip(clip.id);
-}}/>
-{interactionTemplates.map(template => <Button variant="surface" key={template.id} type="button" onClick={()=>addTemplate(template.id)} className="flex flex-col items-start gap-1 rounded-openfmv-tool border border-white/10 bg-white/[0.045] p-3 text-left text-xs text-openfmv-sub hover:bg-white/[0.07]"><strong>{template.label}</strong><span className="text-[10px] text-openfmv-muted">{template.description}</span></Button>)}
               </div>
-              <p className="mt-3 text-[10px] text-openfmv-muted">添加后在画面调整位置，在时间线上调整窗口，并选择结果场景。</p>
+
             </div>
           ) : (
             <div />
@@ -3972,6 +3689,11 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
 
       <section className="ii-editor-preview min-h-0 overflow-hidden rounded-openfmv-tool border border-white/10 bg-[#171717]">
         <div className="flex size-full min-h-0 min-w-0 flex-col">
+          <div className="scene-preview-bar">
+            <div ref={setDock} className="scene-tools" inert={!!selectedClipRef?.track.locked} hidden={original||!!test}/>
+            {!test&&<button type="button" aria-label="原始画面" aria-pressed={original} title="隐藏互动与覆盖组件" onClick={()=>setOriginal(!original)}><PanelsTopLeft size={15}/><span>原始画面</span></button>}
+            <button type="button" aria-label={enlarged?'恢复布局':'放大预览'} title={enlarged?'恢复布局':'放大预览'} onClick={()=>setEnlarged(!enlarged)}>{enlarged?<Minimize2 size={15}/>:<Maximize2 size={15}/>}<span>{enlarged?'恢复布局':'放大预览'}</span></button>
+          </div>
           <div className="flex min-h-0 min-w-0 flex-1 p-2 pb-0">
             <div ref={previewViewportRef} className="relative flex size-full min-h-0 min-w-0 items-center justify-center overflow-visible">
               <div
@@ -3987,17 +3709,17 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
                 }}
               >
               <div className="absolute inset-0 overflow-hidden">
-                {activeVisualMediaClips.length > 0 ? (
-                  activeVisualMediaClips.map((clip) => (
+                {previewMedia.length > 0 ? (
+                  previewMedia.map((clip) => (
                     <PreviewMediaLayer
                       key={clip.id}
                       clip={clip}
-                      selected={clip.id === selectedClip?.id}
-                      currentTime={currentTime}
+                      selected={!original&&!test&&clip.id === selectedClip?.id}
+                      currentTime={previewTime}
                       isTimelinePlaying={isTimelinePlaying}
                     playerRef={clip.id === visualMediaClip?.id && clip.type === 'video' ? videoRef : undefined}
-                    onPointerDown={handleOverlayPointerDown}
-                    onClick={selectSingleClip}
+                    onPointerDown={test?()=>{}:handleOverlayPointerDown}
+                    onClick={test?()=>{}:selectSingleClip}
                     onResizePointerDown={handleOverlayResizePointerDown}
                     onAspectRatioReady={handlePreviewMediaAspectRatioReady}
                   />
@@ -4018,96 +3740,25 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
                     style={line.orientation === 'vertical' ? { left: `${line.position * 100}%` } : { top: `${line.position * 100}%` }}
                   />
                 ))}
-                {selectedClip?.type==='button'&&selectedClip.activity&&<TargetOverlay time={currentTime} key={selectedClip.id} clip={selectedClip} onChange={next=>updateClip(selectedClip.id,()=>next)}/>}
-{compiledTimeline.interactionClips.filter(c=>!c.activity).map((clip) => {
-                  const resolvedClip = resolveTimelineClipKeyframes(clip, currentTime);
-                  const rect = getClipRect(resolvedClip);
-                  const active = isTimelineClipActive(clip, currentTime);
-                  const qteConfig = isQteButtonClip(resolvedClip) ? getQteConfig(resolvedClip) : null;
-                  const qteCueLabel = qteConfig && qteConfig.showCueLabel !== false ? getQteCueLabel(qteConfig) : null;
-                  const buttonVisualStyle = getButtonClipInlineStyle(resolvedClip);
-                  const selected = resolvedClip.id === selectedClip?.id;
-                  const previewOpacity = active || selected
-                    ? getTimelineClipOpacity(resolvedClip)
-                    : Math.min(getTimelineClipOpacity(resolvedClip), 0.45);
-                  const rotating = overlayDrag?.mode === 'rotate' && overlayDrag.clipId === resolvedClip.id;
-                  return (
-                    <button
-                      key={clip.id}
-                      type="button"
-                      onPointerDown={(event) => handleOverlayPointerDown(resolvedClip, event)}
-                      onClick={() => selectSingleClip(resolvedClip.id)}
-                      className={getPreviewClipClassName(resolvedClip, selected, active)}
-                      style={{
-                        left: `${rect.x * 100}%`,
-                        top: `${rect.y * 100}%`,
-                        width: `${rect.width * 100}%`,
-                        height: `${rect.height * 100}%`,
-                        opacity: previewOpacity,
-                        transform: `rotate(${getTimelineClipRotation(resolvedClip)}deg)`,
-                        transformOrigin: 'center',
-                        transition: rotating ? 'none' : undefined,
-                        backgroundColor: 'transparent',
-                        borderColor: 'transparent',
-                        borderWidth: 0,
-                        boxShadow: 'none',
-                        color: buttonVisualStyle.color,
-                      }}
-                    >
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute inset-0"
-                        style={buttonVisualStyle}
-                      />
-                      {qteConfig ? (
-                        <span style={resolvedClip.style?.textAlign?{width:'100%'}:undefined} className="relative z-10 flex min-w-0 max-w-full flex-col items-center justify-center gap-0.5 text-center leading-tight">
-                          {qteConfig.showCueLabel !== false && qteConfig.prompt && <span style={getButtonCueStyle(resolvedClip)} className="block max-w-full truncate text-[10px] text-white/75">{qteConfig.prompt}</span>}
-                  {qteCueLabel && (
-                            <span style={getButtonCounterStyle(resolvedClip)} className="block max-w-full truncate font-mono text-[10px] font-semibold leading-none text-white/75">
-                              {qteCueLabel}
-                            </span>
-                          )}
-                          <span style={getButtonLabelStyle(resolvedClip)} className="block max-w-full truncate">{getTimelineQteDisplayName(resolvedClip)}</span>
-                        </span>
-                      ) : (
-                        <span style={getButtonLabelStyle(resolvedClip)} className="relative z-10 truncate">{getAchievementClipLabel(resolvedClip)}</span>
-                      )}
-                      {qteConfig?.showCountdown !== false && qteConfig && <span className="pointer-events-none absolute bottom-1 left-2 right-2 h-1 overflow-hidden rounded-full bg-white/18" style={{backgroundColor:resolvedClip.style?.countdownTrackColor}}><span className="block h-full rounded-full bg-white" style={{backgroundColor:resolvedClip.style?.countdownColor,width:`${Math.max(0,Math.min(1,1-(currentTime-resolvedClip.startTime)/resolvedClip.duration))*100}%`}} /></span>}
-                      {selected && overlayResizeHandles.map((item) => (
-                        <span
-                          key={item.handle}
-                          data-node-overlay-resize-handle={item.handle}
-                          onPointerDown={(event) => handleOverlayResizePointerDown(resolvedClip, item.handle, event)}
-                          className={`absolute z-20 h-2.5 w-2.5 rounded-full border border-white bg-sky-400 shadow-[0_0_0_2px_rgba(0,0,0,0.35)] ${item.className}`}
-                        />
-                      ))}
-                    </button>
-                  );
+                {test&&!result&&<div className="scene-simulation" data-outline={outline}><ActivityStage snapshot={test.snapshot} dispatch={event=>{
+                  const snapshot=test.player.dispatch(event);
+                  setTest(previous=>previous?.player===test.player?{...previous,snapshot}:previous);
+                }}/></div>}
+                {!original&&!test&&previewClips.map(clip=>{
+                  const inactive=clip.id!==selectedClipId;
+                  const locked=timeline.tracks.some(track=>track.locked&&track.clips.some(c=>c.id===clip.id));
+                  return <div data-area-clip={clip.id} key={clip.id} className="contents" inert={locked}>
+                    <TargetOverlay projectId={currentProjectId} ui={inactive ? {
+                      inactive:true, selected:{id:''}, obstacles:peerZones(previewClips,clip.id),
+                      select:selection=>{selectSingleClip(clip.id);areaUi.select(selection,clip.id);},
+                    }:selectedUi} time={currentTime} clip={clip} onChange={next=>{if(!locked)updateClip(clip.id,()=>next)}}/>
+                  </div>;
                 })}
               </div>
-              {timeline.tracks.filter(track=>track.type==='achievement'&&!track.hidden).flatMap(track=>track.clips).map(clip=>{
+              {!test&&!original&&timeline.tracks.filter(track=>track.type==='achievement'&&!track.hidden).flatMap(track=>track.clips).map(clip=>{
                 if(clip.type!=='achievement'||!isTimelineClipActive(clip,currentTime))return null;const component=achievementSystem.components.find(c=>c.id===clip.componentId);if(!component)return null;
                 return <TimelineAchievementLayer key={clip.id} clip={clip} component={component} system={achievementSystem} projectId={currentProjectId} selected={selectedClipId===clip.id} locked={Boolean(findTimelineClip(timeline,clip.id)?.track.locked)} onSelect={()=>selectSingleClip(clip.id)} onCommit={rect=>updateClip(clip.id,item=>item.type==='achievement'?{...item,rect}:item)}/>;
               })}
-              {selectedButtonToolbarClip && (
-                <PreviewButtonRotationHandle
-                  clip={selectedButtonToolbarClip}
-                  dragging={overlayDrag?.mode === 'rotate' && overlayDrag.clipId === selectedButtonToolbarClip.id}
-                  label={t('fields.rotation')}
-                  onPointerDown={handleOverlayRotatePointerDown}
-                />
-              )}
-              {selectedButtonToolbarClip && overlayDrag?.mode !== 'rotate' && (
-                <ButtonFloatingStyleToolbar
-                  t={t}
-                  clip={selectedButtonToolbarClip}
-                  assetItems={assetLibrary}
-                  draggedAssetId={draggedAssetId}
-                  isImportingImage={isImportingAsset}
-                  onImportImage={importButtonBackgroundImage}
-                  onUpdate={(update) => updateClip(selectedButtonToolbarClip.id, (clip) => (isInteractionClip(clip) ? update(clip) : clip))}
-                />
-              )}
             </div>
             {activeAudioClips.map((clip) => (
               <PreviewAudioLayer key={clip.id} clip={clip} currentTime={currentTime} isTimelinePlaying={isTimelinePlaying} />
@@ -4117,36 +3768,49 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
 
           <div className="ii-ui ii-editor-playbar grid shrink-0 grid-cols-[1fr_auto_1fr] items-center px-3">
             <div className="flex min-w-0 items-center font-mono text-xs">
-              <span className="text-white">{currentTime.toFixed(2)}</span>
+              <span className="text-white">{previewTime.toFixed(2)}</span>
               <span className="px-2 text-openfmv-muted">/</span>
-              <span className="text-openfmv-muted">{timeline.duration.toFixed(2)}s</span>
+              <span className="text-openfmv-muted">{(test?.snapshot.currentNode?.data.timeline?.duration??timeline.duration).toFixed(2)}s</span>
             </div>
-            <Button variant="ghost" size="icon" type="button" onClick={toggleTimelinePlayback} aria-pressed={isTimelinePlaying} className={`grid h-openfmv-tool w-openfmv-tool place-items-center rounded-openfmv-pill transition hover:bg-white/[0.12] hover:text-white ${isTimelinePlaying ? 'bg-sky-400/18 text-sky-100' : 'text-openfmv-sub'}`} title={isTimelinePlaying ? t('actions.pause') : t('actions.play')} aria-label={isTimelinePlaying ? t('actions.pause') : t('actions.play')}>
+            <Button variant="ghost" size="icon" type="button" disabled={!!test} onClick={toggleTimelinePlayback} aria-pressed={isTimelinePlaying} className={`grid h-openfmv-tool w-openfmv-tool place-items-center rounded-openfmv-pill transition hover:bg-white/[0.12] hover:text-white ${isTimelinePlaying ? 'bg-sky-400/18 text-sky-100' : 'text-openfmv-sub'}`} title={isTimelinePlaying ? t('actions.pause') : t('actions.play')} aria-label={isTimelinePlaying ? t('actions.pause') : t('actions.play')}>
               {isTimelinePlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
             </Button>
             <div className="min-w-0 justify-self-end text-right text-xs font-semibold text-openfmv-sub">
-              <span className="block truncate">{getNodeTitle(selectedOrFirstNode, t)}</span>
+              <span className="block truncate">{test?.snapshot.currentNode?.data.title??getNodeTitle(selectedOrFirstNode, t)}</span>
             </div>
           </div>
         </div>
       </section>
 
       <aside ref={inspectorRef} onScroll={event=>{if(currentProjectId&&selectedOrFirstNode?.id)useEditorSession.getState().remember(currentProjectId,selectedOrFirstNode.id,{inspectorScroll:event.currentTarget.scrollTop});}} className="ii-ui ii-editor-panel ii-editor-inspector min-h-0 overflow-y-auto">
+        {test?<TestSummary test={test} close={()=>setTest(undefined)} outline={outline} setOutline={setOutline}/>:<>
         <div className="border-b border-white/10 px-3 py-2.5">
+          {selectedGroup&&<button className="scene-try" disabled={!!conflict} onClick={()=>{
+            setIsTimelinePlaying(false);setOriginal(false);
+            setTest(rehearse({nodes,edges},selectedOrFirstNode.id,selectedGroup,achievementSystem,currentProjectId));
+          }}><Play size={14}/>测试此互动</button>}
           <div className="flex items-center justify-between gap-3">
             <div className="text-[10px] font-semibold uppercase tracking-[0.24em] text-openfmv-muted">{t('inspector.title')}</div>
-            {selectedClip && <span className="rounded-openfmv-pill border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[9px] font-semibold uppercase text-openfmv-sub">{selectedClip.type}</span>}
+            {selectedClip && selectedClip.type !== 'button' && <span className="rounded-openfmv-pill border border-white/10 bg-white/[0.06] px-2 py-0.5 text-[9px] font-semibold uppercase text-openfmv-sub">{selectedClip.type}</span>}
           </div>
-          <h2 className="mt-1.5 truncate text-sm font-semibold text-white">{selectedClip ? getAchievementClipLabel(selectedClip) : t('inspector.noClipSelected')}</h2>
+          <h2 className="mt-1.5 truncate text-sm font-semibold text-white">{selectedClip ? selectedClip.authorAlias || (selectedClip.type === 'button' && selectedClip.activity?.version===2 && selectedClip.activity.kind==='native' && !selectedClip.activity.targets.some(t=>t.action==='hold') ? '限时操作' : getAchievementClipLabel(selectedClip)) : t('inspector.noClipSelected')}</h2>
         </div>
 
         <div className="p-3">
-        {selectedClip?.type==='button'&&<ClipCheckpoint key={'checkpoint-'+selectedClip.id} nodeId={selectedOrFirstNode?.id??''} clipId={selectedClip.id}/>}
+        {selectedGroup&&selectedClip&&<div className="scene-rule-row"><button type="button" className="scene-rule" data-joint={!!grouped} disabled={selectedClipRef?.track.locked} onClick={()=>setClipPanel({kind:'group',id:selectedClip.id,scene:selectedOrFirstNode.id})}>
+          <Layers3 size={15}/>{grouped?'共同确认 · '+grouped.clips.length+' 轨　'+grouped.start.toFixed(2)+'–'+grouped.end.toFixed(2)+' s':'设置完成条件'}
+        </button>
+        <button type="button" aria-label="片段菜单" className="scene-more" onClick={event=>openTimelineContextMenu(event,{
+          kind:'clip',clipId:selectedClip.id,trackId:selectedClipRef?.track.id,trackType:selectedClipRef?.track.type,time:currentTime
+        })}><Ellipsis size={16}/></button></div>}
+        {conflict&&<p role="alert" className="scene-conflict">这几轨可能跳到不同场景。请统一去向，或只让一轨跳转，其余选「继续播放」。</p>}
+        {selectedClipRef?.track.locked&&<p className="scene-conflict">轨道已锁定，请在轨道左侧解锁后编辑。</p>}
+        <div inert={!!selectedClipRef?.track.locked}>
         {!selectedClip ? (
           <div className="rounded-openfmv-tool border border-white/10 bg-white/[0.035] p-4 text-sm leading-6 text-openfmv-muted">
             {t('inspector.empty')}
           </div>
-        ) : selectedClip.type==='button'&&selectedClip.activity ? <ActivityEditor time={currentTime} key={'activity-'+selectedClip.id} clip={selectedClip} onChange={next=>updateClip(selectedClip.id,()=>next)} nodes={nodes} edges={edges} nodeId={selectedOrFirstNode?.id??''} assets={assetLibrary.filter(s=>s.projectId===currentProjectId).map(s=>s.asset)} connect={updateTimelineOutputTarget}/> : selectedClip.type==='achievement' ? <AchievementClipInspector clip={selectedClip} onChange={next=>updateClip(selectedClip.id,()=>next)}/> : isMediaClip(selectedClip) ? (
+        ) : selectedClip.type==='button'&&selectedClip.activity ? <ActivityEditor sceneCodes={sceneCodes} onOpenAchievements={onOpenAchievements} definitions={achievementSystem.definitions} primary={!selectedGroup || selectedGroup.clips[0].id===selectedClip.id} sharedAction={selectedGroup?.clips.some(c=>c.activity?.version===1 && c.activity.targets.some(t=>!t.disabled && t.kind!=='display'))} sharedCount={selectedGroup?.clips.length} ui={selectedUi} time={currentTime} key={'activity-'+selectedClip.id} clip={selectedClip} onChange={next=>updateClip(selectedClip.id,()=>next)} nodes={nodes} edges={edges} nodeId={selectedOrFirstNode?.id??''} assets={assetLibrary.filter(s=>s.projectId===currentProjectId).map(s=>s.asset)} connect={updateTimelineOutputTarget}/> : selectedClip.type==='achievement' ? <AchievementClipInspector clip={selectedClip} onChange={next=>updateClip(selectedClip.id,()=>next)}/> : isMediaClip(selectedClip) ? (
           <MediaClipInspector
             t={t}
             clip={resolveTimelineClipKeyframes(selectedClip, currentTime)}
@@ -4156,23 +3820,14 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
             onRemoveKeyframes={(keyframeIds) => removeClipKeyframes(selectedClip.id, keyframeIds)}
             onDelete={deleteSelectedClip}
           />
-        ) : isInteractionClip(selectedClip) ? (
-          <InteractionClipInspector
-            t={t}
-            clip={resolveTimelineClipKeyframes(selectedClip, currentTime)}
-            nodes={nodes}
-            activeNode={selectedOrFirstNode}
-            edges={edges}
-            onOutputTargetChange={updateTimelineOutputTarget}
-            onUpdate={(update) => updateClip(selectedClip.id, (clip) => (isInteractionClip(clip) ? update(clip) : clip))}
-          />
         ) : null}
-        {selectedClip?.type==='button'&&<AchievementEffectsEditor key={selectedClip.id} definitions={achievementSystem.definitions} actions={selectedClip.activity?{success:selectedClip.activity.effects??[],timeout:selectedClip.achievementActions?.timeout??[]}:selectedClip.achievementActions} qte={selectedClip.mode==='qte'||(selectedClip.activity?.version===2&&selectedClip.activity.kind==='native')} onChange={achievementActions=>updateClip(selectedClip.id,clip=>clip.type==='button'?clip.activity?{...clip,activity:{...clip.activity,effects:achievementActions.success},...(clip.activity.version===2&&clip.activity.kind==='native'?{achievementActions:{success:[],timeout:achievementActions.timeout}}:{})}:{...clip,achievementActions}:clip)}/>}
         </div>
+        </div>
+        </>}
       </aside>
       </div>
 
-      <section className="ii-editor-timeline mx-3 mb-3 h-[34vh] min-h-[260px] shrink-0 overflow-hidden rounded-openfmv-tool border border-white/10 bg-[#171717]">
+      <section inert={!!test} className="ii-editor-timeline mx-3 mb-3 h-[34vh] min-h-[260px] shrink-0 overflow-hidden rounded-openfmv-tool border border-white/10 bg-[#171717]">
         <div className="ii-ui ii-editor-toolbar relative flex items-center justify-between border-b border-white/10 px-3">
           <div className="flex items-center gap-1 text-openfmv-sub">
             {([
@@ -4192,6 +3847,12 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
               { icon: Bookmark, label: currentBookmark ? t('timeline.toolbar.removeMarker') : t('timeline.toolbar.marker'), onClick: toggleCurrentBookmark, active: Boolean(currentBookmark) },
             ]).map((item) => {
               const Icon = item.icon;
+              const hint = !item.disabled ? '' : selectedClipRef?.track.locked ? '请先解锁轨道'
+                : Icon===Snowflake ? '请选择可定格的视频'
+                : Icon===Headphones ? '请选择带原声的视频'
+                : Icon===Volume2 || Icon===VolumeX ? '请选择音频或带原声的视频'
+                : Icon===Diamond ? '请先添加关键帧'
+                : [AlignLeft, AlignRight, Scissors].includes(Icon) ? '请将播放头移到可剪切的片段内' : '';
               return (
                 <Button variant="ghost" size="icon"
                   key={item.label}
@@ -4200,7 +3861,7 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
                   disabled={item.disabled}
                   aria-pressed={item.active}
                   className={`grid h-openfmv-tool w-openfmv-tool place-items-center rounded-openfmv-tool transition hover:bg-white/[0.07] hover:text-white disabled:opacity-35 ${item.active ? 'bg-amber-400/16 text-amber-200' : ''}`}
-                  title={item.label}
+                  title={hint ? item.label+' · '+hint : item.label}
                   aria-label={item.label}
                 >
                   <Icon size={15} />
@@ -4260,11 +3921,13 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
                     <div
                       key={track.id}
                       data-node-timeline-track-head-id={track.id}
+                      title={track.name}
                       onContextMenu={(event) => handleTrackContextMenu(track, event, currentTime, { allowButtonTarget: true })}
                       onPointerDown={(event) => handleTrackReorderPointerDown(track, event)}
-                      className={`ii-ui ii-editor-track-head flex cursor-grab items-center justify-end gap-1 rounded-openfmv-tool px-2 text-openfmv-sub transition active:cursor-grabbing ${track.hidden ? 'opacity-55' : ''} ${track.locked ? 'bg-white/[0.035]' : ''} ${trackReorder?.trackId === track.id ? 'bg-sky-400/12 text-sky-100' : ''}`}
-                      style={{ height: trackHeight }}
+                      className={`ii-ui ii-editor-track-head relative flex cursor-grab items-center justify-end gap-1 rounded-openfmv-tool px-2 text-openfmv-sub transition active:cursor-grabbing ${track.hidden ? 'opacity-55' : ''} ${track.locked ? 'bg-white/[0.035]' : ''} ${trackReorder?.trackId === track.id ? 'bg-sky-400/12 text-sky-100' : ''}`}
+                      style={{ height: trackHeight, paddingTop:isCollapsed ? 0 : 14 }}
                     >
+                      {!isCollapsed && <span className="pointer-events-none absolute inset-x-2 top-0.5 truncate text-[10px] leading-3">{track.name}</span>}
                       {laneCount > 0 && (
                         <span className="mr-auto rounded-openfmv-tool border border-sky-300/20 bg-sky-400/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em] text-sky-200">
                           {t('fields.keyframes')}
@@ -4304,6 +3967,14 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
               onDrop={handleTimelineCanvasDrop}
             >
               <div data-node-timeline-ruler onPointerDown={handleTimelineScrubPointerDown} className="sticky top-0 z-20 h-9 cursor-crosshair border-b border-white/10 bg-[#0b1018]">
+                {groups.filter(g=>g.clips.length>1).map(g=><span className="scene-range" key={g.clips[0].id} style={{left:g.start*zoom,width:(g.end-g.start)*zoom}}/>)}
+                {draggingClip && (
+                  <span data-node-timeline-drag-time className="pointer-events-none sticky left-3 top-1 z-30 inline-flex gap-3 whitespace-nowrap rounded bg-zinc-800 px-2 py-1 text-xs tabular-nums text-white shadow">
+                    <span>开始 {draggingClip.startTime.toFixed(2)} 秒</span>
+                    <span>结束 {getClipEndTime(draggingClip).toFixed(2)} 秒</span>
+                    <span>时长 {draggingClip.duration.toFixed(2)} 秒</span>
+                  </span>
+                )}
                 {ticks.map((tick) => (
                   <div key={`${tick.time}-${tick.label || 'tick'}`} className={`absolute top-0 ${tick.label ? 'h-full border-l border-white/10' : 'h-2 border-l border-white/12'}`} style={{ left: tick.time * zoom }}>
                     {tick.label && (
@@ -4343,7 +4014,7 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
 
               <div className="relative z-10 flex flex-col p-1.5 pt-1" style={{ gap: TIMELINE_TRACK_GAP_PX }}>
                 {timeline.tracks.map((track) => {
-                  const baseTrackHeight = getNodeTimelineTrackHeight(track);
+                  const baseTrackHeight = Math.min(44,getNodeTimelineTrackHeight(track));
                   const trackHeight = getRenderedTrackHeight(track);
                   const clipHeight = track.collapsed ? TIMELINE_COLLAPSED_CLIP_HEIGHT_PX : TIMELINE_CLIP_HEIGHT_PX;
                   const clipTop = Math.max(0, (baseTrackHeight - clipHeight) / 2);
@@ -4380,24 +4051,28 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
                       const MediaIcon = isMediaClip(clip) ? mediaIcons[clip.type] : null;
                       const InteractionIcon = clip.type==='achievement'?Trophy:isInteractionClip(clip) ? interactionIcons[clip.type] : null;
                       const keyframeLanes = expandedKeyframeClipIdSet.has(clip.id) ? getTimelineClipKeyframeLanes(clip) : [];
+                      const common=sharedWindows.get(clip.id);
                       return (
                         <React.Fragment key={clip.id}>
+                          {common&&<span className="scene-window" data-conflict={conflictingTracks(common,selectedOrFirstNode.id,edges)} style={{left:common.start*zoom,width:(common.end-common.start)*zoom}}/>}
                           <button
                             type="button"
                             data-node-timeline-clip-id={clip.id}
+                            data-type={clip.type} data-selected={selected}
+                            title={clip.authorAlias || getAchievementClipLabel(clip)}
                             onPointerDown={(event) => handleTimelineClipPointerDown(clip, event, 'move')}
                             onContextMenu={(event) => handleClipContextMenu(clip, event)}
                             onClick={(event) => {
                               event.stopPropagation();
                               updateCurrentTime(clip.startTime);
                             }}
-                            className={getClipTone(clip, selected)}
+                            className={getClipTone(clip, selected) + " touch-none"}
                             style={{ left, top: clipTop, width, height: clipHeight }}
                           >
                             {selected && !track.locked && (
                               <>
-                                <span data-node-timeline-trim-handle="left" onPointerDown={(event) => handleTimelineClipPointerDown(clip, event, 'trim-left')} className="absolute inset-y-0 left-0 w-2 cursor-w-resize bg-white/20" />
-                                <span data-node-timeline-trim-handle="right" onPointerDown={(event) => handleTimelineClipPointerDown(clip, event, 'trim-right')} className="absolute inset-y-0 right-0 w-2 cursor-e-resize bg-white/20" />
+                                <span data-node-timeline-trim-handle="left" onPointerDown={(event) => handleTimelineClipPointerDown(clip, event, 'trim-left')} title="拖动调整开始时间" className="absolute inset-y-0 left-0 z-20 w-2.5 touch-none cursor-w-resize bg-white/20 hover:bg-white/60" />
+                                <span data-node-timeline-trim-handle="right" onPointerDown={(event) => handleTimelineClipPointerDown(clip, event, 'trim-right')} title="拖动调整结束时间" className="absolute inset-y-0 right-0 z-20 w-2.5 touch-none cursor-e-resize bg-white/20 hover:bg-white/60" />
                               </>
                             )}
                             {isMediaClip(clip) && isVisualMediaClip(clip) && <MediaClipThumbnail clip={clip} />}
@@ -4427,10 +4102,19 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
                             <span className="relative z-10 flex min-w-0 items-center gap-1.5 px-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.7)]">
                               {MediaIcon && <MediaIcon size={13} />}
                               {InteractionIcon && <InteractionIcon size={13} />}
-                              <span className="truncate">{getAchievementClipLabel(clip)}</span>
+                              <span className="truncate">{clip.authorAlias || getAchievementClipLabel(clip)}
+                                {!clip.authorAlias && clip.type==='button' && clip.activity?.version===1 && clip.activity.targets[0]?.kind==='select' && ' · '+clip.activity.targets[0].options?.length+' 项'}</span>
+                              {clip.type==='button'&&width>175&&<span style={{paddingRight:width>205?26:0}} className="scene-time">{clip.startTime.toFixed(2)} – {getClipEndTime(clip).toFixed(2)} s</span>}
                               {clip.type === 'button' && clip.reviewRequired === 'position' && <span className="shrink-0 rounded bg-amber-500/20 px-1 text-[9px] text-amber-200">待核对位置</span>}
                             </span>
                           </button>
+                          {clip.type==='button' && width>205 && <button type="button"
+                            className="scene-clip-more" aria-label={(clip.authorAlias || getAchievementClipLabel(clip))+'的片段菜单'}
+                            style={{left:left+width-36,top:clipTop+(clipHeight-22)/2}}
+                            onPointerDown={event=>event.stopPropagation()} onClick={event=>{
+                              if(!selectedClipIdSet.has(clip.id))selectLinkedClipGroup(clip.id);
+                              openTimelineContextMenu(event,{kind:'clip',clipId:clip.id,trackId:track.id,trackType:track.type,time:clip.startTime});
+                            }}><Ellipsis size={14}/></button>}
                           {keyframeLanes.length > 0 && (
                             <TimelineClipExpandedKeyframeLanes
                               clip={clip}
@@ -4478,11 +4162,12 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
                 type="button"
                 data-node-timeline-playhead
                 onPointerDown={handleTimelineScrubPointerDown}
-                className="absolute bottom-0 top-0 z-40 -ml-2 w-4 cursor-col-resize"
+                className="pointer-events-none absolute bottom-0 top-0 z-40 -ml-2 w-4"
                 style={{ left: currentTime * zoom }}
                 title={t('timeline.seekTimeline')}
                 aria-label={t('timeline.seekTimeline')}
               >
+                <span className="pointer-events-auto absolute inset-x-0 top-0 h-9 touch-none cursor-col-resize" />
                 <span className="pointer-events-none absolute bottom-0 left-1/2 top-0 w-px bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.35)]" />
               </button>
               {marqueeRect && (
@@ -4503,11 +4188,54 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
       </section>
       </div>
 
+      {panel && (panel.kind === 'track' ? panelTrack : panelClip) && (
+        <Dialog.Root open onOpenChange={open=>{if(!open)closeClipPanel()}}>
+          <Dialog.Portal>
+            <Dialog.Overlay />
+            <Dialog.Content onOpenAutoFocus={event=>{
+              const input=document.querySelector<HTMLInputElement>('[data-timeline-panel] form input');
+              if(input){event.preventDefault();input.focus();input.select();}
+            }} data-timeline-panel={panel.kind} className="ii-editor-inspector" style={{width:'min(400px, calc(100vw - 32px))',maxHeight:'85dvh',overflowY:'auto'}} aria-describedby={undefined}>
+              <Dialog.Title>{clipPanels[panel.kind]}</Dialog.Title>
+              <Dialog.Close asChild>
+                <Button type="button" className="absolute top-4 right-4" variant="ghost" size="icon" aria-label="关闭"><X size={16}/></Button>
+              </Dialog.Close>
+              {panel.kind==='rename'||panel.kind==='track' ? (
+                <form onSubmit={event=>{
+                  event.preventDefault();
+                  const name = aliasInput.trim();
+                  if (panel.kind==='track' && panelTrack && name && name!==panelTrack.name) updateTrack(panel.id,{name});
+                  if (panel.kind==='rename' && panelClip && name!==(panelClip.authorAlias || getAchievementClipLabel(panelClip))) {
+                    updateClip(panel.id, clip=>({...clip,authorAlias:name || undefined}));
+                  }
+                  closeClipPanel();
+                }}>
+                  <Input aria-label={panel.kind==='track'?'轨道名称':'片段别名'} maxLength={80}
+                    onFocus={e=>e.currentTarget.select()} value={aliasInput} onChange={e=>setAliasInput(e.target.value)} />
+                  {panel.kind==='rename' && <p className="mt-2 text-xs text-openfmv-muted">仅在编辑器中显示。留空恢复原名。</p>}
+                  <footer>
+                    <Button variant="ghost" type="button" onClick={closeClipPanel}>取消</Button>
+                    <Button type="submit" disabled={panel.kind==='track'&&!aliasInput.trim()}>保存</Button>
+                  </footer>
+                </form>
+              ) : panelClip?.type==='button' && (panel.kind==='effects' ?
+                <ScoreEditor key={panelClip.id} onOpenAchievements={onOpenAchievements} clip={panelClip} definitions={achievementSystem.definitions} onChange={next=>updateClip(next.id,()=>next)} onClose={closeClipPanel}/>
+                : panelClip.activity && <ActivityEditor sceneCodes={sceneCodes} panel={panel.kind}
+                  primary={!selectedGroup || selectedGroup.clips[0].id===panelClip.id}
+                  sharedAction={selectedGroup?.clips.some(c=>c.activity?.version===1 && c.activity.targets.some(t=>!t.disabled && t.kind!=='display'))}
+                  sharedCount={selectedGroup?.clips.length} ui={selectedUi} time={currentTime} clip={panelClip}
+                  onChange={next=>updateClip(panel.id,()=>next)} nodes={nodes} edges={edges}
+                  nodeId={selectedOrFirstNode.id} assets={assetLibrary.filter(s=>s.projectId===currentProjectId).map(s=>s.asset)} connect={updateTimelineOutputTarget}/>
+              )}
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      )}
       {timelineContextMenu && (
         <div
           data-node-timeline-context-menu
           className="ii-ui ii-editor-menu fixed z-50 max-h-[calc(100dvh-16px)] w-[220px] overflow-y-auto rounded-openfmv-tool border border-white/10 bg-[#1b1b1b] p-1.5 text-sm text-openfmv-sub shadow-[0_20px_70px_rgba(0,0,0,0.45)]"
-          style={{ left: timelineContextMenu.x, top: timelineContextMenu.y }}
+          style={{ left: timelineContextMenu.x, top: timelineContextMenu.y, height: 'fit-content' }}
         >
           {timelineContextMenu.kind === 'keyframe' ? (
             <>
@@ -4537,6 +4265,19 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
             </>
           ) : timelineContextMenu.kind === 'clip' ? (
             <>
+              {contextMenuTrack?.locked&&<p className="p-2 text-xs text-orange-200">轨道已锁定，请在轨道左侧解锁后编辑。</p>}
+              <ContextMenuButton icon={Type} label="重命名" disabled={contextMenuTrack?.locked} onClick={() => openClipPanel('rename')} />
+              {menuButton && menuActivity && <>
+                <ContextMenuButton icon={Layers} label={clipPanels.group} disabled={contextMenuTrack?.locked}
+                  unavailable={fixedCompletion ? packageActivity?.reviewOf ? '回看沿用原操作的完成条件' : '完成条件由该组件固定' : undefined}
+                  onClick={()=>openClipPanel('group')} />
+                <ContextMenuButton icon={GitBranch} label={clipPanels.rules} disabled={contextMenuTrack?.locked} onClick={()=>openClipPanel('rules')} />
+                <ContextMenuButton icon={X} label={clipPanels.leave} disabled={contextMenuTrack?.locked} onClick={()=>openClipPanel(menuActivity.version===1 ? 'leave' : 'escape')} />
+                <ContextMenuButton icon={Trophy} label={clipPanels.effects} disabled={contextMenuTrack?.locked}
+                  unavailable={canEditScore(menuButton) ? undefined : '回看只展示原结果，不重复计分'}
+                  onClick={()=>openClipPanel('effects')} />
+              </>}
+              <div className="my-1 h-px bg-white/10" />
               <ContextMenuButton icon={Copy} label={t('timeline.context.copy')} disabled={selectedClipRefs.length === 0} onClick={() => runTimelineContextAction(copySelectedClip)} />
               <ContextMenuButton icon={Scissors} label={t('timeline.context.cut')} disabled={selectedEditableClipIds.length === 0} onClick={() => runTimelineContextAction(cutSelectedClip)} />
               <ContextMenuButton icon={ClipboardPaste} label={t('timeline.context.paste')} disabled={!clipClipboard} onClick={() => runTimelineContextAction(() => pasteClipboardClipAtTime(timelineContextMenu.time))} />
@@ -4547,15 +4288,15 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
               <ContextMenuButton icon={AlignRight} label={t('timeline.context.splitRight')} disabled={!canSplitContextClip} onClick={() => runTimelineContextAction(() => splitSelectedClipAtTime(timelineContextMenu.time, 'left', contextMenuClipRef ? [contextMenuClipRef.clip.id] : undefined))} />
               <ContextMenuButton icon={hasDisabledEditableClip ? Eye : EyeOff} label={hasDisabledEditableClip ? t('timeline.context.enableClips') : t('timeline.context.disableClips')} disabled={selectedEditableClipIds.length === 0} onClick={() => runTimelineContextAction(() => setSelectedClipsEnabled(hasDisabledEditableClip))} />
               <ContextMenuButton icon={hasHiddenEditableClip ? Eye : EyeOff} label={hasHiddenEditableClip ? t('timeline.context.showClips') : t('timeline.context.hideClips')} disabled={selectedEditableClipIds.length === 0} onClick={() => runTimelineContextAction(() => setSelectedClipsHidden(!hasHiddenEditableClip))} />
-              <ContextMenuButton icon={hasMutedEditableClip ? Volume2 : VolumeX} label={hasMutedEditableClip ? t('timeline.context.unmuteClips') : t('timeline.context.muteClips')} disabled={selectedEditableAudibleClipIds.length === 0} onClick={() => runTimelineContextAction(() => setSelectedClipsMuted(!hasMutedEditableClip))} />
-              <ContextMenuButton icon={Headphones} label={contextSourceAudioLabel} disabled={!canToggleContextSourceAudio} onClick={() => runTimelineContextAction(() => toggleSourceAudioForClip(contextMenuClipRef?.clip.id))} />
+              {(!menuButton || selectedEditableAudibleClipIds.length > 0) && <ContextMenuButton icon={hasMutedEditableClip ? Volume2 : VolumeX} label={hasMutedEditableClip ? t('timeline.context.unmuteClips') : t('timeline.context.muteClips')} disabled={selectedEditableAudibleClipIds.length === 0} onClick={() => runTimelineContextAction(() => setSelectedClipsMuted(!hasMutedEditableClip))} />}
+              {(!menuButton) && <ContextMenuButton icon={Headphones} label={contextSourceAudioLabel} disabled={!canToggleContextSourceAudio} onClick={() => runTimelineContextAction(() => toggleSourceAudioForClip(contextMenuClipRef?.clip.id))} />}
               {contextMenuClipRef?.clip.type === 'video' && (
                 <>
                   <ContextMenuButton icon={ImageIcon} label={t('timeline.context.extractFirstFrame')} disabled={!onExtractVideoFrame || extractingFrame.current} onClick={() => void extractContextFrame('first')} />
                   <ContextMenuButton icon={ImageIcon} label={t('timeline.context.extractLastFrame')} disabled={!onExtractVideoFrame || extractingFrame.current} onClick={() => void extractContextFrame('last')} />
                 </>
               )}
-              <ContextMenuButton icon={Snowflake} label={t('timeline.context.freeze')} disabled={!canFreezeContextClip} onClick={() => runTimelineContextAction(() => freezeVideoClipAtTime(contextMenuClipRef?.clip.id, timelineContextMenu.time))} />
+              {(!menuButton) && <ContextMenuButton icon={Snowflake} label={t('timeline.context.freeze')} disabled={!canFreezeContextClip} onClick={() => runTimelineContextAction(() => freezeVideoClipAtTime(contextMenuClipRef?.clip.id, timelineContextMenu.time))} />}
               {contextMenuClipRef?.clip.keyframes?.length ? (
                 <ContextMenuButton
                   icon={Diamond}
@@ -4569,6 +4310,7 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
             </>
           ) : (
             <>
+              <ContextMenuButton icon={Type} label={clipPanels.track} disabled={contextMenuTrack?.locked} onClick={() => openClipPanel('track')} />
               <ContextMenuButton icon={ClipboardPaste} label={t('timeline.context.paste')} disabled={!clipClipboard} onClick={() => runTimelineContextAction(() => pasteClipboardClipAtTime(timelineContextMenu.time))} />
               <ContextMenuButton icon={Bookmark} label={contextMenuBookmark ? t('timeline.context.removeMarker') : t('timeline.context.addMarker')} onClick={() => runTimelineContextAction(() => toggleBookmarkAtTime(timelineContextMenu.time))} />
               {timelineContextMenu.trackType === 'media' && (
@@ -4579,9 +4321,9 @@ export default function NodeTimelineEditor({ onRequestMediaClip, historyControls
                   <div className="my-1 h-px bg-white/10" />
                   <ContextMenuButton
                     icon={interactionIcons.button}
-                    label={t('clipTypes.button')}
+                    label="添加点击按钮"
                     disabled={contextMenuTrack?.locked}
-                    onClick={() => runTimelineContextAction(() => addInteractionClipAtTime('button', timelineContextMenu.time, timelineContextMenu.trackId))}
+                    onClick={() => runTimelineContextAction(() => addInteractionClipAtTime('click', timelineContextMenu.time, timelineContextMenu.trackId))}
                   />
                 </>
               )}
@@ -4778,19 +4520,22 @@ function ContextMenuButton({
   icon: Icon,
   label,
   disabled,
+  unavailable,
   danger,
   onClick,
 }: {
   icon: LucideIcon;
   label: string;
   disabled?: boolean;
+  unavailable?: string;
   danger?: boolean;
   onClick: () => void;
 }) {
-  return (
+  const button = (
     <Button variant={danger ? "destructive" : "ghost"} size="sm"
       type="button"
-      disabled={disabled}
+      disabled={disabled || !!unavailable}
+      aria-description={unavailable}
       onClick={onClick}
       className={`flex h-openfmv-tool w-full items-center gap-2 rounded-openfmv-tool px-2 text-left transition hover:bg-white/[0.07] hover:text-white disabled:pointer-events-none disabled:opacity-35 ${danger ? 'text-red-200 hover:bg-red-500/12' : ''}`}
     >
@@ -4798,6 +4543,7 @@ function ContextMenuButton({
       <span className="min-w-0 truncate">{label}</span>
     </Button>
   );
+  return unavailable ? <div title={unavailable}>{button}</div> : button;
 }
 
 function AssetLibraryPreview({ asset }: { asset: OpenFMVAsset }) {
@@ -5135,10 +4881,7 @@ function MediaClipInspector({
 
   return (
     <div className="space-y-4">
-      <FormField className="block">
-        <span className="mb-2 block text-xs font-semibold text-openfmv-muted">{t('fields.name')}</span>
-        <Input value={clip.name || ''} onChange={(event) => onUpdate((item) => ({ ...item, name: event.target.value }))} className="h-openfmv-control w-full rounded-openfmv-tool border border-white/12 bg-white/[0.075] px-3 text-sm text-white outline-none focus:border-white/30" />
-      </FormField>
+
       <FormField className="flex h-openfmv-control items-center justify-between rounded-openfmv-tool border border-white/10 bg-white/[0.055] px-3 text-sm text-openfmv-sub">
         {t('fields.enabled')}
         <Input type="checkbox" checked={clip.enabled !== false} onChange={(event) => onUpdate((item) => ({ ...item, enabled: event.target.checked }))} className="h-4 w-4 accent-sky-500" />
@@ -5228,1101 +4971,6 @@ function MediaClipInspector({
         <Trash2 size={15} />
         {t('actions.deleteClip')}
       </Button>
-    </div>
-  );
-}
-
-function InspectorFieldRow({
-  label,
-  icon: Icon,
-  children,
-}: {
-  label: string;
-  icon?: LucideIcon;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="ii-editor-field">
-      <div className="ii-editor-field-label" title={label}>
-        {Icon && <Icon size={14} />}
-        <span>{label}</span>
-      </div>
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
-function InspectorDivider() {
-  return <div className="my-1.5 border-t border-white/10" />;
-}
-
-function InspectorTextInput({
-  value,
-  placeholder,
-  label,
-  onChange,
-}: {
-  value: string;
-  label: string;
-  placeholder?: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Input
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      placeholder={placeholder}
-      aria-label={label}
-      className="h-openfmv-tool w-full rounded-openfmv-tool border border-white/10 bg-[#171717] px-2.5 text-xs text-white outline-none placeholder:text-openfmv-muted transition hover:border-white/18 hover:bg-[#1d1d1d] focus:border-white/20 focus:bg-[#1d1d1d]"
-    />
-  );
-}
-
-function InspectorSegmentedControl({
-  value,
-  options,
-  tone = 'neutral',
-  compact = false,
-  onChange,
-}: {
-  value: string;
-  options: Array<{ value: string; label: string; icon?: LucideIcon; visual?: React.ReactNode }>;
-  tone?: 'neutral' | 'accent' | 'cyan';
-  compact?: boolean;
-  onChange: (value: string) => void;
-}) {
-  const activeClass = tone === 'cyan'
-    ? 'bg-cyan-400/28 text-white'
-    : tone === 'accent'
-      ? 'bg-openfmv-accent text-white'
-      : 'bg-white/[0.16] text-white';
-
-  return (
-    <div className="ii-editor-segmented" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-      {options.map((option) => {
-        const Icon = option.icon;
-        const selected = value === option.value;
-        const visual = option.visual || (Icon ? <Icon size={13} className="shrink-0" /> : null);
-        return (
-          <Button variant="ghost" size="sm"
-            key={option.value}
-            type="button"
-            onClick={() => onChange(option.value)}
-            aria-pressed={selected}
-            title={option.label}
-            aria-label={option.label}
-            className={`flex min-w-0 items-center justify-center gap-1 rounded-openfmv-tool ${compact ? 'px-0' : 'px-1.5'} text-xs font-semibold transition ${selected ? activeClass : 'text-openfmv-muted hover:bg-white/[0.06] hover:text-white'}`}
-          >
-            {visual}
-            {!compact && <span className="truncate">{option.label}</span>}
-          </Button>
-        );
-      })}
-    </div>
-  );
-}
-
-function InspectorSwitchRow({
-  label,
-  icon,
-  shortLabel,
-  checked,
-  onChange,
-}: {
-  label: string;
-  icon: LucideIcon;
-  shortLabel: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  const Icon = icon;
-  return (
-    <div className="grid grid-cols-[28px_minmax(0,1fr)] items-center gap-2 py-1.5">
-      <div className="grid h-7 w-7 place-items-center rounded-openfmv-tool text-openfmv-muted" title={label} aria-label={label}>
-        <Icon size={14} />
-        <span className="sr-only">{label}</span>
-      </div>
-      <div className="flex h-openfmv-tool items-center justify-between gap-2 rounded-openfmv-tool border border-white/10 bg-[#171717] px-2.5 transition hover:border-white/18 hover:bg-[#1d1d1d]">
-        <span className={`truncate text-xs font-semibold ${checked ? 'text-white' : 'text-openfmv-muted'}`}>{shortLabel}</span>
-        <Switch aria-label={label} checked={checked} onCheckedChange={onChange} />
-      </div>
-    </div>
-  );
-}
-
-function ButtonShapeIcon({ shape, compact = false }: { shape: ButtonStyleShape; compact?: boolean }) {
-  const radiusClass = shape === 'pill' ? 'rounded-openfmv-pill' : shape === 'square' || shape === 'diamond' || shape === 'hexagon' ? 'rounded-[2px]' : shape === 'oval' ? 'rounded-[50%]' : 'rounded-[7px]';
-  const clipPath = getButtonStyleClipPath(shape);
-  const sizeClass = compact ? 'h-3 w-[22px]' : 'h-4 w-7';
-  const borderClass = compact ? 'border-2' : 'border';
-  return (
-    <span
-      className={`block ${sizeClass} ${borderClass} border-current bg-white/10 ${radiusClass}`}
-      style={{ clipPath, WebkitClipPath: clipPath }}
-    />
-  );
-}
-
-const getButtonShapeOptions = (t: NodeTimelineTranslator): Array<{ label: string; value: ButtonStyleShape }> => [
-  { label: t('fields.buttonShapeRounded'), value: 'rounded' },
-  { label: t('fields.buttonShapePill'), value: 'pill' },
-  { label: t('fields.buttonShapeSquare'), value: 'square' },
-  { label: t('fields.buttonShapeOval'), value: 'oval' },
-  { label: t('fields.buttonShapeDiamond'), value: 'diamond' },
-  { label: t('fields.buttonShapeHexagon'), value: 'hexagon' },
-];
-
-const getButtonBackgroundFitOptions = (t: NodeTimelineTranslator): Array<{ label: string; value: ButtonStyleBackgroundFit }> => {
-  const labels: Record<ButtonStyleBackgroundFit, string> = {
-    cover: t('fields.buttonBackgroundFitCover'),
-    contain: t('fields.buttonBackgroundFitContain'),
-    stretch: t('fields.buttonBackgroundFitStretch'),
-  };
-  return BUTTON_STYLE_BACKGROUND_FITS.map((value) => ({ label: labels[value], value }));
-};
-
-type FloatingToolbarPanel = 'shape' | 'fill' | 'border' | 'text';
-
-const FloatingToolbarFocus = React.createContext<React.RefObject<HTMLElement | null>>({current:null});
-
-function ButtonFloatingStyleToolbar({
-  t,
-  clip,
-  assetItems,
-  draggedAssetId,
-  isImportingImage,
-  onImportImage,
-  onUpdate,
-}: {
-  t: NodeTimelineTranslator;
-  clip: TimelineInteractionClip;
-  assetItems: TimelineAssetItem[];
-  draggedAssetId: string | null;
-  isImportingImage: boolean;
-  onImportImage: (file: File) => Promise<OpenFMVAsset | null>;
-  onUpdate: (update: (clip: TimelineInteractionClip) => TimelineInteractionClip) => void;
-}) {
-  const returnFocus = useRef<HTMLElement | null>(null);
-  const [openPanel, setOpenPanel] = useState<FloatingToolbarPanel | null>(null);
-  const style = resolveButtonStyleConfig(clip);
-  const placement = getButtonFloatingToolbarPlacement(clip);
-  const setStyle = (patch: ButtonStyleConfig) => onUpdate((item) => updateInteractionStyle(item, patch));
-  const togglePanel = (panel: FloatingToolbarPanel) => { returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; setOpenPanel((currentPanel) => (currentPanel === panel ? null : panel)); };
-
-  useEffect(() => {
-    setOpenPanel(null);
-  }, [clip.id]);
-
-  return (
-    <FloatingToolbarFocus.Provider value={returnFocus}><PopoverRoot open={openPanel !== null} onOpenChange={open=>{if(!open)setOpenPanel(null);}}><div
-      className="ii-ui ii-editor-floating absolute z-40 w-max"
-      style={{...placement.style,left:`clamp(var(--toolbar-half), ${placement.style.left}, calc(100% - var(--toolbar-half)))`}}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => event.stopPropagation()}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') setOpenPanel(null);
-      }}
-    >
-      <PopoverAnchor asChild><div className="ii-editor-floating-bar">
-        <FloatingToolbarButton
-          label={t('fields.buttonStyleShape')}
-          active={openPanel === 'shape'}
-          onClick={() => togglePanel('shape')}
-        >
-          <ButtonShapeIcon shape={style.shape} />
-        </FloatingToolbarButton>
-        <FloatingToolbarDivider />
-        <FloatingToolbarButton
-          label={t('fields.buttonFillColor')}
-          active={openPanel === 'fill'}
-          onClick={() => togglePanel('fill')}
-        >
-          <span
-            className="h-5 w-5 rounded-full border border-slate-300"
-            style={{ backgroundColor: getButtonStyleRgba(style.fillColor, style.fillOpacity) }}
-          />
-        </FloatingToolbarButton>
-        <FloatingToolbarButton
-          label={t('fields.buttonBorderColor')}
-          active={openPanel === 'border'}
-          onClick={() => togglePanel('border')}
-        >
-          <span
-            className="h-5 w-5 rounded-full border-[5px] bg-white"
-            style={{ borderColor: getButtonStyleRgba(style.borderColor, style.borderWidth > 0 ? style.borderOpacity : 0.2) }}
-          />
-        </FloatingToolbarButton>
-        <FloatingToolbarDivider />
-        <FloatingToolbarButton
-          label={t('fields.buttonTextColor')}
-          active={openPanel === 'text'}
-          onClick={() => togglePanel('text')}
-        >
-          <span className="relative grid h-6 w-6 place-items-center">
-            <Type size={18} strokeWidth={2.2} />
-            <span className="absolute bottom-0 h-0.5 w-4 rounded-openfmv-pill" style={{ backgroundColor: style.textColor }} />
-          </span>
-        </FloatingToolbarButton>
-      </div></PopoverAnchor>
-
-      {openPanel === 'shape' && (
-        <FloatingShapePanel
-          t={t}
-          placement={placement.panelPlacement}
-          value={style.shape}
-          onChange={(shape) => setStyle({ shape })}
-        />
-      )}
-      {openPanel === 'fill' && (
-        <FloatingFillPanel
-          t={t}
-          placement={placement.panelPlacement}
-          assetItems={assetItems}
-          draggedAssetId={draggedAssetId}
-          style={style}
-          isImporting={isImportingImage}
-          onFillColorChange={(fillColor) => setStyle({ fillColor, fillOpacity: style.fillOpacity <= 0 ? 0.92 : style.fillOpacity })}
-          onFillClear={() => setStyle({ fillOpacity: 0 })}
-          onFillOpacityChange={(fillOpacity) => setStyle({ fillOpacity: clampButtonStyleOpacity(fillOpacity, style.fillOpacity) })}
-          onPickAsset={(asset) => setStyle({
-            backgroundImageAssetId: asset.id,
-            backgroundImageSrc: getAssetSource(asset),
-            backgroundImageFit: style.backgroundImageFit ?? 'cover',
-          })}
-          onImport={async (file) => {
-            const asset = await onImportImage(file);
-            if (!asset) return;
-            setStyle({
-              backgroundImageAssetId: asset.id,
-              backgroundImageSrc: getAssetSource(asset),
-              backgroundImageFit: style.backgroundImageFit ?? 'cover',
-            });
-          }}
-          onRemove={() => setStyle({
-            backgroundImageAssetId: undefined,
-            backgroundImageSrc: undefined,
-            backgroundImageFit: 'cover',
-          })}
-          onFitChange={(backgroundImageFit) => setStyle({ backgroundImageFit })}
-        />
-      )}
-      {openPanel === 'border' && (
-        <FloatingBorderPanel
-          t={t}
-          placement={placement.panelPlacement}
-          value={style.borderColor}
-          opacity={style.borderOpacity}
-          width={style.borderWidth}
-          onColorChange={(borderColor) => setStyle({ borderColor, borderWidth: style.borderWidth <= 0 ? 1 : style.borderWidth })}
-          onOpacityChange={(borderOpacity) => setStyle({ borderOpacity: clampButtonStyleOpacity(borderOpacity, style.borderOpacity) })}
-          onWidthChange={(borderWidth) => setStyle({ borderWidth: clampButtonBorderWidth(borderWidth, style.borderWidth) })}
-        />
-      )}
-      {openPanel === 'text' && (
-        <FloatingColorPanel
-          label={t('fields.buttonTextColor')}
-          placement={placement.panelPlacement}
-          value={style.textColor}
-          onChange={(textColor) => setStyle({ textColor })}
-        />
-      )}
-    </div></PopoverRoot></FloatingToolbarFocus.Provider>
-  );
-}
-
-function FloatingToolbarButton({
-  label,
-  active,
-  onClick,
-  children,
-}: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <Button variant="ghost" size="sm"
-      type="button"
-      title={label}
-      aria-label={label}
-      aria-expanded={active}
-      onClick={onClick}
-      className={`flex h-8 items-center gap-1 rounded-[7px] px-1.5 transition ${active ? 'bg-slate-100 text-slate-950' : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950'}`}
-    >
-      {children}
-      <ChevronDown size={13} strokeWidth={2.4} className={`transition ${active ? 'rotate-180' : ''}`} />
-    </Button>
-  );
-}
-
-function FloatingToolbarDivider() {
-  return <div className="mx-0.5 h-6 w-px bg-slate-200" />;
-}
-
-function FloatingPanelShell({
-  placement,
-  widthClass = 'w-[268px]',
-  children,
-}: {
-  placement: FloatingToolbarPlacement;
-  widthClass?: string;
-  children: React.ReactNode;
-}) {
-  const returnFocus = React.useContext(FloatingToolbarFocus);
-  return (
-    <PopoverContent aria-label="互动样式" side={placement === 'below' ? 'bottom' : 'top'} align="center" collisionPadding={12} className={`ii-editor-floating-panel ${widthClass}`} onCloseAutoFocus={event=>{
-      event.preventDefault();
-      const active=document.activeElement;
-      if((active===document.body||active?.closest('.ii-editor-floating-panel'))&&returnFocus.current?.isConnected)returnFocus.current.focus();
-    }}>
-      {children}
-    </PopoverContent>
-  );
-}
-
-function FloatingFillPanel({
-  t,
-  placement,
-  assetItems,
-  draggedAssetId,
-  style,
-  isImporting,
-  onFillColorChange,
-  onFillClear,
-  onFillOpacityChange,
-  onPickAsset,
-  onImport,
-  onRemove,
-  onFitChange,
-}: {
-  t: NodeTimelineTranslator;
-  placement: FloatingToolbarPlacement;
-  assetItems: TimelineAssetItem[];
-  draggedAssetId: string | null;
-  style: ResolvedButtonStyleConfig;
-  isImporting: boolean;
-  onFillColorChange: (color: string) => void;
-  onFillClear: () => void;
-  onFillOpacityChange: (opacity: number) => void;
-  onPickAsset: (asset: OpenFMVAsset) => void;
-  onImport: (file: File) => Promise<void>;
-  onRemove: () => void;
-  onFitChange: (fit: ButtonStyleBackgroundFit) => void;
-}) {
-  return (
-    <FloatingPanelShell placement={placement} widthClass="w-[356px]">
-      <div className="grid grid-cols-[132px_minmax(0,1fr)] gap-3">
-        <div className="min-w-0">
-          <div className="mb-2 text-[11px] font-semibold text-slate-600">{t('fields.buttonFillColor')}</div>
-          <FloatingColorSwatches
-            label={t('fields.buttonFillColor')}
-            value={style.fillColor}
-            includeClear
-            clearSelected={style.fillOpacity === 0}
-            className="grid grid-cols-5 gap-1.5"
-            onChange={onFillColorChange}
-            onClear={onFillClear}
-          />
-          <FloatingOpacityControl label={t('fields.buttonFillOpacity')} value={style.fillOpacity} onChange={onFillOpacityChange} />
-        </div>
-        <div className="min-w-0 border-l border-slate-200 pl-3">
-          <FloatingBackgroundControls
-            t={t}
-            assetItems={assetItems}
-            draggedAssetId={draggedAssetId}
-            style={style}
-            isImporting={isImporting}
-            onPickAsset={onPickAsset}
-            onImport={onImport}
-            onRemove={onRemove}
-            onFitChange={onFitChange}
-          />
-        </div>
-      </div>
-    </FloatingPanelShell>
-  );
-}
-
-function FloatingBackgroundControls({
-  t,
-  assetItems,
-  draggedAssetId,
-  style,
-  isImporting,
-  onPickAsset,
-  onImport,
-  onRemove,
-  onFitChange,
-}: {
-  t: NodeTimelineTranslator;
-  assetItems: TimelineAssetItem[];
-  draggedAssetId: string | null;
-  style: ResolvedButtonStyleConfig;
-  isImporting: boolean;
-  onPickAsset: (asset: OpenFMVAsset) => void;
-  onImport: (file: File) => Promise<void>;
-  onRemove: () => void;
-  onFitChange: (fit: ButtonStyleBackgroundFit) => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [dragActive, setDragActive] = useState(false);
-  const hasBackground = Boolean(style.backgroundImageSrc);
-  const resolvedBackgroundSrc = useResolvedMediaSrc(style.backgroundImageSrc);
-  const fitOptions = getButtonBackgroundFitOptions(t);
-  const getDraggedImageAssetItem = (event?: React.DragEvent<HTMLElement>) => {
-    const assetId = event?.dataTransfer.getData('application/openfmv-asset-id') || draggedAssetId;
-    const projectId = event?.dataTransfer.getData('application/openfmv-asset-project-id');
-    const assetItem = assetItems.find((item) => item.asset.id === assetId && (!projectId || item.projectId === projectId))
-      ?? assetItems.find((item) => item.asset.id === assetId)
-      ?? null;
-    return assetItem?.asset.type === 'image' ? assetItem : null;
-  };
-  const canDropImage = (event: React.DragEvent<HTMLElement>) => {
-    if (getDraggedImageAssetItem(event)) return true;
-    return Array.from(event.dataTransfer.files || []).some((file) => file.type.startsWith('image/'));
-  };
-  const handleBackgroundDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-    if (!canDropImage(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    event.dataTransfer.dropEffect = 'copy';
-    setDragActive(true);
-  };
-  const handleBackgroundDrop = (event: React.DragEvent<HTMLDivElement>) => {
-    if (!canDropImage(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    setDragActive(false);
-
-    const assetItem = getDraggedImageAssetItem(event);
-    if (assetItem) {
-      onPickAsset(assetItem.asset);
-      return;
-    }
-
-    const imageFile = Array.from(event.dataTransfer.files || []).find((file) => file.type.startsWith('image/'));
-    if (imageFile) void onImport(imageFile);
-  };
-
-  return (
-    <>
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-          <ImageIcon size={13} className="shrink-0 text-slate-400" />
-          <span className="truncate">{t('fields.buttonBackgroundImage')}</span>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <Button variant="ghost" size="icon"
-            type="button"
-            disabled={isImporting}
-            onClick={() => inputRef.current?.click()}
-            className="grid h-7 w-7 place-items-center rounded-[7px] text-slate-500 transition hover:bg-blue-50 hover:text-blue-600 disabled:opacity-45"
-            title={t('fields.buttonBackgroundUpload')}
-            aria-label={t('fields.buttonBackgroundUpload')}
-          >
-            <Upload size={14} />
-          </Button>
-          <Button variant="ghost" size="icon"
-            type="button"
-            disabled={!hasBackground}
-            onClick={onRemove}
-            className="grid h-7 w-7 place-items-center rounded-[7px] text-slate-500 transition hover:bg-red-50 hover:text-red-600 disabled:pointer-events-none disabled:opacity-30"
-            title={t('fields.buttonBackgroundRemove')}
-            aria-label={t('fields.buttonBackgroundRemove')}
-          >
-            <Trash2 size={14} />
-          </Button>
-        </div>
-      </div>
-
-      <Input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = '';
-          if (file) void onImport(file);
-        }}
-      />
-
-      <div
-        className={`mt-1.5 grid h-[58px] overflow-hidden rounded-[8px] border transition ${dragActive ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-100' : hasBackground ? 'border-slate-200 bg-slate-100' : 'border-dashed border-slate-300 bg-slate-50'}`}
-        onDragEnter={handleBackgroundDragOver}
-        onDragOver={handleBackgroundDragOver}
-        onDragLeave={() => setDragActive(false)}
-        onDrop={handleBackgroundDrop}
-      >
-        {resolvedBackgroundSrc ? (
-          <img src={resolvedBackgroundSrc} alt="" className="h-full w-full object-cover" />
-        ) : (
-          <div className="grid h-full place-items-center text-slate-400">
-            <ImageIcon size={18} />
-          </div>
-        )}
-      </div>
-
-      <div className="mt-2 flex items-center gap-2">
-        <span className="shrink-0 text-[10px] font-semibold text-slate-400">{t('fields.buttonBackgroundFit')}</span>
-        <div className="grid h-7 min-w-0 flex-1 grid-cols-3 rounded-[8px] bg-slate-100 p-0.5">
-          {fitOptions.map((option) => {
-            const selected = (style.backgroundImageFit ?? 'cover') === option.value;
-            return (
-              <Button variant="ghost" size="sm"
-                key={option.value}
-                type="button"
-                aria-pressed={selected}
-                onClick={() => onFitChange(option.value)}
-                className={`min-w-0 rounded-[6px] px-1.5 text-[10px] font-semibold transition ${selected ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500 hover:text-slate-900'}`}
-              >
-                <span className="block truncate">{option.label}</span>
-              </Button>
-            );
-          })}
-        </div>
-      </div>
-    </>
-  );
-}
-
-function FloatingShapePanel({
-  t,
-  placement,
-  value,
-  onChange,
-}: {
-  t: NodeTimelineTranslator;
-  placement: FloatingToolbarPlacement;
-  value: ButtonStyleShape;
-  onChange: (shape: ButtonStyleShape) => void;
-}) {
-  const options = getButtonShapeOptions(t);
-
-  return (
-    <FloatingPanelShell placement={placement} widthClass="w-[142px]">
-      <div className="mb-2 text-[11px] font-semibold text-slate-600">{t('fields.buttonStyleShape')}</div>
-      <div className="grid grid-cols-3 gap-1.5">
-        {options.map((option) => {
-          const selected = value === option.value;
-          return (
-            <Button variant="ghost" size="sm"
-              key={option.value}
-              type="button"
-              aria-label={option.label}
-              aria-pressed={selected}
-              onClick={() => onChange(option.value)}
-              title={option.label}
-              className={`grid h-8 place-items-center rounded-[7px] transition ${selected ? 'bg-blue-50 text-blue-600 ring-1 ring-blue-300' : 'text-slate-700 hover:bg-slate-100'}`}
-            >
-              <ButtonShapeIcon shape={option.value} compact />
-            </Button>
-          );
-        })}
-      </div>
-    </FloatingPanelShell>
-  );
-}
-
-function FloatingColorPanel({
-  label,
-  placement,
-  value,
-  opacity,
-  opacityLabel,
-  includeClear = false,
-  onChange,
-  onClear,
-  onOpacityChange,
-}: {
-  label: string;
-  placement: FloatingToolbarPlacement;
-  value: string;
-  opacity?: number;
-  opacityLabel?: string;
-  includeClear?: boolean;
-  onChange: (value: string) => void;
-  onClear?: () => void;
-  onOpacityChange?: (value: number) => void;
-}) {
-  return (
-    <FloatingPanelShell placement={placement}>
-      <div className="mb-2 text-[11px] font-semibold text-slate-600">{label}</div>
-      <FloatingColorSwatches
-        label={label}
-        value={value}
-        includeClear={includeClear}
-        clearSelected={includeClear && opacity === 0}
-        onChange={onChange}
-        onClear={onClear}
-      />
-      {typeof opacity === 'number' && opacityLabel && onOpacityChange && (
-        <FloatingOpacityControl label={opacityLabel} value={opacity} onChange={onOpacityChange} />
-      )}
-    </FloatingPanelShell>
-  );
-}
-
-function FloatingBorderPanel({
-  t,
-  placement,
-  value,
-  opacity,
-  width,
-  onColorChange,
-  onOpacityChange,
-  onWidthChange,
-}: {
-  t: NodeTimelineTranslator;
-  placement: FloatingToolbarPlacement;
-  value: string;
-  opacity: number;
-  width: number;
-  onColorChange: (value: string) => void;
-  onOpacityChange: (value: number) => void;
-  onWidthChange: (value: number) => void;
-}) {
-  const widthOptions = [0, 1, 2, 4];
-
-  return (
-    <FloatingPanelShell placement={placement}>
-      <div className="mb-2 text-[11px] font-semibold text-slate-600">{t('fields.buttonBorderColor')}</div>
-      <div className="mb-2 grid grid-cols-4 gap-1.5">
-        {widthOptions.map((option) => {
-          const selected = Math.round(width) === option;
-          return (
-            <Button variant="ghost" size="icon"
-              key={option}
-              type="button"
-              aria-label={`${t('fields.buttonBorderWidth')} ${option}`}
-              aria-pressed={selected}
-              onClick={() => onWidthChange(option)}
-              className={`grid h-8 place-items-center rounded-[7px] transition ${selected ? 'bg-blue-50 text-blue-600 ring-1 ring-blue-200' : 'bg-slate-50 text-slate-700 hover:bg-slate-100'}`}
-            >
-              {option === 0 ? (
-                <span className="relative h-5 w-5 rounded-full border border-slate-400">
-                  <span className="absolute left-1/2 top-0 h-full w-px -rotate-45 bg-slate-400" />
-                </span>
-              ) : (
-                <span className="w-7 rounded-openfmv-pill bg-current" style={{ height: Math.max(1, option) }} />
-              )}
-            </Button>
-          );
-        })}
-      </div>
-      <FloatingColorSwatches
-        label={t('fields.buttonBorderColor')}
-        value={value}
-        onChange={onColorChange}
-      />
-      <FloatingOpacityControl label={t('fields.buttonBorderOpacity')} value={opacity} onChange={onOpacityChange} />
-    </FloatingPanelShell>
-  );
-}
-
-function FloatingColorSwatches({
-  label,
-  value,
-  includeClear = false,
-  clearSelected = false,
-  className = 'grid grid-cols-9 gap-1.5',
-  onChange,
-  onClear,
-}: {
-  label: string;
-  value: string;
-  includeClear?: boolean;
-  clearSelected?: boolean;
-  className?: string;
-  onChange: (value: string) => void;
-  onClear?: () => void;
-}) {
-  const safeValue = normalizeButtonHexColor(value, '#ffffff');
-  return (
-    <div className={className}>
-      {includeClear && (
-        <button
-          type="button"
-          aria-label={`${label} none`}
-          aria-pressed={clearSelected}
-          onClick={onClear}
-          className={`relative h-[22px] w-[22px] rounded-full border bg-white transition ${clearSelected ? 'border-blue-500 ring-2 ring-blue-100' : 'border-slate-300 hover:border-slate-500'}`}
-        >
-          <span className="absolute left-1/2 top-0 h-full w-px -rotate-45 bg-slate-300" />
-        </button>
-      )}
-      {BUTTON_STYLE_SWATCHES.map((color) => {
-        const selected = !clearSelected && safeValue === color;
-        return (
-          <button
-            key={color}
-            type="button"
-            aria-label={`${label} ${color}`}
-            aria-pressed={selected}
-            onClick={() => onChange(color)}
-            className={`grid h-[22px] w-[22px] place-items-center rounded-full border transition ${selected ? 'border-blue-500 ring-2 ring-blue-100' : 'border-black/[0.08] hover:ring-2 hover:ring-slate-200'}`}
-            style={{ backgroundColor: color }}
-          >
-            {selected && <Check size={10} className="text-white drop-shadow" />}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-function FloatingOpacityControl({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  const safeValue = clampButtonStyleOpacity(value);
-  return (
-    <div className="mt-3 space-y-1.5">
-      <div className="flex items-center justify-between text-[11px] font-medium text-slate-700">
-        <span>{label}</span>
-        <span>{Math.round(safeValue * 100)}%</span>
-      </div>
-      <Input
-        type="range"
-        min={0}
-        max={1}
-        step={0.01}
-        value={safeValue}
-        onChange={(event) => onChange(Number(event.target.value))}
-        className="h-1.5 w-full accent-blue-500"
-        aria-label={label}
-      />
-    </div>
-  );
-}
-
-const getQteKeyLabelFromEvent = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-  if (event.code === 'Space' || event.key === ' ') return 'Space';
-  if (event.key === 'Escape') return 'Esc';
-  if (event.key.length === 1) return event.key.toUpperCase();
-  if (event.key.startsWith('Arrow')) return event.key.replace('Arrow', 'Arrow ');
-  return event.key;
-};
-
-function InspectorKeyCapture({
-  value,
-  changeLabel,
-  captureLabel,
-  showValue = true,
-  toggleLabel,
-  onChange,
-  onShowValueChange,
-}: {
-  value: string;
-  changeLabel: string;
-  captureLabel: string;
-  showValue?: boolean;
-  toggleLabel?: string;
-  onChange: (value: string) => void;
-  onShowValueChange?: (visible: boolean) => void;
-}) {
-  const [isCapturing, setIsCapturing] = useState(false);
-  const label = isCapturing ? captureLabel : normalizeQteKeyLabel(value);
-  const VisibilityIcon = showValue ? Eye : EyeOff;
-
-  return (
-    <div className="grid h-openfmv-tool w-full grid-cols-[minmax(0,1fr)_32px] overflow-hidden rounded-openfmv-tool border border-white/10 bg-[#171717] text-xs font-semibold text-white transition hover:border-white/18 hover:bg-[#1d1d1d]">
-      <Button variant="ghost" size="sm"
-        type="button"
-        aria-label={isCapturing ? captureLabel : changeLabel}
-        title={isCapturing ? captureLabel : changeLabel}
-        onClick={(event) => {
-          event.currentTarget.focus();
-          setIsCapturing(true);
-        }}
-        onBlur={() => setIsCapturing(false)}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-          if (!isCapturing) {
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              setIsCapturing(true);
-            }
-            return;
-          }
-          event.preventDefault();
-          event.stopPropagation();
-          onChange(getQteKeyLabelFromEvent(event));
-          setIsCapturing(false);
-        }}
-        className={`flex min-w-0 items-center px-2.5 text-left outline-none transition ${isCapturing ? 'bg-cyan-400/10' : 'focus:bg-cyan-400/10'}`}
-      >
-        <span className={`min-w-0 truncate ${showValue ? '' : 'text-openfmv-muted'}`}>{label}</span>
-      </Button>
-      {onShowValueChange && (
-        <Button variant="ghost" size="icon"
-          type="button"
-          aria-label={toggleLabel}
-          title={toggleLabel}
-          onClick={() => onShowValueChange(!showValue)}
-          className="grid h-full place-items-center border-l border-white/10 text-openfmv-muted transition hover:bg-white/[0.06] hover:text-white"
-        >
-          <VisibilityIcon size={14} />
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function InspectorClickCountStepper({
-  value,
-  ariaLabel,
-  showValue = true,
-  toggleLabel,
-  onChange,
-  onShowValueChange,
-}: {
-  value: number;
-  ariaLabel: string;
-  showValue?: boolean;
-  toggleLabel?: string;
-  onChange: (value: number) => void;
-  onShowValueChange?: (visible: boolean) => void;
-}) {
-  const count = clampQteClickCount(value);
-  const VisibilityIcon = showValue ? Eye : EyeOff;
-
-  return (
-    <div className={`grid h-openfmv-tool w-full ${onShowValueChange ? 'grid-cols-[32px_minmax(0,1fr)_32px_32px]' : 'grid-cols-[32px_minmax(0,1fr)_32px]'} overflow-hidden rounded-openfmv-tool border border-white/10 bg-[#171717] text-xs font-semibold text-white transition hover:border-white/18 hover:bg-[#1d1d1d]`}>
-      <Button variant="ghost" size="icon"
-        type="button"
-        aria-label={`${ariaLabel} -`}
-        disabled={count <= 1}
-        onClick={() => onChange(count - 1)}
-        className="grid h-full place-items-center border-r border-white/10 text-openfmv-muted transition hover:bg-white/[0.06] hover:text-white disabled:opacity-35"
-      >
-        <Minus size={13} />
-      </Button>
-      <Input
-        type="text"
-        inputMode="numeric"
-        title="单击为 1，连点为 2–20 次"
-        aria-label={ariaLabel}
-        value={count}
-        onChange={(event) => onChange(clampQteClickCount(event.target.value))}
-        className={`h-full min-w-0 border-0 bg-transparent px-2 text-center font-mono text-xs outline-none ${showValue ? 'text-white' : 'text-openfmv-muted'}`}
-      />
-      <Button variant="ghost" size="icon"
-        type="button"
-        aria-label={`${ariaLabel} +`}
-        disabled={count >= 20}
-        onClick={() => onChange(count + 1)}
-        className="grid h-full place-items-center border-l border-white/10 text-openfmv-muted transition hover:bg-white/[0.06] hover:text-white disabled:opacity-35"
-      >
-        <Plus size={13} />
-      </Button>
-      {onShowValueChange && (
-        <Button variant="ghost" size="icon"
-          type="button"
-          aria-label={toggleLabel}
-          title={toggleLabel}
-          onClick={() => onShowValueChange(!showValue)}
-          className="grid h-full place-items-center border-l border-white/10 text-openfmv-muted transition hover:bg-white/[0.06] hover:text-white"
-        >
-          <VisibilityIcon size={14} />
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function QteOutcomeRow({
-  label,
-  icon: Icon,
-  children,
-}: {
-  label: string;
-  icon: LucideIcon;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="grid grid-cols-[64px_minmax(0,1fr)] items-center gap-2">
-      <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-openfmv-muted" title={label}>
-        <Icon size={13} className="shrink-0" />
-        <span className="min-w-0 truncate">{label}</span>
-      </div>
-      <div className="min-w-0">{children}</div>
-    </div>
-  );
-}
-
-function TimelineOutputTargetSelect({
-  t,
-  outputId,
-  nodes,
-  activeNode,
-  edges,
-  onChange,
-}: {
-  t: NodeTimelineTranslator;
-  outputId: string;
-  nodes: AppNode[];
-  activeNode: AppNode;
-  edges: AppEdge[];
-  onChange: (outputId: string, targetNodeId: string | null) => void;
-}) {
-  const targetNodes = nodes.filter((node) => node.id !== activeNode.id);
-  const selectedTargetId = edges.find((edge) => edge.source === activeNode.id && edge.sourceHandle === outputId)?.target ?? '';
-
-  return (
-    <Select
-      value={selectedTargetId}
-      onChange={(event) => onChange(outputId, event.target.value || null)}
-      className="openfmv-dark-select h-openfmv-tool w-full rounded-openfmv-tool border border-white/10 bg-[#171717] px-2.5 text-xs font-semibold text-white outline-none transition hover:border-white/18 hover:bg-[#1d1d1d] focus:border-white/24"
-      title={outputId} aria-label={t('fields.chooseScene')}
-    >
-      <option value="">{t('fields.chooseScene')}</option>
-      {targetNodes.map((node) => (
-        <option key={node.id} value={node.id}>
-          {getNodeTitle(node, t)}
-        </option>
-      ))}
-    </Select>
-  );
-}
-
-function InteractionClipInspector({
-  t,
-  clip,
-  nodes,
-  activeNode,
-  edges,
-  onOutputTargetChange,
-  onUpdate,
-}: {
-  t: NodeTimelineTranslator;
-  clip: TimelineInteractionClip;
-  nodes: AppNode[];
-  activeNode: AppNode;
-  edges: AppEdge[];
-  onOutputTargetChange: (outputId: string, targetNodeId: string | null) => void;
-  onUpdate: (update: (clip: TimelineInteractionClip) => TimelineInteractionClip) => void;
-}) {
-  const isPauseWait = clip.pauseOnShow === true;
-  const mode = getButtonMode(clip);
-  const isQte = mode === 'qte';
-  const qteConfig = getQteConfig(clip);
-  const clickOutputId = getTimelineClipOutputHandleId(clip.id);
-  const timeoutOutputId = getTimelineClipOutputHandleId(clip.id, 'timeout');
-
-  return (
-    <div className="space-y-1">
-      {clip.reviewRequired === 'position' && <div className="rounded border border-amber-400/40 bg-amber-500/10 p-2 text-xs text-amber-100"><p>关联视频已替换，请在预览中核对互动区域位置与时机。</p><Button variant="ghost" size="sm" type="button" className="mt-2 rounded border border-amber-300/50 px-2 py-1" onClick={()=>onUpdate(item=>({...item,reviewRequired:undefined}))}>已核对，清除标记</Button></div>}
-      <Button variant="ghost" size="sm" type="button" className="mb-2 rounded border border-white/20 px-3 py-2 text-xs text-white" onClick={()=>window.dispatchEvent(new CustomEvent('interaction:test',{detail:{nodeId:activeNode?.id,clipId:clip.id}}))}>测试此互动</Button>
-      {clip.choiceGroupId && <p className="px-3 py-1 text-[10px] text-openfmv-muted">选择组：修改时间或暂停方式会同步同组选项。</p>}
-      <NumberField label="出现时间（秒）" value={clip.startTime} step={0.1} onChange={value=>onUpdate(item=>({...item,startTime:Math.max(0,value)}))}/>
-      <NumberField label="有效窗口（秒）" value={clip.duration} step={0.1} onChange={value=>onUpdate(item=>({...item,duration:Math.max(0.1,value)}))}/>
-      <InspectorFieldRow label={t('fields.buttonMode')} icon={Diamond}>
-        <InspectorSegmentedControl
-          value={mode}
-          tone="accent"
-          options={[
-            { label: t('fields.buttonModeNormal'), value: 'normal', icon: MousePointerClick },
-            { label: t('fields.buttonModeQte'), value: 'qte', icon: Diamond },
-          ]}
-          onChange={(value) => onUpdate((item) => updateButtonMode(item, value === 'qte' ? 'qte' : 'normal'))}
-        />
-      </InspectorFieldRow>
-
-      {isQte ? (
-        <>
-          <InspectorFieldRow label={t('fields.qteName')} icon={Type}>
-            <InspectorTextInput label={t('fields.qteName')} value={getTimelineQteDisplayName(clip)} onChange={(value) => onUpdate((item) => updateInteractionLabel(item, value))} />
-          </InspectorFieldRow>
-          <InspectorFieldRow label={t('fields.qteCondition')} icon={Keyboard}>
-            <InspectorSegmentedControl
-              value={qteConfig.input}
-              tone="cyan"
-              options={[
-                { label: t('fields.qteInputClick'), value: 'click', icon: MousePointerClick },
-                { label: t('fields.qteInputSpace'), value: 'space', icon: Keyboard },
-              ]}
-              onChange={(value) => onUpdate((item) => updateInteractionQteConfig(item, { input: value === 'space' ? 'space' : 'click' }))}
-            />
-          </InspectorFieldRow>
-          {qteConfig.input === 'click' && (
-            <InspectorFieldRow label={t('fields.qteClickCount')} icon={MousePointerClick}>
-              <InspectorClickCountStepper
-                value={qteConfig.clickCount || 1}
-                ariaLabel={t('fields.qteClickCount')}
-                onChange={(value) => onUpdate((item) => updateInteractionQteConfig(item, { input: 'click', clickCount: item.template==='rapid_click'?Math.max(2,value):value }))}
-                showValue={qteConfig.showCueLabel !== false}
-                toggleLabel={qteConfig.showCueLabel === false ? 'Show click text' : 'Hide click text'}
-                onShowValueChange={(visible) => onUpdate((item) => updateInteractionQteConfig(item, { showCueLabel: visible }))}
-              />
-            </InspectorFieldRow>
-          )}
-          {qteConfig.input === 'space' && (
-            <InspectorFieldRow label={t('fields.qteKey')} icon={Keyboard}>
-              <InspectorKeyCapture
-                value={qteConfig.keyLabel || 'Space'}
-                changeLabel={t('fields.qteChangeKey')}
-                captureLabel={t('fields.qtePressNewKey')}
-                onChange={(value) => onUpdate((item) => updateInteractionQteConfig(item, { input: 'space', keyLabel: value }))}
-                showValue={qteConfig.showCueLabel !== false}
-                toggleLabel={qteConfig.showCueLabel === false ? 'Show key text' : 'Hide key text'}
-                onShowValueChange={(visible) => onUpdate((item) => updateInteractionQteConfig(item, { showCueLabel: visible }))}
-              />
-            </InspectorFieldRow>
-          )}
-        </>
-      ) : (
-        <InspectorFieldRow label={t('fields.label')} icon={Type}>
-          <InspectorTextInput label={t('fields.label')} value={clip.label || ''} onChange={(value) => onUpdate((item) => updateInteractionLabel(item, value))} />
-        </InspectorFieldRow>
-      )}
-
-      <InspectorDivider />
-
-      {!isQte && (
-        <>
-          <InspectorSwitchRow
-            label={t('fields.pauseOnShow')}
-            icon={Pause}
-            shortLabel={t('fields.pauseShort')}
-            checked={isPauseWait}
-            onChange={(checked) => onUpdate((item) => updateInteractionPauseMode(item, checked))}
-          />
-
-          <InspectorDivider />
-        </>
-      )}
-
-      <div className="space-y-2 py-1">
-        <QteOutcomeRow label={t('fields.qteSuccessAction')} icon={Check}>
-          <TimelineOutputTargetSelect
-            t={t}
-            outputId={clickOutputId}
-            nodes={nodes}
-            activeNode={activeNode}
-            edges={edges}
-            onChange={onOutputTargetChange}
-          />
-        </QteOutcomeRow>
-        {isQte && (
-          <QteOutcomeRow label={t('fields.qteFailAction')} icon={X}>
-            <TimelineOutputTargetSelect
-              t={t}
-              outputId={timeoutOutputId}
-              nodes={nodes}
-              activeNode={activeNode}
-              edges={edges}
-              onChange={onOutputTargetChange}
-            />
-          </QteOutcomeRow>
-        )}
-      </div>
     </div>
   );
 }

@@ -76,15 +76,16 @@ async function main() {
       const first = project.graph.nodes.find((n) => n.type === 'start')!.id;
       let sceneId = first;
       const commands = [],
-        presets = new Set<string>();
+        kinds = new Set<string>();
       if (actions.at(-1)?.[0] !== 'submit') actions.push(['submit']);
       for (const [action, targetId, value] of actions) {
         const clip = project.graph.nodes
           .find((n) => n.id === sceneId)!
           .data.timeline!.tracks.flatMap((t) => t.clips)
           .find((c) => c.type === 'button')!;
-        assert(clip.type === 'button' && clip.activity?.version===1);
-        presets.add(clip.activity.preset);
+        assert(clip.type === 'button' && clip.activity?.version === 1);
+        assert(!('preset' in clip.activity), '项目中不应残留业务预设');
+        for (const target of clip.activity.targets) kinds.add(target.kind);
         commands.push({
           type: 'activity',
           action,
@@ -164,14 +165,17 @@ async function main() {
         key,
         projectId: project.id,
         version: receipt.versionId,
-        presets: [...presets],
+        kinds: [...kinds],
         views,
         sceneId,
         trace: sim.trace,
         revision: 0,
       });
       console.log('PASS', key, sceneId);
-      writeFileSync(root + 'matrix.json', JSON.stringify(rows, null, 2));
+      writeFileSync(
+        root + (process.env.II_V2_REGRESSION ? 'v2/legacy-matrix.json' : 'matrix.json'),
+        JSON.stringify(rows, null, 2),
+      );
     }
   } finally {
     await browser.close();

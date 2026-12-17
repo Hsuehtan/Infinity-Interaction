@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import {normalizeDocument} from '../../../shared/normalize-interactions';
+import { useEffect, useRef, useMemo } from 'react';
 import { useRuntimeSessionStore } from '../../_features/runtime-session/store';
 import { usePlayerStore } from '../../_store/usePlayerStore';
 import PlayerOverlay from '../../_components/player/PlayerOverlay';
@@ -8,7 +9,7 @@ import { compileRuntimeGraph } from '../../_utils/graphRuntime';
 import type { PlaybackSnapshot } from '../../../shared/publishing';
 
 export default function PublishedPlayer({
-  snapshot,
+  snapshot: original,
   versionId,
   workId,
   offline = false,
@@ -18,6 +19,23 @@ export default function PublishedPlayer({
   workId?: string;
   offline?: boolean;
 }) {
+  const snapshot=useMemo(()=>{
+    const next=normalizeDocument(original);
+    // Early signed snapshots stored the public/relative image URL on the button.
+    // Move it into the same resolver used for current target and option images.
+    for(const n of original.graph.nodes) for(const track of n.data.timeline?.tracks??[]) {
+      for(const clip of track.clips) {
+        if(clip.type!=='button')continue;
+        const id=clip.style?.backgroundImageAssetId;
+        const src=clip.style?.backgroundImageSrc;
+        if(!id||!src||!(src.startsWith('/api/published/')||src.startsWith('./assets/')))continue;
+        next.achievements??={version:1,definitions:[],components:[]};
+        next.achievements.assetUrls??={};
+        next.achievements.assetUrls[id]=src;
+      }
+    }
+    return next;
+  },[original]);
   const startButton = useRef<HTMLButtonElement>(null);
   const playing = usePlayerStore((state) => state.isPlaying);
   useEffect(
@@ -59,6 +77,7 @@ export default function PublishedPlayer({
           practice={practice}
           context={{
             policy: snapshot.checkpoints,
+            original:original.interactionVersion===7?undefined:original,
             scope: { environment: offline ? 'offline' : 'published', versionId, workId, player: 'anonymous' },
             program: compileRuntimeGraph(snapshot.graph, { achievementSystem: snapshot.achievements }),
           }}

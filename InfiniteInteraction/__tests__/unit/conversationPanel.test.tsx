@@ -26,6 +26,17 @@ async function openTile(id?:string){await act(async()=>{const tile=document.quer
 async function closeDetail(){await act(async()=>document.querySelector<HTMLButtonElement>('[aria-label="关闭生成详情"]')!.click());await act(async()=>{await new Promise(resolve=>setTimeout(resolve,10));});}
 async function filterStatus(value:string){await act(async()=>{const select=document.querySelector<HTMLSelectElement>('[aria-label="任务状态筛选"]')!;select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));});}
 describe('shared conversation UI',()=>{
+  it('centers the first composer, inserts an example without submitting and keeps the prompt editable',async()=>{
+    vi.mocked(api).mockImplementation(async url=>(url.endsWith('/conversation')?empty:[]) as never);
+    await render();
+    expect(document.querySelector('.workshop-start')?.textContent).toContain('从一个想法开始');
+    expect(document.querySelector('.workshop-wall-filters')).toBeNull();
+    await type('前景是一束花。');
+    await act(async()=>document.querySelector<HTMLButtonElement>('.workshop-ideas button')!.click());
+    expect(input().value).toContain('前景是一束花。\n镜头缓慢推进');
+    expect(document.activeElement).toBe(input());
+    expect(vi.mocked(api).mock.calls.some(([url])=>url.endsWith('/conversation/messages'))).toBe(false);
+  });
   it('keeps long prompts accessible while folding details and puts task history before conversation records',async()=>{
     const prompt='保留完整的场景、人物动作与镜头描述。'.repeat(15);
     const job={id:'ready-job',requestId:'request',requestVersion:1,status:'succeeded',reservedCents:0,resultAssetId:'asset-id',input:{prompt,duration:5,resolution:'768P',ratio:'16:9'},context:{target:{kind:'project'}},createdAt:'2026-11-05T00:00:00Z'};
@@ -190,7 +201,13 @@ describe('shared conversation UI',()=>{
     expect(document.querySelectorAll('.workshop-tile')).toHaveLength(3);
     for(const [id,note] of [['submitting-job','不能承诺停止'],['ingesting-job','入库重试不会再次生成'],['cancel-requested-job','取消请求已发出，仍需等待供应商确认']]){await openTile(id);expect(document.querySelector('.workshop-detail-info')?.textContent).toContain(note);await closeDetail();}
     await filterStatus('active');expect(document.querySelectorAll('.workshop-tile')).toHaveLength(3);
-    for(const status of ['failed','succeeded','cancelled']){await filterStatus(status);expect(document.querySelectorAll('.workshop-tile')).toHaveLength(0);}
+    for(const status of ['failed','succeeded','cancelled']){
+      await filterStatus(status);expect(document.querySelectorAll('.workshop-tile')).toHaveLength(0);
+      expect(document.body.textContent).not.toContain('从一个想法开始');
+      if(status==='failed')expect(document.body.textContent).toContain('没有失败任务');
+    }
+    await act(async()=>document.querySelector<HTMLButtonElement>('.workshop-filter-empty button')!.click());
+    expect(document.querySelectorAll('.workshop-tile')).toHaveLength(3);
     expect(vi.mocked(api).mock.calls.some(([,options])=>options?.method==='POST')).toBe(false);
   });
   it('lets an author cancel a task still in preflight',async()=>{
@@ -268,7 +285,7 @@ describe('shared conversation UI',()=>{
   it('requires an explicit shorter-clip choice before replacing a video',async()=>{
     const job={id:'short-job',requestId:'request',requestVersion:1,status:'succeeded',reservedCents:120,resultAssetId:'asset-id',resultDuration:3,input:{prompt:'短结果',duration:5,resolution:'768P',ratio:'16:9'},context:{target:{kind:'clip',sceneId:'scene-1',clipId:'clip-1'}},createdAt:'2026-09-16T00:00:00Z'};
     vi.mocked(api).mockImplementation(async url=>(url.endsWith('/generation-jobs')?[job]:url.endsWith('/generation-requests')?[]:empty) as never);
-    const onReplace=vi.fn(async()=>true),target={sceneId:'scene-1',sceneTitle:'场景一',clipId:'clip-1',clipName:'旧片',duration:5,startTime:2,expectedClip:{id:'clip-1',type:'video'},expectedTimeline:{version:2,tracks:[]},interactionWindows:[{id:'a',label:'相关点击',startTime:5.5,duration:1,template:'region',relatedMediaClipId:'clip-1'},{id:'b',label:'无关点击',startTime:9,duration:1,template:'region'},{id:'c',label:'普通选择',startTime:5.6,duration:1,template:'choice'}]};
+    const onReplace=vi.fn(async()=>true),target={sceneId:'scene-1',sceneTitle:'场景一',clipId:'clip-1',clipName:'旧片',duration:5,startTime:2,expectedClip:{id:'clip-1',type:'video'},expectedTimeline:{version:2,tracks:[]},interactionWindows:[{id:'a',label:'相关点击',startTime:5.5,duration:1,activity:{version:1,targets:[{kind:'inspect'}]},relatedMediaClipId:'clip-1'},{id:'b',label:'无关点击',startTime:9,duration:1,activity:{version:1,targets:[{kind:'inspect'}]}},{id:'c',label:'普通选择',startTime:5.6,duration:1,activity:{version:1,targets:[{kind:'select'}]}}]};
     await render(vi.fn(),'history',{replacementTargets:[target],onReplace});await openTile();
     await act(async()=>Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='选择片段替换')!.click());
     const submit=()=>document.querySelector('.adoption-form button.primary') as HTMLButtonElement;
@@ -290,7 +307,7 @@ describe('shared conversation UI',()=>{
   it('previews related region review even when the candidate is long enough',async()=>{
     const job={id:'long-job',requestId:'request',requestVersion:1,status:'succeeded',reservedCents:120,resultAssetId:'asset-id',resultDuration:8,input:{prompt:'长结果',duration:8,resolution:'768P',ratio:'16:9'},context:{target:{kind:'clip',sceneId:'scene-1',clipId:'clip-1'}},createdAt:'2026-09-16T00:00:00Z'};
     vi.mocked(api).mockImplementation(async url=>(url.endsWith('/generation-jobs')?[job]:url.endsWith('/generation-requests')?[]:empty) as never);
-    const target={sceneId:'scene-1',sceneTitle:'场景一',clipId:'clip-1',clipName:'旧片',duration:5,startTime:2,expectedClip:{id:'clip-1',type:'video'},expectedTimeline:{version:2,tracks:[]},interactionWindows:[{id:'region',label:'固定区域',startTime:3,duration:1,template:'region'},{id:'choice',label:'普通选择',startTime:3.5,duration:1,template:'choice'},{id:'outside',label:'远处区域',startTime:9,duration:1,template:'region'}]};
+    const target={sceneId:'scene-1',sceneTitle:'场景一',clipId:'clip-1',clipName:'旧片',duration:5,startTime:2,expectedClip:{id:'clip-1',type:'video'},expectedTimeline:{version:2,tracks:[]},interactionWindows:[{id:'region',label:'固定区域',startTime:3,duration:1,activity:{version:1,targets:[{kind:'inspect'}]}},{id:'choice',label:'普通选择',startTime:3.5,duration:1,activity:{version:1,targets:[{kind:'select'}]}},{id:'outside',label:'远处区域',startTime:9,duration:1,activity:{version:1,targets:[{kind:'inspect'}]}}]};
     await render(vi.fn(),'history',{replacementTargets:[target],onReplace:vi.fn(async()=>true)});await openTile();
     await act(async()=>Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='选择片段替换')!.click());
     expect(document.body.textContent).toContain('替换后需核对 1 个相关互动的位置与时机：固定区域');

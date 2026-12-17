@@ -215,58 +215,302 @@
 
 /* The canvas stays in proportion. Layer-only palettes can flow as a separate touch sheet. */
 .ic-sheet .ic-target-label {
-  background:#142132;
-  border-radius:6px;
-  padding:4px 8px;
+  background: #142132;
+  border-radius: 6px;
+  padding: 4px 8px;
 }
-.ic-sheet button,.ic-sheet input {min-height:44px;min-width:44px;}
-.ic-sheet .ic-options {font-size:clamp(12px,1.1vw,16px);}
-@media(max-width:1100px),(max-height:550px){
+.ic-sheet button,
+.ic-sheet input {
+  min-height: 44px;
+  min-width: 44px;
+}
+.ic-sheet .ic-options {
+  font-size: clamp(12px, 1.1vw, 16px);
+}
+@media (max-width: 1100px), (max-height: 550px) {
   .ic-stage.ic-sheet {
-    position:fixed;
-    inset:68px 0 0;
-    background:#232726;
-    font-size:14px;
-    overflow:auto;
-    overscroll-behavior:contain;
+    position: fixed;
+    inset: 68px 0 0;
+    background: #232726;
+    font-size: 14px;
+    overflow: auto;
+    overscroll-behavior: contain;
   }
   .ic-sheet .ic-actions {
-    position:relative;
-    inset:auto;
-    display:flex;
-    flex-direction:column;
-    align-items:stretch;
-    gap:8px;
-    max-width:700px;
-    margin:0 auto;
-    padding:8px;
+    position: relative;
+    inset: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 8px;
   }
   .ic-sheet .ic-mat {
-    position:static;
-    height:min(51dvw,35dvh);
+    position: static;
+    height: min(51dvw, 35dvh);
   }
   .ic-sheet .ic-layer {
-    top:8px!important;
-    left:2%!important;
-    width:96%!important;
-    height:min(51dvw,35dvh)!important;
+    top: 8px !important;
+    left: 2% !important;
+    width: 96% !important;
+    height: min(51dvw, 35dvh) !important;
   }
-  .ic-sheet .ic-actions > :is(button,label,output,.ic-options),.ic-sheet footer {
-    position:static;
-    width:100%!important;
-    height:auto!important;
-    gap:6px;
+  .ic-sheet .ic-actions > :is(button, label, output, .ic-options),
+  .ic-sheet footer {
+    position: static;
+    width: 100% !important;
+    height: auto !important;
+    gap: 6px;
   }
   .ic-sheet .ic-options {
-    display:grid;
-    grid-template-columns:repeat(4,minmax(0,1fr));
-    font-size:13px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    font-size: 13px;
   }
-  .ic-sheet .ic-options strong {grid-column:1/-1;}
-  .ic-sheet .ic-options button {padding:3px;}
-  .ic-sheet .ic-options i {margin-right:2px;}
-  .ic-sheet .ic-actions > label input[type='text'] {width:100%;}
-  .ic-sheet footer {position:sticky;bottom:0;}
-  .ic-sheet footer span {width:100%;}
-  .ic-sheet .ic-preview {position:fixed;inset:15% 4%;}
+  .ic-sheet .ic-options strong {
+    grid-column: 1/-1;
+  }
+  .ic-sheet .ic-options button {
+    padding: 3px;
+  }
+  .ic-sheet .ic-options i {
+    margin-right: 2px;
+  }
+  .ic-sheet .ic-actions > label input[type='text'] {
+    width: 100%;
+  }
+  .ic-sheet footer {
+    position: sticky;
+    bottom: 0;
+  }
+  .ic-sheet footer span {
+    width: 100%;
+  }
+  .ic-sheet .ic-preview {
+    position: fixed;
+    inset: 15% 4%;
+  }
 }
+
+/* A surface describes the object. Its native focusable control only supplies input. */
+.ic-basic .ic-actions .ic-control,
+.ic-basic .ic-actions .ic-control:is(:focus-visible, :hover, [aria-pressed='true']) {
+  position: absolute;
+  display: block;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  line-height: 1;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.ic-basic .ic-actions .ic-control:disabled,
+.ic-basic .ic-actions output {
+  pointer-events: none;
+}
+.ic-basic .ic-actions .ic-choice {
+  display: grid;
+  position: absolute;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.ic-basic .ic-actions .ic-choice .ic-control {
+  position: relative;
+}
+.ic-basic .ic-control .ic-point {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  color: white;
+  text-shadow: 0 1px 5px black;
+  pointer-events: none;
+}
+.ic-basic .ic-commit {
+  display: flex;
+  position: absolute;
+  right: 3%;
+  bottom: 3%;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.ic-basic .ic-commit button,
+.ic-basic .ic-detail button {
+  font-size: 14px;
+  border-radius: 999px;
+  min-width: 54px;
+  min-height: 40px;
+  background: #1b2734;
+  padding: 5px 16px;
+  color: white;
+}
+.ic-basic .ic-commit .ic-submit {
+  max-width: 70vw;
+  overflow-wrap: anywhere;
+}
+.ic-basic .ic-actions .ic-control:disabled {
+  opacity: 1;
+}
+.ic-basic .ic-feedback {
+  position: absolute;
+  left: 50%;
+  top: 4%;
+  transform: translateX(-50%);
+  max-width: 84%;
+  width: max-content;
+  border-radius: 12px;
+  padding: 0.4em 0.8em;
+  background: #09101cd9;
+  color: white;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.ic-basic .ic-actions > button.ic-control img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.ic-basic .ic-actions > label > input {
+  font: inherit;
+  background: #0c101944;
+  color: inherit;
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  min-width: 0;
+  flex: 1;
+}
+.ic-basic .ic-actions > label > input::placeholder {
+  color: inherit;
+  opacity: 0.8;
+}
+.ic-basic .ic-actions > label input + small:not([role='alert']) {
+  display: none;
+}
+.ic-basic .ic-actions > label > small[role='alert'] {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  padding: 0.3em;
+  background: #631528;
+  color: white;
+  z-index: 2;
+}
+.ic-basic .ic-detail {
+  inset: 0;
+  border-radius: 0;
+  padding: 12px;
+  background: #060a10d9;
+  backdrop-filter: blur(6px);
+  gap: 8px;
+}
+.ic-basic .ic-detail strong {
+  font-weight: 500;
+  max-height: 30%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.ic-basic .ic-detail :is(img, video) {
+  flex: 1;
+  min-height: 0;
+  max-height: calc(100% - 52px);
+  order: -1;
+}
+.ic-basic .ic-detail button {
+  order: 2;
+}
+.ic-basic .ic-local {
+  inset: auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: min(94%, 330px);
+  transform: translate(-50%, -50%);
+  padding: 8px;
+  background: #09121eef;
+  border: 1px solid #ffffff40;
+  border-radius: 14px;
+  box-shadow: 0 8px 36px #02060d55;
+  font-size: 14px;
+  max-height: 98%;
+  overflow: auto;
+}
+.ic-basic .ic-local strong {
+  flex: 1;
+  max-height: 72px;
+  padding-left: 6px;
+}
+.ic-basic .ic-local audio {
+  order: 3;
+  width: 100%;
+  height: 42px;
+}
+.ic-basic .ic-local button {
+  font-size: 13px;
+  padding: 4px 12px;
+}
+
+.ic-basic .ic-control .ic-lifted {
+  transform: translateY(-4%) scale(0.92) rotate(-4deg);
+  filter: drop-shadow(1px 3px 3px #000a) brightness(1.1);
+}
+.ic-basic .ic-listen {
+  inset: auto;
+  flex-direction: row;
+  width: max-content;
+  max-width: min(94%, 248px);
+  max-height: 42%;
+  transform: translateX(-50%);
+  background: #14181ee6;
+  color: #f6e6bf;
+  border: 1px solid #f6e6bf33;
+  border-radius: 18px;
+  padding: 4px;
+  gap: 4px;
+  box-shadow: 0 4px 20px #06090c33;
+  font-size: 13px;
+  overflow: auto;
+}
+.ic-basic .ic-listen strong {
+  flex: 1;
+  max-height: 48px;
+  overflow: auto;
+}
+.ic-basic .ic-listen button {
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  flex-shrink: 0;
+  min-width: 36px;
+  min-height: 36px;
+  color: inherit;
+  border: 0;
+  background: #ffffff14;
+}
+.ic-basic .ic-listen button:last-child {
+  order: -1;
+}
+.ic-basic .ic-listen button:is(:hover, :focus-visible) {
+  outline: 1px solid currentColor;
+  outline-offset: -1px;
+}
+
+/* Sibling full-frame layers share a paused frame. Only authored controls catch input. */
+.ic-stage[data-member], .ic-stage[data-member] .ic-actions {pointer-events:none}
+.ic-stage[data-member] .ic-actions:not([inert]) :is(button:not(:disabled),label,input:not(:disabled)),
+.ic-stage[data-member] > :is(.ic-exit,.ic-preview) {pointer-events:auto}
+.ic-stage[data-primary=true] {z-index:33}
+.ic-stage[data-opened] {z-index:34}
+.ic-stage[data-member] .ic-feedback {
+  max-height: 15%;
+  overflow: hidden;
+  font-size: clamp(12px, 1vw, 16px);
+  line-height:1.3;
+}
+.ic-stage[data-member] .ic-commit { max-width:94%; flex-wrap:wrap }

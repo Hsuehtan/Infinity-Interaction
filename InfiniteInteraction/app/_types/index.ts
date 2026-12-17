@@ -185,6 +185,7 @@ export interface TimelineAchievementClip extends BaseTimelineClip { type: 'achie
 export type TimelineClip = TimelineMediaClip | TimelineInteractionClip | TimelineAchievementClip;
 
 export interface BaseTimelineClip {
+  authorAlias?: string;
   id: string;
   type: TimelineClipType;
   startTime: number;

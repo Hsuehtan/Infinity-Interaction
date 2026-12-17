@@ -17,3 +17,27 @@ it('never sends a write before playback and recovery support have been negotiate
   ).toBe(true);
   expect(write).toHaveBeenCalledOnce();
 });
+it('does not send shaped timed targets to a rectangle-only server', async () => {
+  const write = vi.fn();
+  const needs = {
+    mode: 'native/playing' as const,
+    shapes: ['polygon'],
+    maxPoints: 6,
+    states: ['focus'],
+  };
+  const temporal = { ...advancedCapabilities.temporal, shapes: ['rect'] };
+  expect(
+    (await withAdvancedSupport(async () => ({ capabilities: { advanced: { temporal } } }), needs, write))
+      .ok,
+  ).toBe(false);
+  expect(write).not.toHaveBeenCalled();
+  expect(
+    (
+      await withAdvancedSupport(
+        async () => ({ capabilities: { advanced: advancedCapabilities } }),
+        needs,
+        write,
+      )
+    ).ok,
+  ).toBe(true);
+});

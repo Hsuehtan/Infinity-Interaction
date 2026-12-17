@@ -9,14 +9,14 @@ import {createProject,executeCommand,getProject} from '../../server/projects';
 import {createUpload} from '../../server/assets';
 import {putMedia,deleteMedia} from '../../server/storage';
 import {checkPublication,freezeVersion,listVersions} from '../../server/publishing/service';
-import {createInteractionTemplate} from '../../app/_features/node-timeline/interaction-templates';
+import {modernTemplate} from '../fixtures/modern-interactions';
 import type {Operation} from '../../app/infinite/model';
 let actor:Actor,other:Actor,dir:string;
 const keys:string[]=[];
 const command=(revision:number,operations:Operation[])=>({commandId:randomUUID(),baseRevision:revision,action:'edit',operations});
 async function story(){
-  const p=await createProject(actor,'发布验收'),clips=createInteractionTemplate('choice',0,3);
-  await executeCommand(actor,p.id,command(0,[{type:'scene.create',id:'start',kind:'start',title:'开始',position:{x:0,y:0}},{type:'scene.create',id:'end',kind:'end',title:'结局',position:{x:0,y:0}},{type:'timeline.replace',id:'start',timeline:{version:2,duration:3,bookmarks:[],tracks:[{id:'i',name:'选择',type:'interaction',clips}]}},...clips.map(c=>({type:'edge.connect' as const,id:randomUUID(),source:'start',sourceHandle:`button:${c.id}:click`,target:'end'}))]));
+  const p=await createProject(actor,'发布验收'),clips=modernTemplate('choice',0,3);
+  await executeCommand(actor,p.id,command(0,[{type:'scene.create',id:'start',kind:'start',title:'开始',position:{x:0,y:0}},{type:'scene.create',id:'end',kind:'end',title:'结局',position:{x:0,y:0}},{type:'timeline.replace',id:'start',timeline:{version:2,duration:3,bookmarks:[],tracks:[{id:'i',name:'选择',type:'interaction',clips}]}},...clips[0].activity!.exits.filter(r=>!r.resume).map(r=>({type:'edge.connect' as const,id:randomUUID(),source:'start',sourceHandle:`activity:${clips[0].id}:${r.id}`,target:'end'}))]));
   return getProject(actor,p.id);
 }
 async function imageAsset(projectId:string,legacyMetadata=false){

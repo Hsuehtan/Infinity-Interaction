@@ -36,7 +36,7 @@ MCP 只提供项目操作接口，不强制人工介入。是否向用户确认�
 
 Token 撤销/到期后拒绝新 MCP 调用。已提交任务继续按原 Worker 处理；换一个有效的本人连接可读取项目任务，但未应用提案仍绑定原发起连接。原连接失效时创建新的准确请求/提案，不接管旧批准。
 
-## 2. 工具目录（36 个）
+## 2. 工具目录（43 个）
 
 R=只读；P=准备记录、不调用生成模型；W=有副作用、按各工具规则执行。“继承”指工具的输入/业务语义继承 V1，公共封装为本文 §3。
 
@@ -68,7 +68,7 @@ R=只读；P=准备记录、不调用生成模型；W=有副作用、按各工�
 | 24 | `mcp_cancel_generation` | W | §8.3；状态限定取消 |
 | 25 | `mcp_retry_generation_ingest` | W | §8.4；只恢复原结果 |
 | 26 | `mcp_validate_project` | R | 继承 V1 §9，区分结构/发布检查 |
-| 27 | `mcp_simulate_playthrough` | R | 继承 V1 §9，不验证真实点击 |
+| 27 | `mcp_simulate_playthrough` | R | 继承 V1 第 9 节，验证输入、分支和结算，真实命中另验 |
 | 28 | `mcp_get_preview` | R | 继承 V1 §9，需登录原播放器 |
 | 29 | `mcp_freeze_version` | W | 继承 V1 §10，冻结私有快照而不构建 |
 | 30 | `mcp_list_versions` | R | 继承 V1 §10 |
@@ -77,7 +77,16 @@ R=只读；P=准备记录、不调用生成模型；W=有副作用、按各工�
 | 33 | `mcp_export_project` | W | 继承 V1 §10，私有 OpenFMV 包 |
 | 34 | `mcp_get_workshop` | R | 新增，§4.2 |
 | 35 | `mcp_get_generation_model` | R | 新增，§5.2 |
-| 36 | `mcp_revise_generation` | P | 新增，§7.3 |
+| 36 | `mcp_revise_generation` | P | 新增，第 7.3 节 |
+| 37 | `mcp_list_achievements` | R | 读取成就定义及引用位置 |
+| 38 | `mcp_list_achievement_components` | R | 列出计分展示组件 |
+| 39 | `mcp_get_achievement_component` | R | 读取展示组件的全部图层、绑定和引用 |
+| 40 | `mcp_put_interaction_package` | W | 校验并登记项目内的隔离互动组件包 |
+| 41 | `mcp_list_interaction_packages` | R | 分页读取互动组件包清单 |
+| 42 | `mcp_get_interaction_package` | R | 按 digest 读取组件包 |
+| 43 | `mcp_get_checkpoint_policy` | R | 读取项目本机检查点策略 |
+
+成就组件负责展示指标，隔离互动组件负责接收操作并输出结果。字段和样例见 [Spec 19](19-mcp-game-creation-api.md)。部署可用工具以 `tools/list` 和 `mcp_get_account.capabilities.enabledTools` 为准。
 
 没有 `run_workflow`、`generate_and_adopt`、`approve_generation` 或任意供应商透传工具。完整创作流程由 Agent 顺序组合这些确定性操作。
 
@@ -151,14 +160,31 @@ apply 以 proposalId 为幂等执行身份，expectedPayloadHash 必须相等；
 
 ### 4.1 mcp_get_account
 
-输入 `{}`。输出继承 V1 的 user、authorization、confirmationPolicy、limits，并明确增加/扩展：
+输入 `{}`。输出继承 V1 的 user、authorization、confirmationPolicy 和 limits。下列类型摘录 `capabilities` 的主要字段，完整结构见 [V2 机器契约](../../InfiniteInteraction/shared/mcp-contracts-v2.ts)。
 
 ```ts
 type AccountCapabilitiesV2 = {
   apiVersions: ['1', '2'];
   activeApiVersion: '2';
-  enabledTools: string[]; // 本 endpoint 实际注册工具，完整 V2 应有 36 个
-  interactionTemplates: ['choice', 'timed_click', 'rapid_click', 'region'];
+  enabledTools: string[];
+  activities?: {
+    version: 1; actions: string[]; timeStep: number; maxTargets: number;
+    maxOptions: number; maxText: number; maxExits: number; maxClicks: number;
+    primitives?: {
+      version: 2; targets: string[]; shapes: string[]; states: string[];
+      completion: string[]; maxPoints: number;
+    };
+  };
+  advanced: {
+    temporal: {version: 2; modes: string[]; actions: string[]};
+    components: {sdkMajor: 1; modes: string[]; limits: Record<string, number>; simulation: 'host-only'};
+    checkpoints: {version: 1; storage: 'local'; simulation: 'temporary'};
+  };
+  gameCreation: {
+    achievements: {read: boolean; write: boolean; components: boolean; timelineClips: boolean};
+    interaction: {styleFields: string[]; temporalFields: string[]; achievementEvents: string[]};
+    simulation: {achievementAssertions: boolean; stepChanges: boolean; settlementDiagnostics: boolean; visualValidation: boolean};
+  };
   mediaInspectionKinds: ['image', 'video_frames', 'audio_excerpt'];
   imageGeneration: boolean;
   videoGeneration: boolean;
@@ -641,7 +667,7 @@ Web 工坊修改、确认、取消 MCP 来源卡片时也必须走共享服务�
 
 ## 10. 素材查看、采用与互动编排
 
-V2 保留 V1 编辑工具与语义操作集合；不允许外部 Agent 覆盖整份 timeline JSON。生成链路的有效操作如下：
+V2 使用 [V1 编辑提案](13-external-agent-mcp-api.md#73-互动片段和复核) 的语义操作。片段统一以 `activity` 表达玩法。按 `activities.primitives` 核对停帧目标，按 `advanced` 核对计时、隔离组件和检查点，按 `gameCreation` 核对样式和成就。不要覆盖整份时间线 JSON。
 
 | 目标 | 确切操作/输入字段 | 约束 |
 | --- | --- | --- |
@@ -652,17 +678,20 @@ V2 保留 V1 编辑工具与语义操作集合；不允许外部 Agent 覆盖整
 | 插入生成视频 | `generated_video.insert {sceneId,jobId,clipId,startTime}` | 单项采用提案，服务读取真实视频时长 |
 | 替换生成视频 | `generated_video.replace {sceneId,clipId,jobId,shorterPolicy?}` | 单项采用；默认 reject，允许显式 shorten |
 | 调整片段 | V1 的 media.update/move/trim/split、音轨和场景操作 | 保留未触及字段、使用真实 clipId 与新 revision |
-| 编排互动 | V1 `interaction.upsert` choice/timed_click/rapid_click/region | 显式窗口/区域/选择或成功/超时目标 |
-| 连接默认出口 | V1 `exit.set {sourceSceneId,exit:{kind:"default"},targetSceneId}` | 同项目目标 |
-| 换片后复核 | V1 `interaction.review` 独立提案 | 指纹一致且 Web 逐项确认后才清 reviewRequired |
+| 编排互动 | `activity.upsert {sceneId,interactionId,label,startTime,duration,activity,connections?}` | `activity` 包含完整目标、完成规则和出口。`connections[]` 以 `exitId` 指向 `targetSceneId` |
+| 修改局部配置 | `activity.target.patch` 或 `component.patch` | 前者按 `targetId` 调整原生目标，后者修改隔离组件实例 |
+| 单独更改连线 | `exit.set {sourceSceneId,exit,targetSceneId}` | 默认出口用 `{kind:"default"}`，互动出口用 `{kind:"activity",interactionId,exitId}` |
+| 按结果计分 | `activity.effects`、`activity.targets[].options[].effects`、`activity.targets[].effects`、顶层 `timeoutEffects` | 依次对应成功、最终选项、成功命中的计时目标、原生计时超时。详见 [Spec 19](19-mcp-game-creation-api.md#计分) |
+| 换片后复核 | `interaction.review {sceneId,interactionId,expectedReviewFingerprint,note}` | 先修正时间和位置，再以当前指纹和核对说明提交。MCP 可直接执行 |
+| 移除互动 | `interaction.remove {sceneId,interactionId}` | 删除完整片段与其出口边 |
 
 get_asset/list_assets 的 generated 来源必须关联到真实 job/request/version；不能通过文件名或模型标签判断。生成图片与生成视频都保留血缘。用户仍可使用既有媒体操作编辑已生成资产，但必须经过同一 ready/归属/引用校验和影响复核，不能用普通媒体替换绕过视频换片复核。
 
-create_edit_proposal 的预演及 apply 必须使用相同稳定 clipId；结果返回真实 idMap 和新 revision。重新读场景 clips 获取实际 duration 后安排互动。Worker 完成不会修改 project revision，采用与编排才修改作品。
+预演与执行使用同一组稳定 ID。执行后保存 `result.idMap` 和 `result.revision`，用真实 ID 和新修订读取 `mcp_get_scene`。`clips` 返回实际时长、完整 `activity`、`authorAlias`、`timeoutEffects` 和复核状态，`summary.outputs` 返回连线目标。再用 `mcp_get_project(view:"edges")` 对照出口。Worker 完成不会修改项目修订，采用与编排才会修改。
 
 ## 11. 校验、试玩和交付
 
-继承 V1 的 validate_project、simulate_playthrough、get_preview、freeze/export/publish 输入。V2 对 get_version 增加：
+模拟采用 [V1 第 9.2 节](13-external-agent-mcp-api.md#92-mcp_simulate_playthrough) 的同一组事件。先 `advance` 到窗口，再发送 `activity`、`temporal` 或 `component`。用 `expectedEndSceneId` 和 `expectedAchievements` 分别断言结局与计分。检查点测试使用同一会话的 `save` 和 `restore`。校验、预览、冻结、导出和发布输入沿用 V1。V2 对 get_version 增加以下字段。
 
 ```ts
 type DeliveryProjection = {
@@ -673,7 +702,7 @@ type DeliveryProjection = {
 
 没有 build 的私有冻结版本为 frozen_private、pollAfterMs=null，可根据用户是否要发布给 request_publication 或 none，不得宣称正在构建。只有真实 build 排队/运行才返回相应状态和轮询。ready publicUrl 仅在已执行的 unlisted 构建成功时存在。
 
-structure 通过不证明真实素材或视觉质量，publish 预检通过不等于已发布，模拟 `resolve_interaction:success` 不证明玩家实际点够次数。验收报告分别记录：MCP 调用成功、供应商结果 ready、采用成功、结构/路径通过、实际浏览器试玩、可选发布及导出。
+分开记录 MCP 调用、供应商入库、采用、结构检查、分支与结算模拟、浏览器试玩、发布及导出结果。`structure` 检查工程结构，`publish` 是发布前预检。模拟能验证连点计数与截止时间，实际手感、触控命中、遮挡、组件运行和音画仍需真实播放器验证。
 
 ## 12. 错误与恢复表
 
@@ -720,8 +749,8 @@ structure 通过不证明真实素材或视觉质量，publish 预检通过不�
 5. inspect_asset → reference.upsert 编辑提案 → apply；取得真实 referenceId。
 6. list_generation_models(video) → get_generation_model；按实际模式将图片放进 media，并以同 refKey 关联设定 → estimate/prepare/apply。
 7. 视频 ready → 生成视频单项采用提案 → apply → 读取真实 clipId/时长及最新 revision。
-8. create_edit_proposal 编排场景、四类互动及出口 → apply；换片需修正并单独复核。
-9. validate.structure → simulate 各分支 → get_preview → 浏览器实际试玩 → validate.publish → 按需求 freeze/export。公开发布必须另建 publication 提案。
+8. 通过 `mcp_create_edit_proposal` 编排互动、出口及成就，执行后按 `idMap` 和修订回读。换片时先修正，再复核。
+9. `mcp_validate_project` 检查结构，`mcp_simulate_playthrough` 分别验证各项输入、超时和结算，`mcp_get_preview` 打开浏览器试玩。按交付需要进行发布预检、冻结或导出。公开发布另建 publication 提案。
 10. 中断后 list_generations 按项目/state/source 找回，get_generation/get_proposal 精确查询，再执行 nextAction；不从“新建项目/再次生成”重跑。
 
 ### 13.2 请求示例（只演示形状，不是可执行的付费请求）
@@ -817,7 +846,7 @@ const revisedResult = await client.callTool({
 
 ## 14. 契约验证与文档维护
 
-以 `shared/mcp-contracts-v2.ts` 为实现阶段唯一机器契约；本稿类型、36 工具清单、示例与其逐项对照。新字段/状态/金额单位不得仅改服务不改文档。预估规范化、proof、状态映射、动作判定和 DTO 需可单元测试；事务/并发/恢复/跨账号使用集成测试。
+以 [V2 契约](../../InfiniteInteraction/shared/mcp-contracts-v2.ts) 及其复用的 [编辑与模拟类型](../../InfiniteInteraction/shared/mcp-contracts.ts) 为准，逐项对照工具清单、字段和示例。新字段、状态、金额单位须同步更新文档。预估规范化、proof、状态映射、动作判定和 DTO 需可单元测试，事务、并发、恢复和跨账号使用集成测试。
 
 工具 annotations：R 的 readOnlyHint=true；P/W=false；具备服务端幂等的准备/改版/取消/恢复/apply 声明 idempotentHint=true；apply 可能提交外部生成或公开作品，openWorldHint/destructiveHint 按完整分发能力标注。annotations 不构成授权。
 

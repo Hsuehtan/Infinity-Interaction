@@ -35,8 +35,13 @@ async function main() {
       const tested = new Set();
       for (const node of p.graph.nodes)
         for (const c of node.data.timeline?.tracks.flatMap((t) => t.clips) ?? []) {
-          if (c.type !== 'button' || c.activity?.version!==1 || tested.has(c.activity.preset)) continue;
-          tested.add(c.activity.preset);
+          if (c.type !== 'button' || c.activity?.version !== 1) continue;
+          const kinds = c.activity.targets
+            .map((t) => t.kind)
+            .sort()
+            .join('+');
+          if (tested.has(kinds)) continue;
+          tested.add(kinds);
           const sceneId = node.id,
             interactionId = c.id;
           const clips = await read('mcp_get_scene', { sceneId, view: 'clips' });
@@ -53,7 +58,7 @@ async function main() {
           ];
           const sim = await read('mcp_simulate_playthrough', { startSceneId: sceneId, steps });
           assert.deepEqual(sim.issues, []);
-          tests.push({ sceneId, interactionId, preset: c.activity.preset, trace: sim.trace });
+          tests.push({ sceneId, interactionId, kinds, trace: sim.trace });
         }
       const {
         rows: [row],

@@ -1,9 +1,16 @@
+import { normalizeDocument } from './normalize-interactions';
+import type { PlaybackSnapshot } from './publishing';
+import { interactionGroups } from './parallel.mjs';
 import { accepts } from './component';
 // Shared with the synthetic MCP runner. Contains no browser persistence or personal data.
 import { z } from 'zod';
-import { getTimelineDuration, type RuntimeSnapshot, type RuntimeProgram } from '../app/_utils/graphRuntime';
+import {
+  getTimelineDuration,
+  type RuntimeSnapshot,
+  type RuntimeProgram,
+} from '../app/_utils/graphRuntime';
 import type { AppNode } from '../app/_types';
-import type { CheckpointPolicy } from './checkpoint-policy';
+import { windowPolicy, type CheckpointPolicy } from './checkpoint-policy';
 
 export const maxCheckpointBytes = 256 * 1024;
 const id = z
@@ -56,6 +63,7 @@ export function saveBlocked(policy: CheckpointPolicy, s: RuntimeSnapshot) {
       if (!rule.sensitive || rule.nodeId !== s.currentNodeId) return false;
       return (
         s.activity?.clipId === rule.clipId ||
+        s.activity?.members?.some((m) => m.clipId === rule.clipId) ||
         buttons(s.currentNode).some(
           (c) =>
             c.id === rule.clipId &&
@@ -68,7 +76,11 @@ export function saveBlocked(policy: CheckpointPolicy, s: RuntimeSnapshot) {
   );
 }
 
-function safeRecords(program: RuntimeProgram, policy: CheckpointPolicy, records: RuntimeSnapshot['records']) {
+function safeRecords(
+  program: RuntimeProgram,
+  policy: CheckpointPolicy,
+  records: RuntimeSnapshot['records'],
+) {
   const result: Checkpoint['records'] = {};
   for (const node of program.graph.nodes)
     for (const clip of buttons(node)) {
@@ -115,7 +127,7 @@ function safeRecords(program: RuntimeProgram, policy: CheckpointPolicy, records:
             case 'select':
             case 'level':
             case 'color':
-              if (typeof value === 'string' && target.options?.some((o) => o.id === value))
+              if (typeof value === 'string' && target.options?.some((o) => !o.disabled && o.id === value))
                 safe[target.id] = value;
               break;
             // Text, pointer coordinates, paths and display-only fields never enter the slot.
@@ -131,7 +143,9 @@ function safeRecords(program: RuntimeProgram, policy: CheckpointPolicy, records:
       // The reducer re-evaluates these guards on review. Redaction cannot select a different route.
       if (
         a.version === 1 &&
-        [...a.targets, ...a.exits].some((t) => t.when && record.values[t.when.field] !== safe[t.when.field])
+        [...a.targets, ...a.exits].some(
+          (t) => t.when && record.values[t.when.field] !== safe[t.when.field],
+        )
       )
         throw new Error('分流依赖不可保存的输入，请从上一检查点重新填写。');
       result[a.record] = { count: record.count, values: safe };
@@ -145,18 +159,14 @@ function location(policy: CheckpointPolicy, s: RuntimeSnapshot, prev?: RuntimeSn
   const clip =
     prev &&
     buttons(prev.currentNode).find(
-      (c) =>
-        (!prev.passed?.[prev.history.length + ':' + c.id] && s.passed?.[prev.history.length + ':' + c.id]) ||
-        (moved && s.lastTransition?.outputId.startsWith('button:' + c.id + ':')),
+      (c) => !prev.passed?.[prev.history.length + ':' + c.id] && s.passed?.[prev.history.length + ':' + c.id],
     );
   if (finished) {
     if (prev?.status === 'ended' || prev?.currentNode?.type === 'end') return;
     return { kind: 'completed' as const, mode: policy.completed, time: 0 };
   }
-  if (clip && prev?.currentNodeId) {
-    const origin = { nodeId: prev.currentNodeId, clipId: clip.id };
-    const rule = policy.clips?.find((c) => c.nodeId === origin.nodeId && c.clipId === origin.clipId);
-    const mode = rule?.after ?? policy.after;
+  if (clip && prev?.currentNode) {
+    const { mode, origin } = windowPolicy(policy, prev.currentNode, clip, 'after');
     if (mode !== 'off')
       return {
         kind: moved ? ('transition' as const) : ('after' as const),
@@ -165,24 +175,10 @@ function location(policy: CheckpointPolicy, s: RuntimeSnapshot, prev?: RuntimeSn
         origin,
       };
   }
-  const active = buttons(s.currentNode).find(
-    (c) =>
-      s.activity?.clipId === c.id ||
-      (!c.activity &&
-        s.timelineTime >= c.startTime &&
-        s.timelineTime < c.startTime + c.duration &&
-        (!prev || moved || prev.timelineTime < c.startTime)),
-  );
-  if (active && s.currentNodeId && (moved || !prev?.activity || prev.activity.clipId !== active.id)) {
-    const rule = policy.clips?.find((c) => c.nodeId === s.currentNodeId && c.clipId === active.id);
-    const mode = rule?.before ?? policy.before;
-    if (mode !== 'off')
-      return {
-        kind: 'before' as const,
-        mode,
-        time: active.startTime,
-        origin: { nodeId: s.currentNodeId, clipId: active.id },
-      };
+  const active = buttons(s.currentNode).find(c=>s.activity?.clipId===c.id);
+  if (active && s.currentNode && (moved || !prev?.activity || prev.activity.clipId !== active.id)) {
+    const { mode, origin, start, sensitive } = windowPolicy(policy, s.currentNode, active, 'before');
+    if (mode !== 'off' && !sensitive) return { kind: 'before' as const, mode, time: start, origin };
   }
   if ((!prev || moved) && s.timelineTime === 0) {
     const mode = policy.scenes?.find((c) => c.nodeId === s.currentNodeId)?.entry ?? policy.entry;
@@ -247,6 +243,21 @@ export function validateCheckpoint(program: RuntimeProgram, policy: CheckpointPo
   for (const [i, nodeId] of path.entries()) {
     const n = nodes.get(nodeId);
     check(n && (!i || links.has(JSON.stringify([path[i - 1], nodeId]))));
+    const bypass = new Set<string>();
+    for (const group of interactionGroups(n.data.timeline)) {
+      if (group.clips.length < 2) continue;
+      const flags = group.clips.map((c) => Boolean(p.passed[i + 1 + ':' + c.id]));
+      check(flags.every((flag) => flag === flags[0]));
+      // The screen can be skipped, but a successful submit writes every record
+      // (including empty optional inputs) in the same visit.
+      const counts = group.clips.map((c) => p.records[c.activity!.record]?.count ?? 0);
+      check(counts.every((count) => count === counts[0]));
+      if (
+        group.clips.some((c) => c.activity?.version === 1 && (c.activity.escape || c.activity.cancel))
+      ) {
+        for (const c of group.clips) bypass.add(c.id);
+      }
+    }
     for (const c of buttons(n)) {
       const key = i + 1 + ':' + c.id;
       if (c.activity) {
@@ -255,12 +266,12 @@ export function validateCheckpoint(program: RuntimeProgram, policy: CheckpointPo
           const activity = c.activity;
           records.add(activity.record);
           // A bypass may legitimately have no submitted result. A mandatory path cannot.
-          if (activity.version === 1 && !activity.escape && !activity.cancel)
+          if (activity.version === 1 && !activity.escape && !activity.cancel && !bypass.has(c.id))
             check(Object.hasOwn(p.records, activity.record));
           settled.add('activity:' + key);
           if (c.activity.milestone) settled.add('milestone:' + c.activity.milestone);
         }
-      } else settled.add(i + 1 + ':' + (c.choiceGroupId || c.id));
+      }
     }
   }
   const node = p.currentNodeId ? nodes.get(p.currentNodeId) : undefined;
@@ -280,16 +291,17 @@ export function validateCheckpoint(program: RuntimeProgram, policy: CheckpointPo
     const visit = path.length - (p.kind === 'transition' ? 1 : 0);
     const c: Clip | undefined = buttons(nodes.get(origin.nodeId)).find((c) => c.id === origin.clipId);
     check(c && path[visit - 1] === origin.nodeId);
-    const rule = policy.clips?.find((r) => r.nodeId === origin.nodeId && r.clipId === origin.clipId);
+    const window = windowPolicy(
+      policy,
+      nodes.get(origin.nodeId)!,
+      c,
+      p.kind === 'before' ? 'before' : 'after',
+    );
+    check(window.mode !== 'off');
     if (p.kind === 'before') {
-      check(
-        !rule?.sensitive &&
-          (rule?.before ?? policy.before) !== 'off' &&
-          p.timelineTime === c.startTime &&
-          !p.passed[visit + ':' + c.id],
-      );
+      check(!window.sensitive && p.timelineTime === window.start && !p.passed[visit + ':' + c.id]);
     } else {
-      check((rule?.after ?? policy.after) !== 'off' && (!c.activity || p.passed[visit + ':' + c.id]));
+      check(p.passed[visit + ':' + c.id]);
       check(
         p.kind === 'transition'
           ? p.timelineTime === 0
@@ -298,9 +310,14 @@ export function validateCheckpoint(program: RuntimeProgram, policy: CheckpointPo
     }
   }
   check(Object.keys(p.passed).every((k) => passed.has(k)));
-  if (node)
+  if (node) {
+    const starts = new Map(
+      interactionGroups(node.data.timeline).flatMap((g) => g.clips.map((c) => [c.id, g.start] as const)),
+    );
     for (const c of buttons(node))
-      if (c.activity && c.startTime < p.timelineTime) check(p.passed[path.length + ':' + c.id]);
+      if (c.activity && (starts.get(c.id) ?? c.startTime) < p.timelineTime)
+        check(p.passed[path.length + ':' + c.id]);
+  }
   const safe = safeRecords(program, policy, p.records);
   for (const [key, record] of Object.entries(p.records)) {
     check(records.has(key) && Object.hasOwn(safe, key) && record.count <= path.length);
@@ -331,7 +348,8 @@ export function validateCheckpoint(program: RuntimeProgram, policy: CheckpointPo
   if (a) {
     const defs = program.achievementSystem!.definitions;
     check(
-      Object.keys(a.values).length === defs.length && Object.keys(a.settled).every((k) => settled.has(k)),
+      Object.keys(a.values).length === defs.length &&
+        Object.keys(a.settled).every((k) => settled.has(k)),
     );
     check(Object.keys(a.achieved).every((k) => Object.hasOwn(a.values, k)));
     for (const d of defs) {
@@ -340,4 +358,76 @@ export function validateCheckpoint(program: RuntimeProgram, policy: CheckpointPo
     }
   }
   return p;
+}
+
+// Only called after both the original release digest and the slot checksum match.
+// Old buttons stored visit:group or visit:clip, not a submitted record. The next
+// scene can identify an answer only when exactly one old outlet leads there.
+export function upgradeCheckpoint(
+  original: PlaybackSnapshot,
+  program: RuntimeProgram,
+  policy: CheckpointPolicy,
+  input: unknown,
+) {
+  const p=pointSchema.parse(input);
+  const mapping=new Map<string,ReadonlyMap<string,string>>();
+  normalizeDocument(original,(node, ids)=>mapping.set(node,ids));
+  if(p.origin){
+    const id=mapping.get(p.origin.nodeId)?.get(p.origin.clipId);
+    if(id)p.origin.clipId=id;
+  }
+  const flags=p.achievements?.settled;
+  for(const [i,nodeId] of p.history.entries()){
+    const ids=mapping.get(nodeId);
+    if(!ids)continue;
+    const legacy=buttons(original.graph.nodes.find(n=>n.id===nodeId));
+    const modern=buttons(program.graph.nodes.find(n=>n.id===nodeId));
+    const destination=p.history[i+1];
+    for(const id of new Set(ids.values())){
+      const members=legacy.filter(c=>ids.get(c.id)===id);
+      if(!members.length)continue;
+      const oldKey=(i+1)+':'+(members[0].choiceGroupId||members[0].id);
+      // Without an achievement system the previous runtime stored no settled
+      // flags. A transition origin still uniquely identifies the source clip.
+      const explicit=!flags && p.kind==='transition' && i===p.history.length-2 &&
+        p.origin?.nodeId===nodeId && p.origin.clipId===id;
+      if(!flags?.[oldKey]&&!explicit)continue;
+      const clip=modern.find(c=>c.id===id);
+      const a=clip?.activity;
+      check(a&&destination);
+      const routes=program.graph.edges.filter(e=>e.source===nodeId&&e.target===destination&&
+        e.sourceHandle?.startsWith('activity:'+id+':'));
+      check(routes.length===1);
+      const exit=routes[0].sourceHandle!.slice(('activity:'+id+':').length);
+      const values:Checkpoint['records'][string]['values']={};
+      if(a.version===1){
+        const t=a.targets[0];
+        if(t.kind==='select'){
+          check(t.options?.some(o=>o.id===exit&&!o.disabled));
+          values[t.id]=exit;
+        }else{
+          check(t.kind==='inspect'&&t.id===exit);
+          values[t.id]=true;
+        }
+      }else {
+        check(a.kind==='native');
+        if(exit!==a.timeout?.id){
+          check(a.targets.some(t=>t.id===exit&&!t.disabled));
+          values[exit]=true;
+        }
+      }
+      const key=(i+1)+':'+id;
+      check(!p.passed[key]&&!flags?.['activity:'+key]);
+      if(flags){
+        delete flags[oldKey];
+        flags['activity:'+key]=true;
+      }
+      p.passed[key]=true;
+      const sensitive=policy.clips?.some(c=>c.nodeId===nodeId&&c.clipId===id&&c.sensitive);
+      p.records[a.record]={count:(p.records[a.record]?.count??0)+1,values:sensitive?{}:values};
+    }
+  }
+  if(!original.achievements && !p.achievements && program.achievementSystem?.definitions.length===0)
+    p.achievements={values:{},settled:{},achieved:{}};
+  return validateCheckpoint(program,policy,p);
 }

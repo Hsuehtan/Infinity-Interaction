@@ -1,0 +1,4 @@
+interface:
+  display_name: "VibeMotion 互动分镜"
+  short_description: "把游戏线索、教学观察和可操作窗口设计成可审阅、可逐帧生产的代码动效分镜"
+  default_prompt: "使用 $ii-vibemotion-storyboard 从本项目的材料和观看任务选择拍法，写出难镜中可见的触发、动作与分支后果，交付 storyboard.md 与 motion-plan.json。"

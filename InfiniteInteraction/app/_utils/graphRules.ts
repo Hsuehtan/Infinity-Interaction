@@ -1,6 +1,7 @@
 import { addEdge, Connection, Edge } from '@xyflow/react';
 
-import { AppEdge, AppNode } from '../_types';
+import type { AppEdge, AppNode } from '../_types';
+import { isValidNodeOutputHandle } from './nodeOutputs';
 
 const normalizeHandle = (handle: string | null | undefined) => handle ?? null;
 
@@ -18,7 +19,9 @@ export const hasSourceHandleEdge = (
 
 export const isValidGraphConnection = (connection: Connection | Edge, edges: Edge[], nodes?: AppNode[]) => {
   if (!connection.source || !connection.target) return false;
-  if (connection.source === connection.target) return false;
+  // Re-entering a scene is meaningful only for a real, enabled story output.
+  if (connection.source === connection.target &&
+      !isValidNodeOutputHandle(nodes?.find(node=>node.id===connection.source),connection.sourceHandle)) return false;
   if (nodes && (!hasNode(nodes, connection.source) || !hasNode(nodes, connection.target))) return false;
   return !hasSourceHandleEdge(edges, connection.source, connection.sourceHandle);
 };
@@ -30,6 +33,7 @@ export const addGraphEdge = (connection: Connection, edges: AppEdge[], nodes?: A
 
 export const filterEdgesForNodes = (edges: AppEdge[] | undefined, nodes: AppNode[]) => {
   if (!Array.isArray(edges)) return [];
-  const nodeIds = new Set(nodes.map((node) => node.id));
-  return edges.filter((edge) => edge.source !== edge.target && nodeIds.has(edge.source) && nodeIds.has(edge.target));
+  const byId = new Map(nodes.map(node=>[node.id,node]));
+  return edges.filter(edge=>byId.has(edge.source) && byId.has(edge.target) &&
+    (edge.source!==edge.target || isValidNodeOutputHandle(byId.get(edge.source),edge.sourceHandle)));
 };

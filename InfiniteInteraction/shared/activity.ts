@@ -1,5 +1,8 @@
-import {componentActivitySchema} from './component';
-import {temporalSchema} from './temporal';
+import { hitSchema, targetStyleSchema } from './interaction-appearance';
+export { hitSchema, targetStyleSchema } from './interaction-appearance';
+import { hitConflict } from './hit.mjs';
+import { componentActivitySchema } from './component';
+import { temporalSchema, interactionKeyframes } from './temporal';
 import { z } from 'zod';
 import { achievementEffectsSchema } from './achievements';
 
@@ -19,14 +22,23 @@ export const actions = [
   'redo',
   'exit',
 ] as const;
+export const primitiveCapabilities = {
+  version: 2,
+  targets: ['inspect', 'text', 'number', 'select', 'place', 'step', 'mark', 'display'],
+  shapes: ['rect', 'ellipse', 'polygon'],
+  states: ['normal', 'hover', 'pressed', 'done', 'focus', 'disabled'],
+  completion: ['auto', 'submit'],
+  maxPoints: 64,
+} as const;
 export const activityCapabilities = {
+  primitives: primitiveCapabilities,
   version: 1,
-  presets,
+
   actions,
   maxTargets: 32,
   maxOptions: 32,
   maxText: 120,
-  maxExits: 12,
+  maxExits: 35,
   timeStep: 0.01,
   maxClicks: 20,
 };
@@ -49,7 +61,15 @@ const guard = z
   .strict();
 const option = z
   .object({
+    effects: achievementEffectsSchema.optional(),
+    authorAlias: z.string().max(120).optional(),
+    keyframes: interactionKeyframes.optional(),
+    disabled:z.boolean().optional(),
+    style: targetStyleSchema.optional(),
+    backgroundImageAssetId: z.uuid().optional(),
     id: key,
+    rect: rect.optional(),
+    hit: hitSchema.optional(),
     label,
     color: z
       .string()
@@ -61,8 +81,16 @@ const option = z
   .strict();
 const target = z
   .object({
+    keyframes: interactionKeyframes.optional(),
     id: key,
     name: label,
+    label: z.string().max(120).optional(),
+    errorHint: z.string().max(120).optional(),
+    hint: z.string().max(120).optional(),
+    disabled: z.boolean().optional(),
+    style: targetStyleSchema.optional(),
+    backgroundImageAssetId: z.uuid().optional(),
+    hit: hitSchema.optional(),
     rect,
     kind: z.enum([
       'inspect',
@@ -77,6 +105,9 @@ const target = z
       'display',
     ]),
     feedback: z.string().max(500),
+    detail: z.boolean().optional(),
+    layout: z.enum(['text','objects']).optional(),
+    requiredCount: z.number().int().min(1).max(100).optional(),
     layer: rect.optional(),
     accept: z.array(label).min(1).max(16).optional(),
     assetId: z.uuid().optional(),
@@ -98,17 +129,20 @@ const route = z
 export const activityV1Schema = z
   .object({
     version: z.literal(1),
-    preset: z.enum(presets),
+    preset: z.enum(presets).optional(),
+    completion: z.enum(['auto', 'submit']).optional(),
     record: key,
     targets: z.array(target).min(1).max(32),
+    minimumMode: z.literal('count').optional(),
     minimum: z.number().int().min(0).optional(),
     sequence: z.array(key).min(1).max(32).optional(),
     compareTo: key.optional(),
-    exits: z.array(route).min(1).max(12),
+    exits: z.array(route).min(1).max(35),
     cancel: route.optional(),
     escape: route.optional(),
     effects: achievementEffectsSchema.optional(),
     milestone: key.optional(),
+    submitStyle: targetStyleSchema.optional(),
     submitLabel: label.optional(),
   })
   .strict()
@@ -117,7 +151,7 @@ export const activityV1Schema = z
       ctx.addIssue({ code: 'custom', path, message });
     const fields = new Map(a.targets.map((t) => [t.id, t]));
     if (fields.size !== a.targets.length) issue(['targets'], '目标 ID 重复');
-    if ((a.minimum ?? 0) > a.targets.filter((t) => t.kind !== 'display').length)
+    if ((a.minimum ?? 0) > a.targets.filter((t) => !t.disabled && t.kind !== 'display').length)
       issue(['minimum'], '查看数量超过目标数');
     const conditionalGroups = new Map<string, Map<unknown, number>>();
     for (const t of a.targets)
@@ -129,14 +163,16 @@ export const activityV1Schema = z
     const feasible =
       a.targets.filter((t) => !t.when && t.kind !== 'display').length +
       [...conditionalGroups.values()].reduce((sum, g) => sum + Math.max(...g.values()), 0);
-    if ((a.minimum ?? 0) > feasible) issue(['minimum'], '互斥条件下无法达到数量要求');
+    const allVisible = !a.preset && !a.minimumMode && a.minimum === a.targets.filter(t=>!t.disabled && t.kind!=='display').length;
+    if (!allVisible && (a.minimum ?? 0) > feasible) issue(['minimum'], '互斥条件下无法达到数量要求');
     if (a.compareTo === a.record) issue(['compareTo'], '不能引用自身记录');
     if (a.sequence?.some((k) => fields.get(k)?.kind !== 'step'))
       issue(['sequence'], '顺序目标不存在或类型不符');
     const validGuard = (g: z.infer<typeof guard>) => {
       const t = fields.get(g.field);
       if (!t) return false;
-      if (['color', 'select', 'level'].includes(t.kind)) return t.options?.some((o) => o.id === g.equals);
+      if (['color', 'select', 'level'].includes(t.kind))
+        return t.options?.some((o) => o.id === g.equals);
       if (t.kind === 'text')
         return typeof g.equals === 'string' && [...g.equals].length <= (t.maxLength ?? 120);
       if (t.kind === 'number' || t.kind === 'place')
@@ -150,15 +186,56 @@ export const activityV1Schema = z
     };
     if (a.escape?.resume || a.escape?.when || a.cancel?.when)
       issue(['escape'], '退出需无条件跳转，取消无需条件');
-    if (a.sequence && new Set(a.sequence).size !== a.sequence.length) issue(['sequence'], '顺序对象不能重复');
+    if (a.sequence && new Set(a.sequence).size !== a.sequence.length)
+      issue(['sequence'], '顺序对象不能重复');
+    const zones = (t: (typeof a.targets)[number]) =>
+      t.layout!=='text' && t.options?.some((o) => o.rect)
+        ? t.options.flatMap((o) => (!o.disabled && o.rect ? [{ rect: o.rect, hit: o.hit }] : []))
+        : t.kind === 'place' && t.drop
+          ? [t, { rect: t.drop }]
+          : [t];
+    if (a.compareTo && !a.targets.some(t=>t.kind==='color')) issue(['compareTo'],'只有配色结果可比较');
     a.targets.forEach((t, i) => {
       const fail = (field: string, message: string) => issue(['targets', i, field], message);
+      if(t.layout && t.kind!=='select')fail('layout','只有普通选择可以切换排列');
+      if (t.layout==='objects' || (t.layout!=='text' && t.options?.some((o) => o.hit || o.rect))) {
+        if (t.kind !== 'select' || !t.options?.every((o) => o.rect))
+          fail('options', '请为普通选择的每个选项都圈定区域');
+        const parts = zones(t);
+        if (parts.some((x, j) => parts.slice(0, j).some((y) => hitConflict(x, y))))
+          fail('options', '选项操作区域不能重叠');
+      }
+      if (!a.preset && t.kind === 'level') fail('kind', '请用普通选择绑定选项');
+      if (t.disabled && (t.required || t.requiredCount || t.accept || a.sequence?.includes(t.id)))
+        fail('disabled', '停用对象不能作为完成条件');
+      if (!a.preset && t.kind === 'place' && t.drop && hitConflict(t, { rect: t.drop }))
+        fail('drop', '物件与落区不能重叠');
+      if (t.hit && !['inspect', 'step', 'mark'].includes(t.kind)) fail('hit', '仅画面命中对象支持圈选');
+      if (!a.preset && t.kind !== 'display' && !t.disabled) {
+        for (const other of a.targets.slice(0, i)) {
+          if (
+            other.kind === 'display' ||
+            other.disabled ||
+            (t.when &&
+              other.when &&
+              t.when.field === other.when.field &&
+              t.when.equals !== other.when.equals)
+          )
+            continue;
+          if (zones(t).some((x) => zones(other).some((y) => hitConflict(x, y))))
+            fail('rect', t.name + ' 与 ' + other.name + ' 操作范围重叠，请调整轮廓');
+        }
+      }
+      if (t.requiredCount !== undefined && (t.kind !== 'place' || t.requiredCount > (t.max ?? 0)))
+        fail('requiredCount', '需要放置的次数不能大于放置上限');
+      if (t.detail !== undefined && !['inspect', 'step'].includes(t.kind))
+        fail('detail', '只有点击区域或顺序对象可以展示详情');
       if (t.when && !validGuard(t.when)) fail('when', '条件类型或值与目标不匹配');
       if (t.source && t.kind !== 'display') fail('source', '只有回显对象可读取外部字段');
       if (
         t.accept &&
         t.kind === 'place' &&
-        !t.accept.some((v) => Number.isInteger(+v) && +v >= 1 && +v <= (t.max ?? 0))
+        !t.accept.some((v) => Number.isInteger(+v) && +v >= (t.requiredCount ?? 1) && +v <= (t.max ?? 0))
       )
         fail('accept', '放置数量不可能达到');
       if (
@@ -200,32 +277,89 @@ export const activityV1Schema = z
         next = fields.get(next.field)?.when;
       }
     });
-    const routes = [...a.exits,
-  a.cancel, a.escape].filter(Boolean);
-    if (routes.length > 12) issue(['exits'], '含取消和退出在内最多 12 个出口');
+    const routes = [...a.exits, a.cancel, a.escape].filter(Boolean);
+    if (routes.length > 35) issue(['exits'], '含取消和退出在内最多 35 个出口');
     if (new Set(routes.map((r) => r?.id)).size !== routes.length) issue(['exits'], '出口 ID 重复');
     a.exits.forEach((r, i) => {
       if (r.when && !validGuard(r.when)) issue(['exits', i, 'when'], '条件目标不存在');
-      if (Boolean(r.when) === (i === a.exits.length - 1)) issue(['exits', i], '仅最后一个出口为无条件兜底');
+      if (Boolean(r.when) === (i === a.exits.length - 1))
+        issue(['exits', i], '仅最后一个出口为无条件兜底');
     });
   });
-export const activitySchema=z.union([activityV1Schema,componentActivitySchema,temporalSchema]);
-export type ActivityV1=z.infer<typeof activityV1Schema>;
+export const activitySchema = z.union([activityV1Schema, componentActivitySchema, temporalSchema]);
+// Keep import-only fields out of discovery as well as validation. The second
+// stage runs the exact same geometry and completion checks used by the player.
+function withoutPreset<T extends z.ZodRawShape>({preset: _preset, ...fields}: T) {
+  return z.strictObject(fields);
+}
+export const authorActivitySchema = z.union([
+  withoutPreset(activityV1Schema.shape), componentActivitySchema, withoutPreset(temporalSchema.shape),
+]).pipe(activitySchema);
+export type ActivityV1 = z.infer<typeof activityV1Schema>;
 export type Activity = z.infer<typeof activitySchema>;
 export type ActivityTarget = ActivityV1['targets'][number];
-export const activityRoutes = (a: Activity): ActivityV1["exits"] => [
+// Keep historical, structurally valid projects readable even when a route needs repair.
+export function activityExitIssues(a: Activity): string[] {
+  if (a.version !== 1 || a.preset) return [];
+  const errors: string[] = [];
+  const actions = a.targets.filter(t => !t.disabled && t.kind !== 'display');
+  if (a.minimumMode || a.minimum !== actions.length) {
+    for (const source of actions) {
+      if (source.kind !== 'select') continue;
+      for (const option of source.options ?? []) {
+        if (source.accept && !source.accept.includes(option.id)) continue;
+        const possible = actions.filter(t => t.when?.field !== source.id || t.when.equals === option.id);
+        if (possible.length < (a.minimum ?? 0)) errors.push('选择「'+option.label+'」后最多完成 '+possible.length+' 处，请降低指定数量或改为全部完成');
+      }
+    }
+  }
+  for (const route of a.exits) {
+    if (!route.when) continue;
+    const { field, equals } = route.when;
+    const target = a.targets.find((t) => t.id === field);
+    if (!target) continue;
+    const issue = (message: string) => errors.push('「' + route.name + '」' + message);
+    if (target.disabled) issue('请启用分流对象或移除该出口');
+    if (
+      target.accept &&
+      !target.accept.some((v) =>
+        typeof equals === 'number' ? Number(v) === equals : v === String(equals).trim(),
+      )
+    )
+      issue('分流条件不在允许提交的值中，请取消提交限制或调整出口条件');
+    if (target.kind === 'place' && Number(equals) < (target.requiredCount ?? 1))
+      issue('分流次数小于需要放置的次数，请调整出口条件');
+    if (
+      target.kind === 'text' &&
+      (!String(equals).trim() || target.forbidden?.includes(String(equals).trim()))
+    )
+      issue('该文字禁止提交，请调整出口条件');
+  }
+  return errors;
+}
+export const activityRoutes = (a: Activity): ActivityV1['exits'] => [
   ...a.exits,
-  ...(a.version===2 && a.timeout?[a.timeout]:[]),
+  ...(a.version === 2 && a.timeout ? [a.timeout] : []),
   ...('cancel' in a && a.cancel ? [a.cancel] : []),
   ...(a.escape ? [a.escape] : []),
 ];
 export const activityAssets = (a: Activity) =>
-  a.version===2 ? a.kind==='component'? Object.entries(a.resources).map(([k,r])=>({id:r.assetId,type:a.manifest.resources[k].type})):a.targets.flatMap(t=>t.assetId?[{id:t.assetId,type:'audio'}]:[]) :
-  a.targets.flatMap((t) => [
-    ...(t.assetId ? [{ id: t.assetId, type: t.media ?? 'image' }] : []),
-    ...(t.options ?? []).flatMap((o) => (o.assetId ? [{ id: o.assetId, type: 'image' }] : [])),
-    ...(t.options ?? []).flatMap((o) => (o.transition ? [{ id: o.transition.assetId, type: 'video' }] : [])),
-  ]);
+  a.version === 2
+    ? a.kind === 'component'
+      ? Object.entries(a.resources).map(([k, r]) => ({
+          id: r.assetId,
+          type: a.manifest.resources[k].type,
+        }))
+      : a.targets.flatMap(t=>[...(t.assetId?[{id:t.assetId,type:'audio'}]:[]),...(t.backgroundImageAssetId?[{id:t.backgroundImageAssetId,type:'image'}]:[])])
+    : a.targets.flatMap((t) => [
+        ...(t.backgroundImageAssetId?[{id:t.backgroundImageAssetId,type:'image'}]:[]),
+        ...(t.options??[]).flatMap(o=>o.backgroundImageAssetId?[{id:o.backgroundImageAssetId,type:'image'}]:[]),
+        ...(t.assetId ? [{ id: t.assetId, type: t.media ?? 'image' }] : []),
+        ...(t.options ?? []).flatMap((o) => (o.assetId ? [{ id: o.assetId, type: 'image' }] : [])),
+        ...(t.options ?? []).flatMap((o) =>
+          o.transition ? [{ id: o.transition.assetId, type: 'video' }] : [],
+        ),
+      ]);
 export function defaultActivity(record: string): ActivityV1 {
   return {
     version: 1,
@@ -253,7 +387,8 @@ export function defaultActivity(record: string): ActivityV1 {
 }
 
 export function activityReferences(nodes: import('../app/_types').AppNode[], visibleOnly = false) {
-  const issues: { code: string; message: string; nodeId: string; clipId: string; severity: 'error' }[] = [];
+  const issues: { code: string; message: string; nodeId: string; clipId: string; severity: 'error' }[] =
+    [];
   const records = new Map<string, { a: Activity; nodeId: string; clipId: string }>();
   const report = (nodeId: string, clipId: string, message: string) =>
     issues.push({ nodeId, clipId, code: 'ACTIVITY_BINDING', severity: 'error', message });
@@ -286,32 +421,55 @@ export function activityReferences(nodes: import('../app/_types').AppNode[], vis
       return;
     }
     stack.add(id);
-    if(a.version===2){
-      if(a.kind==='component'){
-        if(a.reviewOf){
-          const source=records.get(a.reviewOf)?.a;
-          if(source?.version!==2||source.kind!=='component'||source.digest!==a.digest||source.reviewOf)report(nodeId,clipId,'回看包或版本不匹配 '+a.reviewOf);
-          visit(a.reviewOf,stack);
+    if (a.version === 2) {
+      if (a.kind === 'component') {
+        if (a.reviewOf) {
+          const source = records.get(a.reviewOf)?.a;
+          if (
+            source?.version !== 2 ||
+            source.kind !== 'component' ||
+            source.digest !== a.digest ||
+            source.reviewOf
+          )
+            report(nodeId, clipId, '回看包或版本不匹配 ' + a.reviewOf);
+          visit(a.reviewOf, stack);
         }
-        for(const [name,ref] of Object.entries(a.inputs)){
-          const from=records.get(ref.record)?.a;
-          if(from?.version!==2||from.kind!=='component'||!from.manifest.outputs[ref.field]||from.reviewOf)report(nodeId,clipId,'输入引用失效 '+name);
+        for (const [name, ref] of Object.entries(a.inputs)) {
+          const from = records.get(ref.record)?.a;
+          if (
+            from?.version !== 2 ||
+            from.kind !== 'component' ||
+            !from.manifest.outputs[ref.field] ||
+            from.reviewOf
+          )
+            report(nodeId, clipId, '输入引用失效 ' + name);
           else {
-            const output=from.manifest.outputs[ref.field],input=a.manifest.inputs?.[name];
-            if(!input||output.type!==input.type||
-              (input.type==='enum'&&output.type==='enum'&&output.values.some(v=>!input.values.includes(v)))||
-              (input.type==='number'&&output.type==='number'&&(output.min<input.min||output.max>input.max)))
-              report(nodeId,clipId,'输入类型或范围不匹配 '+name);
+            const output = from.manifest.outputs[ref.field],
+              input = a.manifest.inputs?.[name];
+            if (
+              !input ||
+              output.type !== input.type ||
+              (input.type === 'enum' &&
+                output.type === 'enum' &&
+                output.values.some((v) => !input.values.includes(v))) ||
+              (input.type === 'number' &&
+                output.type === 'number' &&
+                (output.min < input.min || output.max > input.max))
+            )
+              report(nodeId, clipId, '输入类型或范围不匹配 ' + name);
           }
-          visit(ref.record,stack);
+          visit(ref.record, stack);
         }
       }
-      stack.delete(id);visited.add(id);return;
+      stack.delete(id);
+      visited.add(id);
+      return;
     }
     const original = a.compareTo && records.get(a.compareTo)?.a;
     if (a.compareTo) {
       if (
-        !original || original.version!==1 ||
+        !original ||
+        original.version !== 1 ||
         !a.targets.some((t) => t.kind === 'color') ||
         a.targets.some(
           (t) =>
@@ -330,8 +488,11 @@ export function activityReferences(nodes: import('../app/_types').AppNode[], vis
     for (const t of a.targets)
       if (t.source) {
         const source = t.source;
-        const src=records.get(source.record)?.a;
-        if (src?.version!==1||!src.targets.some((x) => x.id === source.field && x.kind !== 'display'))
+        const src = records.get(source.record)?.a;
+        if (
+          src?.version !== 1 ||
+          !src.targets.some((x) => x.id === source.field && x.kind !== 'display')
+        )
           report(nodeId, clipId, t.name + ' 引用失效 ' + source.record + '/' + source.field);
         visit(source.record, stack);
       }

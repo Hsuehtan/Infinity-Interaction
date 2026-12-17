@@ -14,7 +14,7 @@ import { decodeTextBuffer } from './textEncoding';
 
 let cloudProjectCache: OpenFMVProject | null = null;
 let cloudMode = false;
-export function configureCloudProjectCache(project: OpenFMVProject) { cloudMode = true; cloudProjectCache = project; }
+export function configureCloudProjectCache(project: OpenFMVProject | null) { cloudMode = true; cloudProjectCache = project; }
 
 const PROJECTS_KEY = 'openfmv-local-projects';
 const VIDEO_POSTER_MAX_WIDTH = 360;

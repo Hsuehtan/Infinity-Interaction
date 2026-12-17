@@ -65,7 +65,7 @@ const clip = (
   activity: activitySchema.parse({
     version: 1,
     record,
-    preset: 'inspect',
+    completion: 'submit',
     targets,
     exits: [route('go', '继续')],
     ...extra,
@@ -139,35 +139,40 @@ class Sample {
     return this.edge(source, target, 'activity:' + source + ':' + exit);
   }
   choice(id: string, title: string, path: string, items: [string, string, Field['rect']][]) {
-    this.scene(
+    const options = items.map(([label, to, r], i) => {
+      const option = id + i;
+      this.link(id, to, option);
+      return {
+        id: option,
+        label,
+        rect: r,
+        style: {
+          normal: {
+            fill: '#ffffff',
+            opacity: 0.06,
+            strokeWidth: 1,
+            stroke: '#ef8f35',
+            fontSize: 10,
+            color: '#1a4232',
+            showLabel: true,
+          },
+        },
+      };
+    });
+    const action = clip(
       id,
       title,
-      path,
-      items.map(([label, to, r], i) => {
-        this.edge(id, to, 'button:' + id + i + ':click');
-        return {
-          id: id + i,
-          type: 'button',
-          template: 'choice',
-          choiceGroupId: id + '-group',
-          name: label,
-          label,
-          rect: r,
-          startTime: 0,
-          duration: 5,
-          enabled: true,
-          pauseOnShow: true,
-          style: {
-            fillOpacity: 0.06,
-            borderOpacity: 1,
-            borderColor: '#ef8f35',
-            fontSize: 10,
-            textColor: '#1a4232',
-            shadow: 'none',
-          },
-        };
-      }),
+      [field('choice', 'select', '选择', rect(0, 0, 1, 1), { layout: 'objects', required: true, options })],
+      {
+        completion: 'auto',
+        minimum: 1,
+        exits: [
+          ...options.map((o) => route(o.id, o.label, when('choice', o.id))),
+          { ...route('continue', '其他情况'), resume: true },
+        ],
+      },
     );
+    this.scene(id, title, path, [{ ...action, duration: 5 }]);
   }
   archive() {
     const entries: Record<string, Uint8Array> = {};
@@ -245,12 +250,27 @@ function cabinet() {
         enabled: true,
         startTime: 13,
         duration: 4,
-        mode: 'qte',
-        template: 'region',
         pauseOnShow: false,
         rect: rect(0.386, 0.449, 0.228, 0.11),
-        qte: { input: 'click', clickCount: 1, showCueLabel: false, showCountdown: false },
-        achievementActions: { success: [{ achievementId: 'heard', formula: 'X+1' }], timeout: [] },
+        activity: activitySchema.parse({
+          version: 2,
+          kind: 'native',
+          mode: 'playing',
+          record: 'pick',
+          targets: [
+            {
+              ...field('horn', 'inspect', '中筒', rect(0.386, 0.449, 0.228, 0.11)),
+              action: 'tap',
+              clickCount: 1,
+              showCueLabel: false,
+              showCountdown: false,
+            },
+          ],
+          completion: { any: true },
+          exits: [route('go', '接通')],
+          timeout: { id: 'timeout', name: '超时' },
+          effects: [{ achievementId: 'heard', formula: 'X+1' }],
+        }),
       },
     ],
     17,
@@ -266,8 +286,8 @@ function cabinet() {
     );
   p.link('desk', 'meet')
     .link('desk', 'LATE', 'cancel')
-    .edge('meet', 'YES', 'button:pick:click')
-    .edge('meet', 'LATE', 'button:pick:timeout')
+    .edge('meet', 'YES', 'activity:pick:go')
+    .edge('meet', 'LATE', 'activity:pick:timeout')
     .edge('meet', 'LATE');
   return p;
 }
@@ -333,7 +353,6 @@ function notice() {
   );
   p.scene('edit', '原件为六月六日 · 一楼小会议室', work + 'edit-start.png', [
     clip('edit', '参会人不变，另存新文件', fields, {
-      preset: 'form',
       submitLabel: '保存新稿',
       cancel: route('cover', '覆盖原件'),
     }),
@@ -353,7 +372,6 @@ function notice() {
         }),
       ],
       {
-        preset: 'review',
         exits: [route('old', '原件', when('send', 'v0')), route('go', '新稿')],
         cancel: route('back', '重新编辑'),
       },
@@ -365,7 +383,7 @@ function notice() {
       'wrong',
       '同事追问，还是一楼吗？请返回重做交付。',
       [view('new', '另存稿', 'edit', 'f3', rect(0.07, 0.62, 0.52, 0.1))],
-      { preset: 'review', submitLabel: '重新选择' },
+      { submitLabel: '重新选择' },
     ),
   ]).link('wrong', 'files');
   p.scene('new', '同事收到新通知', work + 'ready.png', [
@@ -373,7 +391,7 @@ function notice() {
       'new',
       '交接完成 · 参会人仍是仓库各班组代表',
       fields.map((_, i) => show(i, rect(0.05, 0.25 + i * 0.12, 0.56, 0.11))),
-      { preset: 'review', cancel: route('back', '更换文件') },
+      { cancel: route('back', '更换文件') },
     ),
   ])
     .link('new', 'files', 'back')
@@ -397,12 +415,9 @@ function exhibition() {
       })),
     }),
   );
-  p.scene('first', '初稿', base, [
-    clip('first', '给三个部位上色', layers, { preset: 'paint', submitLabel: '保存初稿' }),
-  ]);
+  p.scene('first', '初稿', base, [clip('first', '给三个部位上色', layers, { submitLabel: '保存初稿' })]);
   p.scene('second', '改稿', base, [
     clip('second', '这一次只换一处颜色', layers, {
-      preset: 'paint',
       compareTo: 'first',
       submitLabel: '挂上展墙',
     }),
@@ -428,7 +443,6 @@ function exhibition() {
         }),
       ],
       {
-        preset: 'review',
         exits: [route('first', '初稿', when('choice', 'v0')), route('go', '改稿')],
         cancel: route('back', '调整改稿'),
       },
@@ -455,7 +469,7 @@ function exhibition() {
             required: true,
           }),
         ],
-        { preset: 'form', cancel: route('back', '换画') },
+        { cancel: route('back', '换画') },
       ),
     ]);
     p.link(id, result).link(id, 'wall', 'back');
@@ -469,7 +483,7 @@ function exhibition() {
             source: { record: id, field: 'label', empty: '口述' },
           }),
         ],
-        { preset: 'review', cancel: route('back', '重选展品') },
+        { cancel: route('back', '重选展品') },
       ),
     ]);
     p.link(result, 'wall', 'back').link(result, 'end');
@@ -527,7 +541,6 @@ function peace() {
       name,
       targets,
       {
-        preset: 'form',
         exits,
         escape: route('exit', '安静结束'),
         submitLabel: labels.length > 1 ? '确定' : labels[0],
@@ -557,7 +570,7 @@ function bridge() {
           required: true,
         }),
       ],
-      { preset: 'form', exits: [route('flat', '平放', when('paper', 'v0')), route('go', '折纸')] },
+      { exits: [route('flat', '平放', when('paper', 'v0')), route('go', '折纸')] },
     ),
   ]);
   for (const first of ['flat', 'fold']) {
@@ -568,7 +581,7 @@ function bridge() {
         max = kind === 'flat' ? 3 : 6;
       if (round === 2)
         p.scene(id + 'predict', '第二轮预测', dir + kind + '-0.jpg', [
-          clip(id + 'predict', '换新纸，再预测', [predict('guess')], { preset: 'form' }),
+          clip(id + 'predict', '换新纸，再预测', [predict('guess')], {}),
         ]).link(id + 'predict', id);
       const coin = field('coin', 'place', '硬币', rect(0.06, 0.62, 0.19, 0.14), {
         required: true,
@@ -604,7 +617,7 @@ function bridge() {
               max,
             }),
           ],
-          { preset: 'place' },
+          {},
         ),
       ]);
       p.link(id, round === 1 ? first + '2predict' : first + 'compare');
@@ -623,7 +636,7 @@ function bridge() {
         '比较两桥 · 同载模拟',
         [
           ...rows,
-          field('load', 'level', '同载', rect(0.19, 0.69, 0.62, 0.13), { options: levels, required: true }),
+          field('load', 'select', '同载', rect(0.19, 0.69, 0.62, 0.13), { options: levels, required: true }),
           ...levels.flatMap((o, j) =>
             ['flat', 'fold'].map((kind, i) =>
               field(kind + j, 'inspect', i ? '折纸' : '平放', rect(0.14 + i * 0.49, 0.45, 0.2, 0.09), {
@@ -635,7 +648,7 @@ function bridge() {
             ),
           ),
         ],
-        { preset: 'adjust', submitLabel: '结束并可重开' },
+        { submitLabel: '结束并可重开' },
       ),
     ]).link(id, 'end');
   }
@@ -653,14 +666,13 @@ function meal() {
       'serve',
       '今天先盛多少？',
       [
-        field('amount', 'level', '首盛', rect(0.08, 0.5, 0.84, 0.26), {
+        field('amount', 'select', '首盛', rect(0.08, 0.5, 0.84, 0.26), {
           required: true,
           options: amounts.map((o, i) => ({ ...o, assetId: p.asset(dir + 'state-' + i + '.jpg') })),
           layer: rect(0, 0, 1, 1),
         }),
       ],
       {
-        preset: 'adjust',
         exits: amounts.map((o, i) => route('s' + i, o.label, i === 2 ? undefined : when('amount', o.id))),
       },
     ),
@@ -674,7 +686,7 @@ function meal() {
         id,
         '还饿吗？',
         [field('feel', 'select', '胃口', rect(0.06, 0.58, 0.88, 0.19), { required: true, options: feel })],
-        { preset: 'form', exits },
+        { exits },
       ),
     ]);
     for (let j = 0; j < 3; j++) {
@@ -686,7 +698,6 @@ function meal() {
           feel[j].label,
           [field('action', 'select', '决定', rect(0.05, 0.54, 0.9, 0.24), { required: true, options: act })],
           {
-            preset: 'form',
             exits: act.map((o, k) => route('a' + k, o.label, k === 2 ? undefined : when('action', o.id))),
           },
         ),
@@ -716,7 +727,7 @@ function meal() {
           code,
           '17 号餐盘小票',
           file,
-          [clip(code, '慢慢看完再离开', fields, { preset: 'review', submitLabel: '离开' }, d - 0.5)],
+          [clip(code, '慢慢看完再离开', fields, { submitLabel: '离开' }, d - 0.5)],
           d,
         ).link(code, 'end');
       }
@@ -735,7 +746,6 @@ function clues() {
   );
   p.scene('check', '校对通知', work + 'edit-start.png', [
     clip('check', '从上往下复核通知与便签不符的三行', targets, {
-      preset: 'sequence',
       sequence: targets.map((t) => t.id),
       submitLabel: '签发更正',
     }),
@@ -762,7 +772,7 @@ function poster() {
         field('paint', 'color', '门面', rect(0.68, 0.16, 0.31, 0.4), { required: true, layer, options }),
         field('title', 'text', '店名', rect(0.17, 0.745, 0.66, 0.1), { required: true, maxLength: 12 }),
       ],
-      { preset: 'paint', submitLabel: '挂招牌' },
+      { submitLabel: '挂招牌' },
     ),
   ]);
   p.link('design', 'open')
@@ -774,7 +784,7 @@ function poster() {
           view('color', '门面', 'design', 'paint', rect(0.69, 0.2, 0.28, 0.15), { options, layer }),
           view('sign', '招牌', 'design', 'title', rect(0.22, 0.27, 0.24, 0.086)),
         ],
-        { preset: 'review', cancel: route('again', '重新设计') },
+        { cancel: route('again', '重新设计') },
       ),
     ])
     .link('open', 'design', 'again')

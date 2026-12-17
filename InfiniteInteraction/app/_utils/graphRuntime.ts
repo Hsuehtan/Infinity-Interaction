@@ -1,3 +1,4 @@
+import {normalizeInteractions} from '../../shared/normalize-interactions';
 import type { AchievementSystem, AchievementState } from '../../shared/achievements';
 import { AppEdge, AppNode, NodeType, OpenFMVGraph, OverlayRect, TimelineClip, TimelineInteractionClip, TimelineMediaClip } from '../_types';
 import {
@@ -54,19 +55,17 @@ export interface RuntimeState {
 }
 
 export type ActivityValues=Record<string,string|boolean|number|string[]|{x:number;y:number}>;
-export type ActivitySession={component?:{channel:string;seq:number;mode:"paused"|"playing"};temporal?:import('../../shared/temporal').TemporalState;placement?:string;inputEpoch?:number;invalid?:Record<string,string>;clipId:string;attempt:number;seen:string[];values:ActivityValues;review:boolean;opened:string|null;feedback:string;rejected?:boolean;comparison:string|number;undo:ActivityValues[]};
+export type ActivitySession={members?:ActivitySession[];labels?:Record<string,string>;component?:{channel:string;seq:number;mode:"paused"|"playing"};temporal?:import('../../shared/temporal').TemporalState;placement?:string;inputEpoch?:number;invalid?:Record<string,string>;clipId:string;attempt:number;seen:string[];values:ActivityValues;review:boolean;opened:string|null;feedback:string;rejected?:boolean;comparison:string|number;undo:ActivityValues[]};
 export type RuntimeEvent =
   | import('../../shared/temporal').TemporalEvent
   | {type:'practice'}
-  | {type:'activity.action';action:typeof import('../../shared/activity').actions[number];nodeId:string;visit:number;clipId:string;attempt:number;eventId:string;targetId?:string;value?:unknown}
+  | {type:'activity.action';action:typeof import('../../shared/activity').actions[number];nodeId:string;visit:number;clipId:string;attempt:number;eventId:string;targetId?:string;point?:{x:number;y:number};value?:unknown}
   | { type: 'runtime.start' }
   | { type: 'restart' }
   | { type: 'continue' }
   | { type: 'navigate'; nodeId: string | null }
   | { type: 'timeline.seek'; time:number; nodeId:string|null;visit:number }
-  | { type: 'timeline.time.update'; time: number; nodeId?: string | null; visit?: number }
-  | { type: 'timeline.clip.triggered'; clipId: string; nodeId?: string | null; visit?: number }
-  | { type: 'timeline.clip.timeout'; clipId: string; nodeId?: string | null; visit?: number };
+  | { type: 'timeline.time.update'; time: number; nodeId?: string | null; visit?: number };
 
 export type RuntimeEffect =
   | { type: 'scene'; nodeId: string; nodeType: NodeType; title: string; text: string }
@@ -90,11 +89,13 @@ export interface CompiledRuntimeNodeTimeline {
 }
 
 export interface RuntimeSnapshot {
+  timedCue?:{text:string;assetId?:string};
   practice?: boolean;
   passed?: Record<string,true>;
   activity?:ActivitySession;
   records?:Record<string,{values:ActivityValues;count:number;reviewData?:unknown;digest?:string}>;
   lastActivityExit?:string;
+  lastActivityExits?:Record<string,string>;
   achievementSystem?: AchievementSystem;
   achievements?: AchievementState;
   status: RuntimeStatus;
@@ -169,7 +170,7 @@ export const resolveOutputTargetNodeId = (node: AppNode | null | undefined, edge
 };
 
 export const compileRuntimeGraph = (graph: OpenFMVGraph, options: { entryNodeId?: string | null; achievementSystem?: AchievementSystem } = {}): RuntimeProgram => {
-  return compileCoreRuntimeGraph(graph, options) as RuntimeProgram;
+  return compileCoreRuntimeGraph(normalizeInteractions(graph), options) as RuntimeProgram;
 };
 
 export const createRuntimeState = (program: RuntimeProgram, seed: Partial<RuntimeState> = {}): RuntimeState => {
@@ -189,5 +190,5 @@ export const dispatchRuntimeEvent = (program: RuntimeProgram, state: RuntimeStat
 };
 
 export const createRuntime = (graph: OpenFMVGraph, options: { entryNodeId?: string | null; achievementSystem?: AchievementSystem; checkpoint?: import("../../shared/checkpoints").Checkpoint; initialState?: Partial<RuntimeState> } = {}): RuntimeController => {
-  return createCoreRuntime(graph, options) as RuntimeController;
+  return createCoreRuntime(normalizeInteractions(graph), options) as RuntimeController;
 };

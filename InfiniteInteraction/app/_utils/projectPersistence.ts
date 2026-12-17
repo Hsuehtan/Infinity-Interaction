@@ -1,5 +1,6 @@
 import { AppEdge, AppNode, OpenFMVAsset, OpenFMVGraph, OpenFMVProject } from '../_types';
 import { classifyAssetSource, isProjectAssetSourceKind } from './assetPaths';
+import { filterEdgesForNodes } from './graphRules';
 import { getEntryNodeId } from './graphRuntime';
 
 export const defaultGraphData = (): OpenFMVGraph => ({
@@ -22,11 +23,7 @@ export const ensureGraphData = (graphData?: Partial<OpenFMVGraph> | null): OpenF
   const fallback = defaultGraphData();
   const sourceNodes = Array.isArray(graphData?.nodes) ? graphData.nodes.filter(isSupportedNode) : [];
   const nodes = sourceNodes.length > 0 ? sourceNodes : fallback.nodes;
-  const nodeIds = new Set(nodes.map((node) => node.id));
-  const edges = Array.isArray(graphData?.edges)
-    ? graphData.edges.filter((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target) && edge.source !== edge.target)
-    : fallback.edges;
-
+  const edges = filterEdgesForNodes(graphData?.edges, nodes);
   return { nodes, edges };
 };
 

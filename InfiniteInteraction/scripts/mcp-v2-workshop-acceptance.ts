@@ -108,13 +108,22 @@ async function main(){
       {type:'scene.create',sceneId:'new:success',kind:'end',title:'灯塔重燃',position:{x:1280,y:-120},bodyText:'灯塔重新照亮了归航路线。'},
       {type:'scene.create',sceneId:'new:timeout',kind:'end',title:'风暴吞没港口',position:{x:1280,y:160},bodyText:'行动超时，港口陷入黑暗。'},
       {type:'generated_video.insert',sceneId:'new:start',jobId:videoJobId,clipId:'new:generated-video',startTime:0},
-      {type:'interaction.upsert',sceneId:'new:start',interactionId:'new:choice',template:'choice',startTime:0.2,duration:2,options:[
-        {optionId:'new:choice-go',label:'进入灯塔',rect:{x:0.1,y:0.7,width:0.35,height:0.16},targetSceneId:'new:timed'},
-        {optionId:'new:choice-leave',label:'离开港湾',rect:{x:0.55,y:0.7,width:0.35,height:0.16},targetSceneId:'new:timeout'},
-      ]},
-      {type:'interaction.upsert',sceneId:'new:timed',interactionId:'new:timed-click',template:'timed_click',startTime:0.2,duration:2,label:'点亮信标',rect,successTargetSceneId:'new:rapid',timeoutTargetSceneId:'new:timeout'},
-      {type:'interaction.upsert',sceneId:'new:rapid',interactionId:'new:rapid-click',template:'rapid_click',startTime:0.2,duration:2,label:'连续启动',rect,clickCount:5,successTargetSceneId:'new:region',timeoutTargetSceneId:'new:timeout'},
-      {type:'interaction.upsert',sceneId:'new:region',interactionId:'new:region-click',template:'region',startTime:0.2,duration:2,label:'选择安全海域',rect,successTargetSceneId:'new:success',timeoutTargetSceneId:'new:timeout'},
+      {type:'activity.upsert',sceneId:'new:start',interactionId:'new:choice',label:'选择',startTime:0.2,duration:2,
+       activity:{version:1,record:'choice',completion:'auto',minimum:1,
+        targets:[{kind:'select',id:'choice',name:'选择',feedback:'',required:true,layout:'objects',rect:{x:0,y:0,width:1,height:1},options:[
+         {id:'go',label:'进入灯塔',rect:{x:0.1,y:0.7,width:0.35,height:0.16}},
+         {id:'leave',label:'离开港湾',rect:{x:0.55,y:0.7,width:0.35,height:0.16}},
+        ]}],
+        exits:[{id:'go',name:'进入灯塔',when:{field:'choice',equals:'go'}},{id:'leave',name:'离开港湾',when:{field:'choice',equals:'leave'}},{id:'resume',name:'其他情况',resume:true}]},
+       connections:[{exitId:'go',targetSceneId:'new:timed'},{exitId:'leave',targetSceneId:'new:timeout'}]},
+      ...[['timed','点亮信标','rapid'],['rapid','连续启动','region'],['region','选择安全海域','success']].map(([scene,label,next])=>({
+       type:'activity.upsert',sceneId:'new:'+scene,interactionId:'new:'+scene+'-click',label,startTime:.2,duration:2,
+       activity:{version:2,kind:'native',mode:'playing',record:scene,
+        targets:[{id:'tap',name:label,label,kind:'inspect',action:'tap',rect,feedback:'',clickCount:scene==='rapid'?5:1,showCountdown:true,
+          style:{normal:scene==='region'?{opacity:0,strokeWidth:0,showLabel:false}:{showLabel:true}}}],
+        completion:{any:true},exits:[{id:'done',name:'成功'}],timeout:{id:'timeout',name:'超时'}},
+       connections:[{exitId:'done',targetSceneId:'new:'+next},{exitId:'timeout',targetSceneId:'new:timeout'}]
+      })),
       {type:'exit.set',sourceSceneId:'new:timed',exit:{kind:'default'},targetSceneId:'new:timeout'},
       {type:'exit.set',sourceSceneId:'new:rapid',exit:{kind:'default'},targetSceneId:'new:timeout'},
       {type:'exit.set',sourceSceneId:'new:region',exit:{kind:'default'},targetSceneId:'new:timeout'},
@@ -123,17 +132,19 @@ async function main(){
     const editApplied=await applyPrepared(editProposal),ids=editApplied.result.idMap,revision=editApplied.result.revision;
     const structure=await call('mcp_validate_project',{projectId,expectedRevision:revision,level:'structure'});
     if(!structure.passesRequestedCheck)throw new Error(`Structure validation failed: ${JSON.stringify(structure.issues)}`);
+    const enter=[
+      {type:'advance',sceneId:ids['new:start'],toTime:.2},
+      {type:'activity',sceneId:ids['new:start'],interactionId:ids['new:choice'],action:'set',targetId:'choice',value:'go'},
+    ];
+    const taps=(key:string,n=1)=>[
+      {type:'advance',sceneId:ids['new:'+key],toTime:.2},
+      ...Array.from({length:n},(_,i)=>({type:'temporal',sceneId:ids['new:'+key],interactionId:ids['new:'+key+'-click'],targetId:'tap',action:'tap',x:.3,y:.3,time:.5+i*.1})),
+    ];
     const successPath=await call('mcp_simulate_playthrough',{projectId,expectedRevision:revision,startSceneId:ids['new:start'],steps:[
-      {type:'choose',sceneId:ids['new:start'],interactionId:ids['new:choice'],optionId:ids['new:choice-go'],atTime:0.5},
-      {type:'resolve_interaction',sceneId:ids['new:timed'],interactionId:ids['new:timed-click'],outcome:'success',atTime:0.5},
-      {type:'resolve_interaction',sceneId:ids['new:rapid'],interactionId:ids['new:rapid-click'],outcome:'success',atTime:0.5},
-      {type:'resolve_interaction',sceneId:ids['new:region'],interactionId:ids['new:region-click'],outcome:'success',atTime:0.5},
-      {type:'finish_scene',sceneId:ids['new:success']},
+      ...enter,...taps('timed'),...taps('rapid',5),...taps('region'),
     ],expectedEndSceneId:ids['new:success']});
     const timeoutPath=await call('mcp_simulate_playthrough',{projectId,expectedRevision:revision,startSceneId:ids['new:start'],steps:[
-      {type:'choose',sceneId:ids['new:start'],interactionId:ids['new:choice'],optionId:ids['new:choice-go'],atTime:0.5},
-      {type:'resolve_interaction',sceneId:ids['new:timed'],interactionId:ids['new:timed-click'],outcome:'timeout',atTime:2.2},
-      {type:'finish_scene',sceneId:ids['new:timeout']},
+      ...enter,...taps('timed',0),{type:'advance',sceneId:ids['new:timed'],toTime:2.2},
     ],expectedEndSceneId:ids['new:timeout']});
     if(!successPath.passed||!timeoutPath.passed)throw new Error(`Simulated success or timeout route failed: ${JSON.stringify({successPath,timeoutPath})}`);
     const preview=await call('mcp_get_preview',{projectId,expectedRevision:revision});
@@ -146,7 +157,7 @@ async function main(){
     const history=await call('mcp_list_generations',{projectId,limit:20});
     if(!history.items.some((item:any)=>item.requestId===imagePrepared.requestId&&item.state==='succeeded')||!history.items.some((item:any)=>item.requestId===videoPrepared.requestId&&item.state==='succeeded'))throw new Error('Generation history cannot recover both completed requests.');
     await client.close();success=true;
-    console.log(JSON.stringify({ok:true,mode:'simulated_provider',account:qaUsername,projectId,revision,image:{requestId:imagePrepared.requestId,version:imagePrepared.version,jobId:imageJobId,assetId:imageAssetId},video:{requestId:videoPrepared.requestId,version:videoPrepared.version,jobId:videoJobId,assetId:videoAssetId,explicitReferenceAssetId:imageAssetId,referenceId},scenes:6,endings:2,interactionTemplates:['choice','timed_click','rapid_click','region'],structurePassed:true,simulatedPaths:{success:true,qteTimeout:true},previewUrl:preview.url,versionId:frozen.version.id,deliveryState:version.delivery.deliveryState,export:{id:exported.exportId,bytes:exported.bytes,sha256:exported.sha256},webUrl:`${base}/?project=${projectId}#preview`,modelIds:{image:imageModelId,video:videoModelId}}));
+    console.log(JSON.stringify({ok:true,mode:'simulated_provider',account:qaUsername,projectId,revision,image:{requestId:imagePrepared.requestId,version:imagePrepared.version,jobId:imageJobId,assetId:imageAssetId},video:{requestId:videoPrepared.requestId,version:videoPrepared.version,jobId:videoJobId,assetId:videoAssetId,explicitReferenceAssetId:imageAssetId,referenceId},scenes:6,endings:2,activityTargets:['select','tap','tap×5','transparent-tap'],structurePassed:true,simulatedPaths:{success:true,qteTimeout:true},previewUrl:preview.url,versionId:frozen.version.id,deliveryState:version.delivery.deliveryState,export:{id:exported.exportId,bytes:exported.bytes,sha256:exported.sha256},webUrl:`${base}/?project=${projectId}#preview`,modelIds:{image:imageModelId,video:videoModelId}}));
   }finally{
     await stop(server);
     await database().query('DELETE FROM generation_worker_heartbeats WHERE id=$1',[heartbeat]).catch(()=>{});

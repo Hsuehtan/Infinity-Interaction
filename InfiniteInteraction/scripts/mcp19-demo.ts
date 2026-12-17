@@ -48,7 +48,10 @@ async function main(){
       const edit=await call('mcp_create_edit_proposal',{idempotencyKey:randomUUID(),projectId,baseRevision:current.project.revision,summary:'窄屏 QTE 布局验收修正',operations:[resolved]});await apply(edit);
     }
     const revision=(await call('mcp_get_project',{projectId})).project.revision;
-    const simulate=async(outcome:'success'|'timeout')=>call('mcp_simulate_playthrough',{projectId,expectedRevision:revision,steps:[{type:'choose',sceneId:ids['new:start'],interactionId:ids['new:choice'],optionId:ids['new:charge'],atTime:0},{type:'resolve_interaction',sceneId:ids['new:qte'],interactionId:ids['new:click'],atTime:outcome==='success'?2:10,outcome}],expectedEndSceneId:ids[outcome==='success'?'new:win':'new:lose'],expectedAchievements:[{achievementId:ids['new:signal'],value:outcome==='success'?5:1,achieved:outcome==='success'}]});
+    const simulate=async(outcome:'success'|'timeout')=>call('mcp_simulate_playthrough',{projectId,expectedRevision:revision,steps:[
+      {type:'activity',sceneId:ids['new:start'],interactionId:ids['new:choice'],action:'set',targetId:'choice',value:'charge'},
+      ...(outcome==='success'?Array.from({length:3},(_,i)=>({type:'temporal',sceneId:ids['new:qte'],interactionId:ids['new:click'],action:'tap',targetId:'tap',time:1.8+i*.1,x:.5,y:.7})):[{type:'advance',sceneId:ids['new:qte'],toTime:10}]),
+    ],expectedEndSceneId:ids[outcome==='success'?'new:win':'new:lose'],expectedAchievements:[{achievementId:ids['new:signal'],value:outcome==='success'?5:1,achieved:outcome==='success'}]});
     const success=await simulate('success'),timeout=await simulate('timeout');if(!success.passed||!timeout.passed)throw new Error(JSON.stringify({success,timeout}));
     const check=await call('mcp_validate_project',{projectId,expectedRevision:revision,level:'publish'});if(!check.canPublish)throw new Error(JSON.stringify(check));
     console.log(JSON.stringify({projectId,revision,account:username,preview:`http://127.0.0.1:3100/?project=${projectId}#preview`,idMap:ids,success:success.passed,timeout:timeout.passed,assetId}));

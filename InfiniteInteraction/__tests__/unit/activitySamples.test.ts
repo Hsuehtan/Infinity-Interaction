@@ -3,6 +3,7 @@ import { validateProject } from '../../shared/validate-project';
 import { it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createRuntime } from '../../shared/runtimeCore.mjs';
+import {normalizeInteractions} from '../../shared/normalize-interactions';
 import { activityReferences, activitySchema, defaultActivity } from '../../shared/activity';
 import { cloneTimelineClip } from '../../app/_features/node-timeline/commands';
 import { makeActivity } from '../../app/_features/node-timeline/components/ActivityEditor';
@@ -15,7 +16,7 @@ const frozen = (name: string) =>
     ),
   );
 function play(doc: any) {
-  const runtime = createRuntime(doc.graph, { achievementSystem: doc.achievements });
+  const runtime = createRuntime(normalizeInteractions(doc.graph), { achievementSystem: doc.achievements });
   let s = runtime.start(),
     i = 0;
   function send(action: string, targetId?: string, value?: unknown, eventId = String(++i)) {
@@ -45,7 +46,7 @@ it('uses a half-open 13–17 second window and one award, even on stale input', 
     send('submit');
     at(time);
     const click = () =>
-      runtime.dispatch({ type: 'timeline.clip.triggered', clipId: 'pick', nodeId: 'meet', visit: 2 });
+      runtime.dispatch({type:'temporal.input',action:'tap',targetId:'click',nodeId:'meet',clipId:'pick',visit:2,attempt:1,eventId:'hit',time:Math.max(time,13)});
     if (time < 13) {
       expect(click().currentNodeId).toBe('meet');
       at(13);
@@ -141,15 +142,20 @@ it('rejects stale text, excessive input and invalid numbers without losing valid
   for (const n of [-1, 0, 100, 101]) expect(bridge.set('guess', n).activity.rejected).toBe(n < 0 || n > 100);
 });
 it('supports ordered actions, retry, repeat suppression and cloning', () => {
-  const c = makeActivity('sequence', 0, 5);
+  const c = makeActivity('inspect', 0, 5);
+  const legacy=defaultActivity('sequence');
+  legacy.preset='sequence';
+  legacy.targets=['first','second','third'].map((id,i)=>({id,kind:'step',name:id,rect:{x:i*.3,y:.2,width:.2,height:.2},feedback:''}));
+  legacy.sequence=legacy.targets.map(t=>t.id);
+  c.activity=legacy;
   const doc = frozen('IC12/horn');
   doc.graph.nodes[0].data.timeline.tracks[1].clips = [c];
   const { send } = play(doc);
   if(c.activity?.version!==1)throw new Error("Expected v1 fixture");
   const [a, b, d] = c.activity.targets;
   expect(send('order', b.id).activity.rejected).toBe(true);
-  send('order', a.id, null, 'test');
-  send('order', b.id, null, 'test');
+  send('order', a.id, undefined, 'test');
+  send('order', b.id, undefined, 'test');
   expect(send('submit').activity.rejected).toBe(true);
   send('order', b.id);
   send('order', d.id);
@@ -190,6 +196,7 @@ it('holds on division by zero only for the award, not for the story', () => {
   ];
   const { send } = play(doc);
   send('open', 'photo');
+  send('close');
   const next = send('submit');
   expect(next.currentNodeId).toBe('meet');
   expect(next.achievements.diagnostics).toHaveLength(1);
@@ -202,8 +209,8 @@ it('locates and clears action collisions, obscured objects and missing result bi
     .data.timeline.tracks.find((t: any) => t.type === 'interaction');
   const original = track.clips[0];
   const issues = () =>
-    validateProject(doc.graph, [], null, doc.achievements).filter((i) =>
-      ['ACTIVITY_OVERLAP', 'OVERLAP', 'ACTIVITY_BINDING'].includes(i.code),
+    validateProject(normalizeInteractions(doc.graph), [], null, doc.achievements).filter((i) =>
+      ['ACTIVITY', 'OVERLAP', 'ACTIVITY_BINDING'].includes(i.code),
     );
   expect(issues()).toEqual([]);
   const duplicate = structuredClone(original);
@@ -213,6 +220,7 @@ it('locates and clears action collisions, obscured objects and missing result bi
   expect(issues()).toContainEqual(
     expect.objectContaining({ nodeId: 'desk', clipId: original.id, code: 'OVERLAP', severity: 'error' }),
   );
+  expect(issues().find(i=>i.code==='OVERLAP')?.message).toContain('错开');
   duplicate.startTime = original.startTime + original.duration;
   expect(issues()).toEqual([]);
   const [a, b] = duplicate.activity.targets;
@@ -222,8 +230,8 @@ it('locates and clears action collisions, obscured objects and missing result bi
     expect.objectContaining({
       nodeId: 'desk',
       clipId: 'collision',
-      code: 'ACTIVITY_OVERLAP',
-      severity: 'warning',
+      code: 'ACTIVITY',
+      severity: 'error',
     }),
   );
   b.rect = rect;

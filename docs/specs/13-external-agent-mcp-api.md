@@ -140,7 +140,7 @@ webUrl 为需登录的网页地址，不是公开媒体直链。只有发布成�
 
 输出 `{user:{id,displayName},authorization:{scope:"user",projectAccess:"all_owned",canCreateProject:true},capabilities,confirmationPolicy,limits}`。
 
-capabilities 包含 enabledTools（本部署真实工具名）、interactionTemplates、mediaInspectionKinds、imageGeneration/videoGeneration、publish/export；确认策略分别为 projectCreation/projectEdit/assetEdit/history/generation/publish 的 agent_managed；接口不替 Agent 决定运行策略。limits 包含 API 数量/大小、上传 MIME/大小/时长、检查帧数与内容上限、导出大小。无需切换用户或项目授权。
+`capabilities.enabledTools` 给出部署注册的工具。`activities` 声明停帧目标、动作和上限，`mediaInspectionKinds`、`imageGeneration`、`videoGeneration`、`publish`、`export` 描述素材与交付能力。限时输入、隔离组件、检查点和成就的能力发现见 [V2 `4.1](15-external-agent-mcp-api-v2.md#41-mcp_get_account)。六项 `confirmationPolicy` 均为 `agent_managed`。`limits` 给出请求、上传、素材检查和导出限制。
 
 ### 4.2 mcp_list_projects
 
@@ -150,7 +150,7 @@ capabilities 包含 enabledTools（本部署真实工具名）、interactionTemp
 
 输入 `{projectId,view?:"summary"|"scenes"|"edges"|"history",expectedRevision?,limit?,cursor?}`，默认 summary，summary 禁止 limit/cursor。
 
-- summary：`{project:ProjectSummary,documentSchemaVersion,timelineSchemaVersion:2,history:{canUndo,canRedo,undoCommandId,redoCommandId},links:{canvas,preview,workshop}}`。不可撤销/重做时对应ID为null。
+- summary 返回 `{project:ProjectSummary,achievements,documentSchemaVersion,timelineSchemaVersion:2,history:{canUndo,canRedo,undoCommandId,redoCommandId},links:{canvas,preview,workshop}}`。`achievements` 为定义与展示组件摘要，编辑前用 [Spec 19 的读取工具](19-mcp-game-creation-api.md#读取) 取完整对象。不可撤销或重做时对应 ID 为 `null`。
 - scenes：`{projectId,revision,items:SceneSummary[],nextCursor}`。
 - edges：`{projectId,revision,items:[{id,sourceSceneId,outputId,targetSceneId}],nextCursor}`。
 - history：`{projectId,revision,items:[{commandId,action,summary,source:"web"|"mcp"|"unknown",createdAt,revision}],nextCursor}`，不返回整份前后文档。
@@ -161,13 +161,15 @@ expectedRevision 不符为 REVISION_CONFLICT；历史查询不是任意历史跳
 
 输入公共字段 `{projectId,sceneId,view?:"summary"|"story"|"clips",expectedRevision?}`；clips 可加 limit/cursor；story 可加 offset/length，默认 summary。
 
-- summary：`{projectId,revision,scene:SceneSummary,bodyTextExcerpt,bodyTextLength,tracks,outputs,webUrl}`。摘要≤2000字符；tracks 给id/type/mediaRole/name/locked/hidden/muted；outputs 给outputId/label/kind/interactionId?/optionId?/targetSceneId。
+- summary 返回 `{projectId,revision,scene:SceneSummary,bodyTextExcerpt,bodyTextLength,tracks,outputs,webUrl}`。摘要最多 2000 字符。`tracks` 给出 id/type/mediaRole/name/locked/hidden/muted。`outputs[]` 为 `{id,label,kind,clipId?,targetSceneId}`，用 `id` 对照项目边的 `outputId`，未连线时 `targetSceneId` 为 `null`。
 - story：`{projectId,revision,text,offset,nextOffset,totalCharacters}`；Unicode码点offset默认0，length默认10000、最大20000。后续分块必须传首次revision，末尾nextOffset=null。
 - clips：`{projectId,revision,items:ClipView[],nextCursor}`，按轨道顺序、startTime、id。
 
-ClipView 的媒体投影为 `{id,trackId,type,assetId,startTime,duration,sourceStart,playbackRate,volume,muted,enabled,hidden,linkGroupId?,unsupportedFieldsPresent}`；互动投影为 `{id,trackId,type:"interaction",interactionId,optionId?,template,label,startTime,duration,rect,pauseOnShow,clickCount?,relatedMediaClipId?,reviewRequired,reviewFingerprint,editable,unsupportedFieldsPresent}`。
+`ClipView` 按 `type` 区分三类片段。
 
-choice 的 interactionId=choiceGroupId，optionId=按钮clipId；其余 interactionId=按钮clipId。旧非模板配置 template=null、editable=false，不能被隐式转换。reviewFingerprint 绑定当前互动配置、关联媒体内容和时序，供明确复核使用。
+- 媒体包含 `{id,trackId,type,assetId,startTime,duration,sourceStart,playbackRate,volume,muted,enabled,hidden,linkGroupId?,unsupportedFieldsPresent}`。
+- 互动包含 `{id,trackId,type:"interaction",interactionId,activity,authorAlias?,timeoutEffects?,label,startTime,duration,rect,pauseOnShow?,relatedMediaClipId?,reviewRequired,reviewFingerprint,editable,unsupportedFieldsPresent}`。`interactionId` 就是片段 `id`，目标、选项和出口使用局部 ID。`activity` 返回完整配置，场景跳转另读 `summary.outputs`。换片后从当前修订读取 `reviewFingerprint`，用于第 7.3 节的复核。
+- 成就片段含 `type:"achievement"`、组件引用和布局，详见 [Spec 19](19-mcp-game-creation-api.md#读取)。
 
 ### 4.5 mcp_list_assets
 
@@ -322,13 +324,13 @@ generation_submit的未提交请求同时取消；若网页已提交，则事务
 
 kind=start/scene/end。长原文超出单请求字节上限时使用scene.edit_text分批修改，每批重读revision，不能截断原文后覆盖。scene.copy返回全部新身份映射，原节点/连线不变，未连接出口保留草稿警告。复制为start必须显式改kind，不能静默产生第二起点。scene.remove不能依赖底层删除节点顺带清边，编译器显式列出并删除相关边。
 
-ExitSelector为 `{kind:"default"}`、`{kind:"success",interactionId,optionId?}` 或 `{kind:"timeout",interactionId}`。choice success必须含optionId，其他success不得含；timeout仅三种QTE模板适用。一个出口一个目标，拒绝自连，end无默认出口，其他循环按可达性检查。handle由共享函数生成，不让Agent拼内部字符串。
+`exit.set` 用 `exit:{kind:"default"}` 更改场景默认出口，用 `exit:{kind:"activity",interactionId,exitId}` 调整现有互动出口。新建互动可直接传 `connections`。一个出口只连一个目标，拒绝自连，结局场景没有默认出口。由服务端生成连线标识。
 
 ### 7.2 轨道、媒体和音频
 
 | type | 必填 | 可选与语义 |
 | --- | --- | --- |
-| track.create | sceneId、trackId:NewId、role、name | role=main/overlay/audio/interaction；afterTrackId可选 |
+| track.create | sceneId、trackId:NewId、role、name | role=main/overlay/audio/interaction/achievement，afterTrackId 可选 |
 | track.update | sceneId、trackId、patch | name/hidden/muted；只允许原轨道支持的属性，不开放解锁 |
 | track.reorder | sceneId、trackId、targetIndex | 非负整数，在同场景有效轨道范围内 |
 | track.remove | sceneId、trackId | 仅空轨道且原引擎允许删除，不隐式批量删片 |
@@ -345,7 +347,7 @@ ExitSelector为 `{kind:"default"}`、`{kind:"success",interactionId,optionId?}` 
 | generated_video.insert | sceneId、jobId、clipId:NewId、startTime | 独立采用提案，读取真实duration，不指定伪assetId |
 | generated_video.replace | sceneId、clipId、jobId | 独立采用提案；shorterPolicy默认reject |
 
-role到现有track.type/mediaRole映射由服务端完成，不另建轨道模型。main/overlay接收图/视频，audio接收音频；interaction轨不接受media操作。未给trackId且多个候选有歧义时返回AMBIGUOUS_TRACK；没有兼容轨道则按原引擎规则创建并明确列入差异。
+服务端将 `role` 映射到 `track.type/mediaRole`。main/overlay 接收图像或视频，audio 接收音频，interaction 和 achievement 分别挂载互动与成就片段。媒体编辑不操作这两类片段。未指定 trackId 且有多个候选时返回 AMBIGUOUS_TRACK。
 
 普通新片默认enabled=true、hidden=false、playbackRate=1、volume=1、muted=false。volume为0–1；更新保留已有播放速率与未改样式。overlay通过现有rect表示叠画，不新增转场/特效系统；无rect则按原模板默认。新增main重叠拒绝，overlay/audio可重叠但仍遵循原规则。
 
@@ -355,24 +357,18 @@ role到现有track.type/mediaRole映射由服务端完成，不另建轨道模�
 
 generated_video操作单独一项提案，需本项目succeeded任务且素材ready；服务端冻结expectedClip/expectedTimeline，并将预分配clipId传入原采用helper，不接受Agent自报快照。采用同一提案重试不再插入；作者明确再次采用允许新提案，不能按素材全局去重。
 
-区分“新增/主动配置互动越界”和“改视频使旧互动待复核”：前者拒绝该操作；后者保留已有互动与出口、记录具体失配并允许草稿保存，但阻止发布通过。语义适配和现有写入校验须共同遵守这一点，不能为了通过校验静默裁掉旧互动。
+换片、裁剪或移动后检查受影响的互动。保留玩家操作和分支，按新画面调整时间与位置，再用最新指纹复核。
 
-### 7.3 四种互动和复核
+### 7.3 互动片段和复核
 
-`interaction.upsert`共同必填：sceneId、interactionId、template、startTime、duration。新ID为NewId，更新用真实ID且不可换template。可选relatedMediaClipId；省略更新保留，null明确移除。新/改窗口不得越界，存在关联时落在该片段内。
+统一用 `activity.upsert` 创建或整体更新互动。必填 `sceneId`、`interactionId`、`label`、`startTime`、`duration`、`activity`。可选 `trackId`、`rect`、`authorAlias`、`relatedMediaClipId`、`connections` 和原生计时片段的 `timeoutEffects`。新增片段用 `new:名称`，修改时传实际片段 ID 和完整 `activity`，保留未改动的目标、样式、效果和出口。
 
-| template | 额外必填 | 编译 |
-| --- | --- | --- |
-| choice | options:[{optionId,label,rect,targetSceneId}]，2–6项 | normal按钮、同choiceGroupId/窗口、pauseOnShow=true |
-| timed_click | label、rect、successTargetSceneId、timeoutTargetSceneId | qte、clickCount=1、不暂停 |
-| rapid_click | label、rect、clickCount、successTargetSceneId、timeoutTargetSceneId | qte、clickCount为2–100、不暂停 |
-| region | label、rect、successTargetSceneId、timeoutTargetSceneId | 原region矩形点击模板，不是追踪热点 |
-
-目标字段必填，但允许null表示尚未连接的草稿出口；非null必须为同项目场景。更新choice.options为完整列表，移除选项及边明确列入差异，至少两项。不同互动不能因本次编辑新增窗口冲突；同选择组允许同窗。不提供变量、收集、自定义代码或未实现的continue/retry动作。
-
-`interaction.remove:{sceneId,interactionId}`删除完整逻辑互动及其边；choice整组处理。不经media.remove直接删除按钮。未触及样式保留，旧非模板只读，不隐式转为新模板。
-
-`interaction.review:{sceneId,interactionId,expectedReviewFingerprint,note}`记录复核，note说明核对依据（1–500字符）。服务器验证指纹；先修正再重新读取指纹。Agent 可直接准备并执行该操作，不要求人工勾选；是否让作者复核由 Agent 决定。此操作只记录当前状态的复核，不改时间/位置，也不证明视觉质量。
+- 停帧使用 `activity.version:1`。选择使用 `kind:"select"`，每个选项有独立的 `id`、`label` 和可选的 `effects`。用 `when:{field:目标ID,equals:选项ID}` 指定条件，最后一个出口无条件兜底。不同轨道可在共同区间一起停帧并提交。
+- 计时和隔离组件使用 `activity.version:2`，分别指定 `kind:"native"` 或 `kind:"component"`。写入前按 [Spec 19](19-mcp-game-creation-api.md) 核对能力、窗口、计分和组件包。
+- 连接写在操作顶层 `connections:[{exitId,targetSceneId}]`。每个 `exitId` 必须存在且只能设置一次。`resume:true` 表示当前场景续播，不能再连线。保留的出口省略连接时沿用原边，`targetSceneId:null` 断开，删掉出口也会移除相应边。
+- 局部修改用 `activity.target.patch` 指定 `sceneId`、`interactionId`、`targetId` 和变更字段。组件实例的参数、资源和外框使用 `component.patch`。
+- `interaction.remove {sceneId,interactionId}` 删除整个互动片段和对应出口边。
+- `interaction.review {sceneId,interactionId,expectedReviewFingerprint,note}` 记录复核。先核对画面并修正热点和时间，再读 `clips`，传回当前 `reviewFingerprint` 和 1–500 字的核对依据。指纹变化时重读。Agent 可直接准备并执行提案，此操作仅清除待复核标记。
 
 ### 7.4 设定
 
@@ -457,18 +453,20 @@ requestStatus沿用pending/submitted/cancelled/superseded/expired；input仅去�
 
 ### 9.2 mcp_simulate_playthrough
 
-输入 `{projectId,expectedRevision,startSceneId?,steps,expectedEndSceneId?}`，steps为1–100个严格事件：
+输入 `{projectId,expectedRevision,startSceneId?,steps,expectedEndSceneId?,expectedAchievements?}`。每次 1–100 步，默认从项目起点开始。各步传当前 `sceneId`，同一次访问中时间只能向前。
 
-- `{type:"advance",sceneId,toTime}`：推进同次场景访问的时间，包含原runtime的QTE超时处理。
-- `{type:"choose",sceneId,interactionId,optionId,atTime}`：选择一个有效选项。
-- `{type:"resolve_interaction",sceneId,interactionId,outcome:"success"|"timeout",atTime}`：测试该分支结果；不是模拟真实点击次数。
-- `{type:"finish_scene",sceneId}`：仅无等待中的互动、已到片尾时按默认出口继续/结束。
+| steps[].type | 主要参数与行为 |
+| --- | --- |
+| `advance` | `toTime` 为场景秒数，先推进至互动起点 |
+| `activity` | `interactionId,action,targetId?,value?,point?,eventId?,expect?`。选择用 `action:"set"` 和选项 ID 作为 `value`，需要确认时再 `submit` |
+| `temporal` | `interactionId,time,action,targetId?,x?,y?,key?,pointer?,repeat?,inputs?,eventId?,expect?`。按场景秒数发送输入，连点逐次发送，用 `tick` 到截止时刻检查超时 |
+| `component` | `interactionId,digest,seq,outputs,review?,eventId?,expect?`。验证宿主如何处理声明的输出 |
+| `save`、`restore` | 仅在当前模拟会话保存或恢复可用检查点 |
+| `finish_scene` | 已播放到片尾后继续或结束 |
 
-可从指定场景测试，否则项目起点。适配器验证当前场景/有效窗口，时间不能倒退；success在有效窗口内，timeout不早于结束；传给共享runtime，禁止直接navigate跳过规则。默认最多100次跳转/100条trace/5秒计算，遇循环上限返回SIMULATION_LIMIT，不挂住服务。
+返回 `projectId,revision,passed,trace,initialAchievements,final,issues,coverage,limitations`。`trace[]` 记录 `index,sceneId,time,event,nextSceneId,activity?,achievements`，通过 `activity.exit` 与 `coverage.testedOutputs` 查实际分支。只有 `final.status="ended"`、预期结局匹配且没有错误时 `passed` 才为真。成就断言和覆盖统计见 [Spec 19](19-mcp-game-creation-api.md#模拟)。
 
-输出 `{projectId,revision,passed,trace:[{index,sceneId,time,event,outputId?,nextSceneId?}],final:{sceneId,status},issues,coverage:{testedOutputs,untestedOutputs},limitations}`。到end片尾可以status=ended且sceneId保留最后结局，expectedEndSceneId按该结局比对。
-
-模拟覆盖出口、时间窗口和结果路由，不覆盖rapid_click实际连击累积、DOM命中/遮挡、音画同步、模型内容质量。当前runtime只消费完成/超时事件，不能把“成功事件被接受”当成“玩家点够次数”。不自动清reviewRequired，不写项目。
+模拟只读，不能清除待复核标记。真实命中、遮挡、连点手感、组件源码运行及音画同步在播放器另验。
 
 ### 9.3 mcp_get_preview
 
@@ -548,8 +546,8 @@ build.status使用现有构建服务枚举，version.status与build.status不互
 2. get_project → create_edit_proposal保存作者原文、场景和出口 → apply。拆故事的推理由外部Agent完成，不调用虚构的内置编剧。
 3. 有本地素材则create_upload → 客户端PUT → get_upload/get_asset；没有则list_generation_models → estimate_generation → prepare_generation → apply → get_generation。
 4. inspect_asset查看生成图片 → reference.upsert提案存为设定 → apply；显式取其中文件，准备多模态视频请求并执行。
-5. 视频ready后单独generated_video.insert提案 → apply；重读revision，再批量media/音频/interaction/exit编辑。
-6. validate_project.structure → simulate_playthrough覆盖选择、成功和超时 → get_preview试玩；需要换片则单独采用，再修正和interaction.review。
+5. 视频 ready 后单独采用 `generated_video.insert`，执行后重读 revision，再批量编排媒体、音频、`activity.upsert` 和出口。
+6. `mcp_validate_project` 检查结构，`mcp_simulate_playthrough` 逐条验证选项、计时输入与超时，`mcp_get_preview` 打开试玩。换片后重新核对并执行 `interaction.review`。
 7. validate_project.publish → freeze_version → create_publication_proposal → 指定公开范围 → apply → get_version直到ready。
 8. 如需工程交付则export_project下载。响应丢失查list_proposals/list_generations/list_versions，不从新建项目重新跑一遍。
 
@@ -612,15 +610,34 @@ build.status使用现有构建服务枚举，version.status与build.status不互
   "summary": "为车站场景加入视频和两个选择",
   "operations": [
     { "type": "media.insert", "sceneId": "scene-station", "clipId": "new:video", "assetId": "66666666-6666-4666-8666-666666666666", "startTime": 0, "duration": 12, "role": "main" },
-    { "type": "interaction.upsert", "sceneId": "scene-station", "interactionId": "new:choice", "template": "choice", "startTime": 8, "duration": 4, "relatedMediaClipId": "new:video", "options": [
-      { "optionId": "new:letter", "label": "打开信封", "rect": { "x": 0.14, "y": 0.76, "width": 0.33, "height": 0.13 }, "targetSceneId": "scene-letter-end" },
-      { "optionId": "new:train", "label": "登上列车", "rect": { "x": 0.53, "y": 0.76, "width": 0.33, "height": 0.13 }, "targetSceneId": "scene-train-end" }
-    ] }
+    {
+      "type": "activity.upsert", "sceneId": "scene-station", "interactionId": "new:route",
+      "label": "站台抉择", "startTime": 8, "duration": 4, "relatedMediaClipId": "new:video",
+      "activity": {
+        "version": 1, "record": "stationRoute", "minimum": 1, "completion": "auto",
+        "targets": [{
+          "kind": "select", "layout": "objects", "name": "下一步", "feedback": "",
+          "required": true, "id": "route", "rect": { "x": 0.1, "y": 0.74, "width": 0.8, "height": 0.18 },
+          "options": [
+            { "id": "letter", "label": "打开信封", "rect": { "x": 0.14, "y": 0.76, "width": 0.33, "height": 0.13 } },
+            { "id": "train", "label": "登上列车", "rect": { "x": 0.53, "y": 0.76, "width": 0.33, "height": 0.13 } }
+          ]
+        }],
+        "exits": [
+          { "id": "read", "name": "打开信封", "when": { "field": "route", "equals": "letter" } },
+          { "id": "board", "name": "登上列车" }
+        ]
+      },
+      "connections": [
+        { "exitId": "read", "targetSceneId": "scene-letter-end" },
+        { "exitId": "board", "targetSceneId": "scene-train-end" }
+      ]
+    }
   ]
 }
 ```
 
-这是create_edit_proposal的arguments。预演不是实施；apply后重读真实ID与revision。若随后替换8秒视频，默认RESULT_TOO_SHORT；明确shorten后只缩短该片，互动可能越界，应保留并标出，不自动移动。作者可通过新提案调整窗口，或history提案撤销换片，不丢旧素材及剧情结果。
+将以上参数传给 `mcp_create_edit_proposal`。核对差异并执行 `mcp_apply_proposal` 后，用回执 `result.idMap["new:route"]` 和最新 `result.revision` 读回片段与出口。测试时先 `advance` 到第 8 秒，再对 `targetId:"route"` 发送 `activity` 动作 `set`，分别测试 `value:"letter",point:{x:0.28,y:0.8}` 与 `value:"train",point:{x:0.68,y:0.8}`，核对 `read` 和 `board` 各自的结局。若换成 8 秒视频，默认拒绝缩短。显式选择 `shorten` 后须重新安排互动窗口、核对画面并复核，也可通过历史提案撤销换片。
 
 ## 13. Web 确认与文件传输配套
 

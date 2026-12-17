@@ -1,0 +1,4 @@
+interface:
+  display_name: "MCP 连接与创作"
+  short_description: "核验连接、装配统一互动、配置成就与存档，验证分支并恢复中断操作"
+  default_prompt: "使用 $ii-mcp-ops 核验 Infinite Interaction MCP，按 activity 装配互动、验证各分支并交付结果。"

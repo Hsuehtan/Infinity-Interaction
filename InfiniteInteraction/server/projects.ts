@@ -1,3 +1,4 @@
+import {normalizeDocument} from '../shared/normalize-interactions';
 import {packageClosure} from './interaction-packages';
 import {activityAssets} from '../shared/activity';
 import { validateAchievements } from './achievements';
@@ -88,7 +89,7 @@ export async function executeCommand(actor: Actor, projectId: string, input: unk
     const { rows: [existing] } = await client.query('SELECT * FROM commands WHERE project_id=$1 AND command_id=$2', [projectId, command.commandId]);
     if (existing) {
       requireCondition(existing.request_hash === hash, 409, 'IDEMPOTENCY_CONFLICT', '相同操作标识不能提交不同内容。');
-      return existing.response as CloudProject;
+      return normalizeDocument(existing.response as CloudProject);
     }
     requireCondition(project.revision === command.baseRevision, 409, 'REVISION_CONFLICT', '项目已在另一页面更新。请保留本地修改，刷新后重新应用。');
     let doc: ProjectDocument;
@@ -113,7 +114,7 @@ export async function executeCommand(actor: Actor, projectId: string, input: unk
       requireCondition(targetId, 409, 'NO_HISTORY', '没有可撤销或重做的操作。');
       const { rows: [target] } = await client.query('SELECT * FROM commands WHERE project_id=$1 AND command_id=$2', [projectId, targetId]);
       requireCondition(target, 409, 'HISTORY_UNAVAILABLE', '历史记录不可恢复。');
-      doc = command.action === 'undo' ? target.before_document : target.after_document;
+      doc = normalizeDocument(command.action === 'undo' ? target.before_document : target.after_document);
       (command.action === 'undo' ? redo : undo).push(targetId);
     }
     await validateReferences(client, projectId, doc);

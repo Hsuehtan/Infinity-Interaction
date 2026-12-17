@@ -1,0 +1,12 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #102326; color: #ecdfc3; font: 14px system-ui, sans-serif; }
+main { height: calc(100dvh - 65px); display: grid; place-items: center; }
+canvas { display: block; width: auto; height: auto; max-height: 100%; max-width: 100%; }
+footer { height: 65px; display: flex; gap: 12px; align-items: center; justify-content: center; padding: 8px; }
+label { display: flex; align-items: center; gap: 5px; }
+select, button { background: #28413f; color: inherit; border: 1px solid #70847a; padding: 5px; }
+input { width: min(24vw, 240px); accent-color: #b2ba91; }
+output { min-width: 64px; font-variant-numeric: tabular-nums; }
+.capture body, .capture main { margin: 0; width: 100vw; height: 100vh; overflow: hidden; }
+.capture canvas { width: 100%; height: 100%; }
+.capture footer { display: none; }

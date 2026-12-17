@@ -1,0 +1,4 @@
+interface:
+  display_name: "视频分镜设计"
+  short_description: "面向互动影像游戏的视频分镜设计，提供可交接产物与明确质量检查"
+  default_prompt: "使用 $ii-storyboard-design 完成当前互动游戏任务，复用已有设定和确认结果，交付可核验产物。"

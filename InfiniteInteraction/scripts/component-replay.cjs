@@ -50,7 +50,9 @@ async function main() {
               errors: [],
               actions: [],
             };
-            const filename = folder + mode + '-' + width;
+            const destination = process.env.II_V2_REGRESSION ? '../tasks/requirements/REQ-027-interactive-clips/evidence/v2/legacy-'+key+'/' : folder;
+            fs.mkdirSync(destination,{recursive:true});
+            const filename = destination + mode + '-' + width;
             await page.route('**/*', (route) => {
               const u = route.request().url();
               if (!u.startsWith(base) && !u.startsWith('blob:')) {

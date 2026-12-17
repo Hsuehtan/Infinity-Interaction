@@ -68,7 +68,12 @@ function run(patch: Partial<TemporalActivity> = {}, practice = false, factory = 
   r.start();
   let i = 0;
   const tick = (time: number) =>
-    r.dispatch({ type: 'timeline.time.update', time, nodeId: 'S', visit: r.getSnapshot().history.length });
+    r.dispatch({
+      type: 'timeline.time.update',
+      time,
+      nodeId: 'S',
+      visit: r.getSnapshot().history.length,
+    });
   const send = (time: number, action: string, targetId = 'B', extra = {}) =>
     r.dispatch({
       type: 'temporal.input',
@@ -102,7 +107,10 @@ describe('REQ029 · 真实事件与合成时间', () => {
       ({ tracks: [{ clips: [media] }, { clips: [button] }] }) as unknown as NodeTimeline;
     const original = timeline();
     expect(reviewChangedWindow(original, original)).toBe(original);
-    for (const changed of [timeline({ ...video, assetId: 'new' }), timeline(video, { ...clip, duration: 3 })])
+    for (const changed of [
+      timeline({ ...video, assetId: 'new' }),
+      timeline(video, { ...clip, duration: 3 }),
+    ])
       expect(reviewChangedWindow(original, changed).tracks[1].clips[0]).toMatchObject({
         reviewRequired: 'position',
       });
@@ -143,7 +151,10 @@ describe('REQ029 · 真实事件与合成时间', () => {
       expect(temporalDiagnostics(settings({ targets }), 4, 13).length).toBeGreaterThan(0);
     expect(
       temporalDiagnostics(
-        settings({ completion: { sequence: ['B', 'A'] }, targets: [{ ...tap, window: [0, 0.8] }, hold] }),
+        settings({
+          completion: { sequence: ['B', 'A'] },
+          targets: [{ ...tap, window: [0, 0.8] }, hold],
+        }),
         4,
         13,
       ),
@@ -242,7 +253,10 @@ describe('REQ029 · 真实事件与合成时间', () => {
     }
   });
   it('processes simultaneous hits in one commit, two captures cannot share a target', () => {
-    const { tick, send } = run({ targets: [hold, { ...hold, id: 'A' }], completion: { allOf: ['A', 'B'] } });
+    const { tick, send } = run({
+      targets: [hold, { ...hold, id: 'A' }],
+      completion: { allOf: ['A', 'B'] },
+    });
     tick(13);
     send(13, 'down', 'A', { pointer: '1' });
     send(13, 'down', 'A', { pointer: '2' });
@@ -344,4 +358,100 @@ describe('REQ029 · 真实事件与合成时间', () => {
     q.send(16.199, 'down');
     expect(q.tick(17.2).lastActivityExit).toBe('done');
   });
+});
+
+describe('REQ-027 shaped temporal regions [13,17)', () => {
+  const ctx = { window: {} as { OpenFMVRuntimeCore?: { createRuntime: typeof createRuntime } } };
+  runInNewContext(buildRuntimeCoreBrowserScript(), ctx);
+  const oval: TemporalTarget = { ...tap, hit: { type: 'ellipse' } };
+  const corner: TemporalTarget = {
+    ...tap,
+    hit: {
+      type: 'polygon',
+      points: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 1, y: 0.4 },
+        { x: 0.4, y: 0.4 },
+        { x: 0.4, y: 1 },
+        { x: 0, y: 1 },
+      ],
+    },
+  };
+  for (const [name, factory] of [
+    ['main', createRuntime],
+    ['offline', ctx.window.OpenFMVRuntimeCore!.createRuntime],
+  ] as const) {
+    for (const [target, outside, inside] of [
+      [oval, { x: 0.101, y: 0.101 }, { x: 0.15, y: 0.15 }],
+      [corner, { x: 0.17, y: 0.17 }, { x: 0.12, y: 0.17 }],
+    ] as const) {
+      it(
+        name + ' ' + target.hit!.type + ' checks the true outline on first and last valid instants',
+        () => {
+          const patch = { targets: [target], completion: { any: true as const } };
+          expect(activitySchema.safeParse(settings(patch)).success).toBe(true);
+          for (const time of [13, 16.999]) {
+            const { tick, send } = run(patch, false, factory);
+            tick(12.99);
+            expect(send(12.99, 'down', 'A', inside).activity).toBeUndefined();
+            tick(13);
+            expect(send(13, 'down', 'A', outside).activity.values).toEqual({});
+            expect(send(time, 'down', 'A', inside).lastActivityExit).toBe('done');
+          }
+          const { tick, send } = run(patch, false, factory);
+          tick(13);
+          expect(send(16.999, 'tap', 'A', outside).activity.values).toEqual({});
+          expect(send(17, 'tap', 'A', inside).lastActivityExit).toBe('timeout');
+        },
+      );
+    }
+    it(
+      name + ' checks the moving frame, ignores disabled keys and cancels a hold leaving the shape',
+      () => {
+        const moving = {
+          ...oval,
+          frames: [
+            { time: 0, rect: tap.rect },
+            { time: 2, rect: { ...tap.rect, x: 0.5 } },
+          ],
+        };
+        const { tick, send } = run(
+          { targets: [moving, { ...hold, disabled: true }], completion: { any: true } },
+          false,
+          factory,
+        );
+        tick(13);
+        expect(send(13, 'down', 'B').activity.temporal.holds).toEqual([]);
+        expect(send(14, 'down', 'A', { x: 0.301, y: 0.101 }).activity.values).toEqual({});
+        expect(send(14, 'down', 'A', { x: 0.35, y: 0.15 }).lastActivityExit).toBe('done');
+        const held = run({ targets: [{ ...hold, rect: tap.rect, hit: corner.hit }] }, false, factory);
+        held.tick(13);
+        expect(held.send(13, 'down', 'B', { x: 0.12, y: 0.17 }).activity.temporal.holds).toHaveLength(1);
+        expect(held.send(13.1, 'move', 'B', { x: 0.17, y: 0.17 }).activity.temporal.holds).toHaveLength(
+          0,
+        );
+      },
+    );
+  }
+});
+
+it('keeps the last cue through transitions, resets on restart, and never cues an idle timeout', () => {
+  const assetId = crypto.randomUUID();
+  const patch = {
+    preset: undefined,
+    targets: [{ ...tap, assetId, media: 'audio' as const }],
+    completion: { any: true as const },
+  };
+  const win = run(patch);
+  win.tick(13);
+  const result = win.send(14, 'tap', 'A');
+  expect(result.activity).toBeUndefined();
+  expect(result.currentNodeId).toBe('T');
+  expect(result.timedCue).toEqual({ text: '成功', assetId });
+  expect(win.r.getSnapshot().timedCue).toBe(result.timedCue);
+  expect(win.r.dispatch({ type: 'restart' }).timedCue).toBeUndefined();
+  const idle = run(patch);
+  idle.tick(13);
+  expect(idle.tick(17).timedCue).toBeUndefined();
 });

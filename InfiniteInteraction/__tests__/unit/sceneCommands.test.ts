@@ -1,7 +1,8 @@
+import {normalizeDocument} from '../../shared/normalize-interactions';
 import { describe, expect, it } from 'vitest';
 import { applyOperations } from '../../server/project-commands';
 import { blankDocument, type ProjectDocument } from '../../app/infinite/model';
-import { createInteractionTemplate } from '../../app/_features/node-timeline/interaction-templates';
+import { createInteractionTemplate } from '../fixtures/legacy-templates';
 import type { TimelineMediaClip } from '../../app/_types';
 function fixture():ProjectDocument {
   const doc=blankDocument('复制测试'), choices=createInteractionTemplate('choice',0,3);
@@ -10,7 +11,7 @@ function fixture():ProjectDocument {
   const audio:TimelineMediaClip={...video,id:'audio',type:'audio',sourceVideoClipId:'video',keyframes:[]};
   doc.graph.nodes=[{id:'source',type:'start',position:{x:0,y:0},selected:true,data:{type:'start',title:'开始',bodyText:'原文保留',timeline:{version:2,duration:3,zoom:4,playheadTime:2,bookmarks:[{id:'bookmark',time:1,label:'转折'}],tracks:[{id:'media',name:'媒体',type:'media',clips:[video,audio]},{id:'buttons',name:'互动',type:'interaction',clips:choices}]}}},{id:'end',type:'end',position:{x:400,y:0},data:{type:'end',title:'结局'}}];
   doc.graph.edges=[{id:'e1',source:'source',sourceHandle:`button:${choices[0].id}:click`,target:'end'},{id:'e2',source:'source',sourceHandle:`button:${choices[1].id}:click`,target:'source'},{id:'e3',source:'end',sourceHandle:'node:default',target:'source'},{id:'stale',source:'source',sourceHandle:'node:default',target:'deleted'}];
-  return doc;
+  return normalizeDocument(doc);
 }
 describe('场景资料与复制命令',()=>{
   it('copies all editable identities while retaining asset references and internal relationships',()=>{
@@ -24,16 +25,19 @@ describe('场景资料与复制命令',()=>{
     expect(newIds.every(id=>!oldIds.has(id))).toBe(true);expect(new Set(newIds).size).toBe(newIds.length);
     const [video,audio]=timeline.tracks[0].clips as TimelineMediaClip[];
     expect(video.assetId).toBe('asset');expect(audio.sourceVideoClipId).toBe(video.id);expect(video.linkGroupId).toBe(audio.linkGroupId);expect(video.linkGroupId).not.toBe('linked');
-    const [one,two]=timeline.tracks[1].clips;
+    const [one]=timeline.tracks[1].clips;
     expect(one.type==='button'&&one.relatedMediaClipId).toBe(video.id);
-    expect(one.type==='button'&&two.type==='button'&&one.choiceGroupId===two.choiceGroupId).toBe(true);
+    expect(one.type==='button'&&one.activity?.version===1&&one.activity.targets[0].options).toHaveLength(2);
     expect(result.graph.nodes[0]).toEqual(source);
   });
   it('rewrites copied outputs, keeps destinations and self loops, and does not duplicate inbound edges',()=>{
     const original=fixture(), result=applyOperations(original,[{type:'scene.copy',sourceId:'source',id:'copy',position:{x:60,y:60}}]);
     const copied=result.graph.edges.filter(e=>e.source==='copy'),buttons=result.graph.nodes[2].data.timeline!.tracks[1].clips;
-    expect(copied).toHaveLength(3);expect(copied[0]).toMatchObject({sourceHandle:`button:${buttons[0].id}:click`,target:'end'});
-    expect(copied[1]).toMatchObject({sourceHandle:`button:${buttons[1].id}:click`,target:'copy'});
+    const c=buttons[0];
+    if(c.type!=='button'||c.activity?.version!==1)throw Error('Missing choice');
+    const [first,second]=c.activity.targets[0].options!;
+    expect(copied).toHaveLength(3);expect(copied[0]).toMatchObject({sourceHandle:`activity:${c.id}:${first.id}`,target:'end'});
+    expect(copied[1]).toMatchObject({sourceHandle:`activity:${c.id}:${second.id}`,target:'copy'});
     expect(copied[2].target).toBe('deleted');expect(result.graph.edges.filter(e=>e.source==='end')).toHaveLength(1);
     expect(copied.every(e=>!original.graph.edges.some(old=>old.id===e.id))).toBe(true);
   });

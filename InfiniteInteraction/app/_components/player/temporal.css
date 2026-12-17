@@ -141,3 +141,54 @@
     font-size: 11px;
   }
 }
+
+.tp-layer .tp-zone {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+}
+.tp-layer .tp-zone:disabled {
+  pointer-events: none;
+  opacity: 1;
+}
+.tp-zone progress {
+  position: absolute;
+  left: 15%;
+  width: 70%;
+  bottom: 25%;
+  height: 6px;
+  pointer-events: none;
+}
+.tp-zone-message:not(:empty) {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 86%;
+  padding: 0.3em 0.6em;
+  color: white;
+  background: #11161bcf;
+  border-radius: 0.5em;
+  pointer-events: none;
+}
+.tp-zone .tp-meter {
+ position:absolute;
+ top:50%;
+ left:50%;
+ transform:translate(-50%,-50%);
+ width:min(80%,44px);
+ height:min(80%,44px);
+ color:white;
+ pointer-events:none;
+}

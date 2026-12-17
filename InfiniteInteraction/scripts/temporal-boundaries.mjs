@@ -91,5 +91,5 @@ replay(
   ],
   'YES',
 );
-writeFileSync(root + 'boundaries.json', JSON.stringify(results, null, 2));
+writeFileSync(process.env.II_V2_REGRESSION ? '../tasks/requirements/REQ-027-interactive-clips/evidence/v2/temporal.json' : root + 'boundaries.json', JSON.stringify(results, null, 2));
 console.log('Passed', results.length);

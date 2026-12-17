@@ -1,95 +1,95 @@
 # Spec 19 · MCP 创作能力接口增量
 
-实现入口为 `/api/mcp/v2`，当前 43 个工具。机器契约以 `InfiniteInteraction/shared/mcp-contracts-v2.ts` 和 `mcp-contracts.ts` 为准。本文记录已实现能力；本地自动化与真实播放器验收见 [完成对照](../../archive/document-review-2026-12-12/recovery.md#mcp19-completion-audit)。
+创作入口为 `/api/mcp/v2`。工具目录和账号能力见 [V2 API](15-external-agent-mcp-api-v2.md)，公共编辑、场景读取与模拟事件见 [MCP API](13-external-agent-mcp-api.md)。机器契约以 [V2 类型](../../InfiniteInteraction/shared/mcp-contracts-v2.ts) 和 [公共类型](../../InfiniteInteraction/shared/mcp-contracts.ts) 为准。各类互动共用 `activity.upsert`、同一套连线和结算流程。
 
 ## 读取
 
-- `mcp_list_achievements({projectId,expectedRevision?,limit?,cursor?})`：返回 projectId、revision、items、nextCursor；每项含完整 definition、referenceCount、uses。
-- `mcp_list_achievement_components` 使用相同参数，返回 id/name/width/height/achievementIds/referenceCount。
-- `mcp_get_achievement_component({projectId,componentId,expectedRevision?})`：完整 component、achievementIds、assetIds、uses。
-- 游标绑定用户、项目、工具及项目快照。跨工具游标拒绝；项目变化返回 SNAPSHOT_CHANGED，重新读取第一页。
-- `mcp_get_scene` 的 clips 返回成就片段全部布局字段；互动同时返回 style（保存值）、effectiveStyle、qte、achievementActions。
-- `mcp_get_account.capabilities.gameCreation` 返回支持的字段名称、成就/组件/图层上限、公式长度和模拟能力。
+先调用 `mcp_get_account`，核对 `capabilities.enabledTools`、`activities.primitives`、`activities.actions`、`advanced` 和 `gameCreation`。其中 `gameCreation.achievements` 给出成就、组件、图层及公式上限，`interaction` 给出状态、计时字段和计分事件，`simulation` 声明可验证的结果。缺少所需能力时保留原工程并报告缺口。
+
+- `mcp_list_achievements({projectId,expectedRevision?,limit?,cursor?})` 返回 `projectId,revision,items,nextCursor`，每项含完整 `definition`、`referenceCount` 和 `uses`。
+- `mcp_list_achievement_components` 使用相同参数，返回 `id,name,width,height,achievementIds,referenceCount`。`mcp_get_achievement_component({projectId,componentId,expectedRevision?})` 返回完整 `component`、`achievementIds`、`assetIds` 和 `uses`。
+- `uses` 中的时间线实例标明 `nodeId,clipId,trackId,startTime,duration,rect`，成就定义被组件引用时提供 `componentId`。游标绑定用户、项目、工具与项目快照。跨工具游标会被拒绝，`SNAPSHOT_CHANGED` 时从第一页重读。
+- `mcp_get_scene(view:"clips")` 分页返回互动的 `interactionId`、`trackId`、`label`、`authorAlias?`、完整 `activity`、`timeoutEffects?`、时间、外框、关联媒体和复核字段。成就片段返回 `componentId` 与时间、外框、旋转、透明度、启用及隐藏状态。
+- `mcp_get_scene(view:"summary")` 的 `outputs[]` 给出 `id,label,kind,clipId?,targetSceneId`。按 `id` 对照 `mcp_get_project(view:"edges")` 的 `outputId`。`activity` 声明结果，场景之间的连接单独保存。
 
 ## 编辑
 
-沿用 `mcp_create_edit_proposal({projectId,baseRevision,idempotencyKey,summary,operations})`，再调用 `mcp_apply_proposal({proposalId,expectedPayloadHash})`。读取原 revision 后修改；pending 可直接执行，确认策略归 Agent。
+读取当前修订后提交 `mcp_create_edit_proposal({projectId,baseRevision,idempotencyKey,summary,operations})`。检查预演差异后可直接对 `pending` 提案调用 `mcp_apply_proposal({proposalId,expectedPayloadHash})`。
 
 | 操作 | 参数 |
 |---|---|
-| achievement.upsert | definition：id/name/description/min/max/initial/target 完整对象 |
-| achievement.remove | id |
-| achievement-component.upsert | component：id/name/width/height/layers 完整对象，复用产品组件 Schema |
-| achievement-component.remove | id |
-| achievement-clip.insert | sceneId/clipId/componentId/startTime/duration/rect，可选 trackId/rotation/opacity/enabled/hidden |
-| achievement-clip.update | sceneId/clipId/patch；patch 可修改时间、rect、rotation、opacity、enabled、hidden |
-| achievement-clip.remove | sceneId/clipId |
-| track.create | 原字段；role 新增 achievement |
+| `achievement.upsert` | `definition` 传完整 `id,name,description,min,max,initial,target`，初始值与目标值在范围内 |
+| `achievement.remove` | `id` |
+| `achievement-component.upsert` | `component` 传完整 `id,name,width,height,layers`，文字层的 `tokens` 和进度层按 `achievementId` 绑定 |
+| `achievement-component.remove` | `id` |
+| `achievement-clip.insert` | `sceneId,clipId,componentId,startTime,duration,rect`，可选 `trackId,rotation,opacity,enabled,hidden` |
+| `achievement-clip.update` | `sceneId,clipId,patch`，可修改起点、时长、外框、旋转、透明度、启用与隐藏状态 |
+| `achievement-clip.remove` | `sceneId,clipId` |
+| `track.create` | `sceneId,trackId,name,role`，互动轨用 `"interaction"`，成就展示轨用 `"achievement"`，可选 `afterTrackId` |
 
-新建身份使用 `new:名称`。同提案内定义 ID、组件 ID、图层 ID、图层绑定 achievementId、文字 token 绑定、挂载 componentId、互动效果 achievementId 均返回稳定 idMap。时间为秒；片段 rect 为归一化坐标；图层坐标为组件画布像素。
+新建项目对象使用唯一的 `new:名称`。同提案内按依赖顺序引用定义、组件、图层、文字 token 绑定、挂载和计分项。保存 `result.idMap` 和 `result.revision`，后续用真实 ID 读取。时间以秒为单位，片段 `rect` 相对整幅画面归一化，图层坐标为组件画布像素。遇到 `TRACK_LOCKED` 时检查轨道锁。删除在用定义或组件返回 `ACHIEVEMENT_IN_USE`，按 `details.uses` 处理引用。
 
-`interaction.upsert` 的 choice 每个 option、其余模板的顶层可以配置：
+### 互动与出口
 
-- style：preset、shape、fillColor/textColor/borderColor、fillOpacity/borderOpacity、borderWidth、shadow、backgroundImageAssetId/backgroundImageFit。
-- style 文字：fontSize（8–120）、fontWeight（100–900）、textAlign（left/center/right）、lineHeight（0.8–3）、textWrap（nowrap/wrap）。
-- style QTE：cueFontSize/counterFontSize（8–80）、cueColor/counterColor、countdownColor/countdownTrackColor。
-- qte：prompt、showCountdown、showCueLabel；choice 不支持 qte。
-- achievementActions：success/timeout，每个事件为 `{achievementId,formula}[]`。choice 每个选项独立设置 success。
+`activity.upsert` 必填 `sceneId,interactionId,label,startTime,duration,activity`。可选 `trackId,rect,authorAlias,relatedMediaClipId,connections,timeoutEffects`。`interactionId` 是片段 ID。新增时可指定互动轨道，整体更新前须读回并合并完整 `activity`，包括未改动的目标、选项、样式、轨迹、计分及出口。顶层 `authorAlias` 是作者在编辑器中看到的名称，长度 1–80，传 `null` 清除。选项或计时目标也可设置自己的 `authorAlias`，玩家看到的文案用 `label`。
 
-style 逐字段合并；字段 null 删除该覆盖，style:null 清除整组覆盖。省略 style 保留原值。事件省略保留，空数组清空。背景只接受本项目 ready 图片 ID，地址由服务端解析；backgroundImageSrc 不可写。
+1. 每个活动设置项目内唯一的 `record`。目标、选项、出口等局部 ID 直接写稳定名称，由字母、数字、下划线或连字符组成，长度 1–100。保留原 ID 才能继续匹配条件和连接。
+2. `activity.exits[]` 按声明顺序取首个命中条件，最后一项无条件兜底。例如，目标 `route` 的选项 `letter` 打开信封，条件用 `when:{field:"route",equals:"letter"}`，对应出口可命名为 `read`。若后续内容仍在当前场景，可用 `resume:true` 续播。
+3. 每个跳转出口用顶层 `connections:[{exitId:"read",targetSceneId:"scene-letter-end"}]` 指定目标。一次最多 35 项，不能重复或连接续播出口。省略已有出口的连接保留原边，`targetSceneId:null` 断开，移除出口同步清理该边。只调整去向用 `exit.set`，传 `sourceSceneId`、`exit:{kind:"activity",interactionId,exitId}` 和 `targetSceneId`。场景默认出口使用 `exit:{kind:"default"}`。
+4. `interaction.remove` 按 `sceneId,interactionId` 删除整个片段及出口边。更换素材后先检查首尾可点帧与移动轨迹，修正窗口及热点，再用 `interaction.review` 提交 `sceneId,interactionId,expectedReviewFingerprint,note`。指纹从当前 `clips` 读取，`note` 写 1–500 字复核依据。
 
-更新按 optionId 保留原样式、效果、关键帧和其他配置。锁定轨道返回 TRACK_LOCKED。定义/组件仍被引用时返回 ACHIEVEMENT_IN_USE，details.uses 包含 nodeId/clipId/componentId 和可读标签。
+### 视觉与命中
+
+- 目标及选项用 `style`，提交按钮用 `activity.submitStyle`。状态为 `normal,hover,pressed,done,disabled,focus`。每个状态可配置 `fill,stroke,color`（`#RRGGBB`）、`opacity,borderOpacity`（0–1）、`strokeWidth`（0–12）、`fontSize`（10–96）、`radius`（0–100）、`showLabel`、`fontWeight,textAlign,lineHeight,textWrap`。提示、计数和倒计时可用 `cueFontSize,counterFontSize,cueColor,counterColor,countdownColor,countdownTrackColor`。背景图通过目标或选项的 `backgroundImageAssetId` 引用项目图片。详见 [外观字段](../../InfiniteInteraction/shared/interaction-appearance.ts)。
+- `rect:{x,y,width,height}` 以画面左上角为原点，取值 0–1，宽高为正且不能越界。`hit.type` 支持 `rect,ellipse,polygon`。多边形 `points` 相对对象外框归一化，3–64 个顶点，不能自交或退化。模拟输入的坐标相对整幅画面。
+- 只改一个原生目标时用 `activity.target.patch`，标明 `sceneId,interactionId,targetId`。可按目标种类修改 `name,feedback,rect,hit,style,label,detail,requiredCount,errorHint,hint,disabled`。补丁省略的字段保持不变，样式按状态逐字段合并，`style:null` 清除整组样式覆盖，`hit:null` 恢复默认轮廓。编辑某个选项或改变计分时用完整 `activity.upsert`。
+
+## 计分
+
+每个效果数组由 `{achievementId,formula}` 组成。同一数组里每个指标只允许一条公式。公式最多 256 字符，可用当前值 `X`、数字、括号和四则运算，如 `X+1`。
+
+| 生效时机 | 写入位置 |
+| --- | --- |
+| 活动成功提交 | `activity.effects` |
+| 停帧选择最终提交的选项 | `activity.targets[].options[].effects` |
+| 原生计时片段成功时已命中的目标 | `activity.targets[].effects` |
+| 原生计时片段超时 | `activity.upsert` 操作顶层 `timeoutEffects`，传 `[]` 可清空 |
+
+成功时先计算片段效果，再按目标声明顺序计算选项或目标效果。不同数组若修改同一指标，后面的公式接收前面算出的值。每次计算限制在定义的 `min` 和 `max` 内，保留至多 4 位小数。超时只结算超时效果。若要限制本局首次成功才计分，设置稳定的 `activity.milestone`。取消、练习和仅回看不重复结算。任一公式失败时整次结算回滚，查看 `diagnostics`。详见 [结算实现](../../InfiniteInteraction/shared/achievementRuntime.mjs)。
 
 ## 模拟
 
-`mcp_simulate_playthrough` 新增可选 `expectedAchievements:[{achievementId,value?,achieved?}]`；每项至少指定一个预期。
+`mcp_simulate_playthrough({projectId,expectedRevision,startSceneId?,steps,expectedEndSceneId?,expectedAchievements?})` 接受 1–100 步。先 `advance` 到窗口起点，按 [事件参数](13-external-agent-mcp-api.md#92-mcp_simulate_playthrough) 发送动作。在步骤的 `expect` 检查 `exit`、`rejected`、`submissions` 等字段。`expectedAchievements` 每项带真实 `achievementId`，并至少指定 `value` 或 `achieved` 之一。
 
-结果包含 initialAchievements、trace[].achievements.before/after/changes、final.achievements。状态含 values、achieved、diagnostics。到达目标结局但断言失败仍为 passed:false，issues 包含 ACHIEVEMENT_ASSERTION_FAILED；结算错误返回 ACHIEVEMENT_SETTLEMENT_FAILED，不掩盖原出口推进。
-
-模拟不能证明文字可读、真实点击次数或覆盖层无遮挡；必须打开 mcp_get_preview 的合成播放器。mcp_inspect_asset 只包含素材画面。
+- 对照 `initialAchievements`、`trace[].achievements.before/after/changes` 和 `final.achievements`。发生数值或达成状态变化时才有 `changes`，未达成按 `false` 处理。达到目标后即使分数下降也保留 `achieved:true`。
+- `trace[].activity` 给出动作反馈与局部出口。动作、成就断言失败分别报 `ACTIVITY_ASSERTION_FAILED`、`ACHIEVEMENT_ASSERTION_FAILED`。结算异常报 `ACHIEVEMENT_SETTLEMENT_FAILED`。即使已到预期结局，出现错误仍返回 `passed:false`。
+- `coverage.testedOutputs` 和 `untestedOutputs` 是字符串数组，每项为 `JSON.stringify([sourceSceneId,outputId])`，例如 `["gate","activity:switch:timeout"]`。用 `JSON.parse` 读取二元组。`outputId` 取自 `summary.outputs[].id`，可能为 `node:default` 或 `activity:<clipId>:<exitId>`。到达同一目标的不同出口分别统计，仅实际跳转计入，续播和结局停留不计入。对同一修订多次运行的 `testedOutputs` 取并集。
+- 模拟不验证界面遮挡、触控手感、组件代码或音画。`mcp_inspect_asset` 只有素材画面。打开 `mcp_get_preview` 检查合成播放器的互动、提示和成就展示。
 
 ## Skill 接入
 
-1. 读取账号 gameCreation 能力和项目 revision。
-2. 读取完整定义/组件及场景 clips；不要用摘要替代完整对象更新。
-3. 用一个提案装配成就、组件、挂载与互动；保存 idMap 与回执。
-4. 用 returned ID 重新读取，检查保存值与有效样式；不要把省略字段当作清空。
-5. 对成功/超时/选择分别模拟，并传入数值与达成断言。
-6. 使用实际预览验证视频、互动与 HUD；通过发布预检后冻结版本或导出。
-7. revision 冲突重新读取并重编提案；响应丢失重放同一幂等请求。禁止通过更换幂等键盲目重复生成。
+先查能力和项目修订，再读取完整片段及引用。按依赖顺序装配定义、展示组件、挂载与互动。执行后以回执中的 ID 和修订读回，核对各项效果与实际连线。分别模拟每个选项、计时成功和无操作超时，并单独记录播放器试玩结果。修订冲突时重读并重编提案，响应丢失时按同一幂等请求重放，避免重复执行。
 
 ## 可执行示例与验收
 
-[四场景装配操作](../../InfiniteInteraction/examples/mcp19-beacon.operations.json)与[本地执行脚本](../../InfiniteInteraction/scripts/mcp19-demo.ts)提供完整双结局样例。`rapid_click.clickCount` 可省略：创建默认为 2，更新保留原值；显式配置范围 2–20。
+[车站双选](13-external-agent-mcp-api.md#123-编辑与返工示例) 展示一个选择片段与两条边。[四场景信标](../../InfiniteInteraction/examples/mcp19-beacon.operations.json) 与 [演示脚本](../../InfiniteInteraction/scripts/mcp19-demo.ts) 展示连点成功和超时计分。[闸门救援](../../skills/ii-mcp-ops/references/example.md) 提供五场景双结局、成就、展示组件、计时目标、回执 ID 替换和三条路径模拟。
 
-保存的 style 仅包含显式覆盖，effectiveStyle 才填入默认值。改变 preset 会对未覆盖的样式字段使用该 preset 默认值；已有明确配置保持不变。
-
-[验收记录](../../archive/document-review-2026-12-12/recovery.md#mcp19-2026-11-05)分开记录自动化与真实播放器结果。
-
-使用位置 `uses` 对时间线实例提供 `trackId`、`startTime`、`duration`、`rect`，同时保留 `nodeId`、`clipId`；成就定义被组件引用时提供 `componentId`。
-
-若缩短互动会使已有关键帧超出新时长，返回 `UNSUPPORTED_EDIT`，避免静默移动关键帧。删除选择选项同步移除对应出口边。
-
-## 2026-11-08 回归修正
-
-`coverage.testedOutputs` 和 `untestedOutputs` 保持 `string[]`，每个字符串现在是 `JSON.stringify([sourceSceneId, outputId])`，例如 `["qte","button:team-qte:timeout"]`。调用方用 `JSON.parse` 读取二元组；不能再按源/目标场景拼接或拆分。`outputId` 为 `node:default`、`button:<clipId>:click` 或 `button:<clipId>:timeout`。同目标的选择、成功、超时与默认出口分别统计；仅实际运行时跳转计入，纯时间推进和结局停留不计入。自动超时按实际 timeout 出口统计。多路径可对这些字符串取并集。
-
-`trace[].achievements.changes` 比较规范化后的前后状态：缺省 achieved 等价 false，只有数值或达成状态实际改变才返回。未变化指标和结局纯推进返回空变化；已达成后数值下降仍保留 achieved:true。
-
-缺省主文案为 12px、700、center、nowrap；普通按钮行高 4/3（默认 16px），QTE 行高 1.25（默认 15px）。提示缺省 10px、700、15px 行高；计数缺省 10px、600、1 倍行高，未单独设置时继承提示字号与颜色。显式行高是字号倍数。字段 null 或整组 style:null 清除覆盖并恢复相应默认值。读取与编辑预览、试玩/发布共用的样式解析保持一致。
-
-补充协议与 computed style 证据见 [回归报告](../../archive/document-review-2026-12-12/recovery.md#mcp19-regression-2026-11-08)。
+历史记录供追溯当时版本的验收范围，详见 [完成对照](../../archive/document-review-2026-12-12/recovery.md#mcp19-completion-audit)、[验收记录](../../archive/document-review-2026-12-12/recovery.md#mcp19-2026-11-05) 和 [回归报告](../../archive/document-review-2026-12-12/recovery.md#mcp19-regression-2026-11-08)。
 
 ## 停帧互动增量 v1
 
-通过 capabilities.activities 发现预设与动作。片段保留在 NodeTimeline v2 的 interaction 轨，用 button.activity.version 区分。时间单位为秒，编辑步长 0.01 秒。每片段 1–32 个目标，每个选择控件 1–32 个选项，最多 12 个出口，单行文字最多 120 个 Unicode 码点。进入时截停，按访问、尝试和事件 ID 去重，提交按声明顺序取首个命中出口，末项无条件兜底。停帧局部结果不存入工程。见[操作指南](../../skills/ii-mcp-ops/references/mcp-workflow.md#停帧互动-v1)与[可执行样例](../../InfiniteInteraction/__tests__/integration/activity.test.ts)。
+`activities.primitives.version:2` 描述可用目标和外观，停帧数据使用 `activity.version:1`。直接设置 `targets`、`record`、`exits` 与 `completion`，省略 `preset`。每段支持 1–32 个目标，每个选择控件 1–32 项，含 `cancel` 和 `escape` 在内最多 35 个出口，单行文本上限 120。时间步长 0.01 秒。目标必填 `id,kind,name,feedback,rect`，选择采用 `kind:"select"`，`layout:"objects"` 时每项配置独立 `rect`。可用种类和动作以 `primitives.targets` 和 `activities.actions` 为准。
 
-放置目标可为每个计数选项设置状态图 `assetId`，并以 `transition.assetId` 绑定同项目视频。放置成功后只在图层区域静音播放对应短片，结束或出错显示该次状态图。撤销不重播，回显只使用状态图。缺少动作或预设时，创作端应先报告能力缺口，保留原工程，见[能力检查](../../InfiniteInteraction/shared/activity-client.ts)。
+单段可选 `completion:"auto"` 或 `"submit"`。不同轨道的停帧片段在共同区间起点暂停并一起提交。各段分配独立 `trackId` 与 `record`，跳转统一指向同一目标，其余出口续播。模拟时逐段发送 `activity`，例如 `action:"set",targetId:"route",value:"letter"`。需要确认时对任一成员发送一次 `submit`，检查每项结果。只在边界相接的片段依次播放。详见 [操作指南](../../skills/ii-mcp-ops/references/mcp-workflow.md#停帧互动-v1) 和 [集成测试](../../InfiniteInteraction/__tests__/integration/activity.test.ts)。
+
+放置目标可为每个计数选项设置状态图 `assetId`，并以 `transition.assetId` 绑定同项目视频。放置成功后只在图层区域静音播放对应短片，结束或出错显示该次状态图。撤销不重播，回显只使用状态图。缺少动作、形状或外观能力时，创作端应先报告能力缺口，保留原工程，见[能力检查](../../InfiniteInteraction/shared/activity-client.ts)。
 
 ## 互动组件、媒体时钟和本机检查点
 
-先用 mcp_get_account 读取 capabilities.advanced 中的 temporal、components 和 checkpoints，核对模式、SDK 主版本、动作及限制。服务未声明所需能力时保留原工程。旧的 activities 仅说明第一版预设。
+按 `capabilities.advanced` 的 `temporal`、`components` 和 `checkpoints` 分别核对支持的模式、动作、SDK 主版本和限制。
 
-- mcp_put_interaction_package 校验并登记项目内不可变源包。mcp_list_interaction_packages 分页查清单，mcp_get_interaction_package 按摘要取回源包。同键同版本异内容须另建版本。包限制为 64 文件、清单与文件正文 UTF-8 共 5 MiB，HTTP 请求还受传输上限约束。大包通过工作台导入。
-- 在提案中用 activity.upsert 设置 version 2、kind、mode、命名出口和连接。component.patch 修改单实例配置。预演并应用后按 idMap 和新修订回读。原生模式的子窗使用片段相对秒，模拟推进使用场景秒。不要用系统时间决定结算。
-- checkpoints.set 配置作者策略，mcp_get_checkpoint_policy 只读策略。mcp_simulate_playthrough 的 temporal、component、save、restore 步骤仅在模拟会话生效。组件步骤提交摘要、序号和声明结果，服务端不执行作者源码。模拟不能访问本机玩家档，也不能证明点击位置、手势、音画或真实持久化。
+- 原生计时使用 `activity.version:2,kind:"native"`。`mode:"playing"` 随视频播放，`mode:"paused"` 停帧计时。目标使用 `kind:"inspect"`，`action:"tap"` 可配 `clickCount`（1–20）、`key:"KeyK"`、`keyLabel:"K"`、`hint`、`showCueLabel` 和 `showCountdown`。`action:"hold"` 指定正数 `holdSec`，触发方式 `threshold` 或 `release`，后者需更大的 `releaseBeforeSec`。完成条件为 `{any:true}`、`{allOf:[…]}`、`{count:n}` 或 `{sequence:[…]}`。成功出口为 `exits`，另设必填 `timeout`，需要时增加 `escape`。
+- `window:[start,end]` 和 `frames:[{time,rect}]` 使用片段相对秒，窗口含起点、不含终点。每个目标最多 64 个轨迹点。模拟 `temporal` 的 `time` 用场景秒。点击发送 `action:"tap"` 配目标和坐标，按键发送 `action:"tap",targetId:"switch",key:"KeyK"`，连点逐次发送独立事件。无操作用 `action:"tick"` 到截止点。核对 `advanced.temporal.shapes,states,maxPoints` 及起止位置。
+- `mcp_put_interaction_package({projectId,package})` 登记不可变源包。`mcp_list_interaction_packages({projectId,offset?,limit?})` 分页查询，`mcp_get_interaction_package({projectId,digest})` 取回源包。同键同版本异内容须另建版本。包限制为 64 文件，清单与文件正文 UTF-8 共 5 MiB，HTTP 请求还受传输上限约束。大包通过工作台导入。
+- 隔离组件使用 `activity.version:2,kind:"component"`，填入 `mode,manifest,digest,params,resources,inputs,record,exits`。播放中组件还需 `timeout`。用 `component.patch` 调整单实例的参数、资源或外框。模拟 `component` 传 `digest,seq,outputs`，只验证宿主分流，服务端不执行组件源码。
+- `checkpoints.set` 配置作者策略，`mcp_get_checkpoint_policy` 只读策略。`save` 和 `restore` 仅在本次模拟内生效，不能读取玩家本机存档或证明真实持久化。

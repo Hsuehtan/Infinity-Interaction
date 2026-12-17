@@ -1,4 +1,8 @@
 'use client';
+import { LockKeyhole, RefreshCw } from 'lucide-react';
+import ProjectCover from './ProjectCover';
+import type { CloudProject } from './model';
+import './review-pages.css';
 import { Notice } from '@/app/_components/ui/surface';
 import { Toolbar, PageHeader, Card, StatusBadge } from '@/app/_components/ui/surface';
 import { useConfirmation } from '@/app/_components/ui/confirmation';
@@ -8,7 +12,7 @@ import {ApiError,api} from './client';
 import {buildRequestSchema,freezeVersionSchema,type FreezeVersion,type PublishCheck,type VersionSummary} from '../../shared/publishing';
 import type {ProjectIssue} from '../../shared/validate-project';
 const statusLabels={pending:'私有快照 · 尚未发布',building:'正在构建',ready:'已发布',failed:'构建失败'};
-export default function PublishPage({projectId,ownerId,revision,unsaved,onLocate}:{projectId:string;ownerId:string;revision:number;unsaved:boolean;onLocate(issue:ProjectIssue):void}){
+export default function PublishPage({project,projectId,ownerId,revision,unsaved,onLocate}:{project?:CloudProject;projectId:string;ownerId:string;revision:number;unsaved:boolean;onLocate(issue:ProjectIssue):void}){
   const {confirm,confirmation}=useConfirmation(`${ownerId}:${projectId}`);
   const confirming=useRef(false);
   const [check,setCheck]=useState<PublishCheck|null>(null),[versions,setVersions]=useState<VersionSummary[]>([]);
@@ -38,6 +42,7 @@ export default function PublishPage({projectId,ownerId,revision,unsaved,onLocate
       const version=await api<VersionSummary>(`/api/projects/${projectId}/versions`,{method:'POST',body:JSON.stringify(request)});
       try{sessionStorage.removeItem(key);}catch{/* A retained exact retry is harmless. */}
       if(!mounted.current)return;
+      setVersions(items=>[version,...items.filter(item=>item.id!==version.id)]);
       setPending(null);setNotice(`版本 ${version.number} 已固定于 r${version.sourceRevision}。构建完成前不会公开。`);
       try{await refresh();}catch{setError('快照已保存，但列表刷新失败。请刷新检查，不要重复创建。');}
     }catch(e){
@@ -58,7 +63,7 @@ export default function PublishPage({projectId,ownerId,revision,unsaved,onLocate
     try{const stored=sessionStorage.getItem(buildKey);request=stored?buildRequestSchema.parse(JSON.parse(stored)):null;}catch{setError('上次发布操作记录无法读取，请保留本页并检查浏览器存储。');return;}
     if(!request){
       confirming.current=true;
-      const accepted=await confirm({title:`发布版本 ${version.number}（r${version.sourceRevision}）？`,description:'构建成功后，任何持有链接的人都可观看此版本及其引用媒体，无需登录。场景原文、设定和其他素材不会公开。',confirmLabel:'确认发布'});
+      const accepted=await confirm({title:`发布版本 ${version.number}（r${version.sourceRevision}）？`,description:(project?project.title+' · ':'')+'构建成功后，任何持有链接的人都可观看此版本及其引用媒体，无需登录。场景原文、设定和其他素材不会公开。',confirmLabel:'确认发布'});
       confirming.current=false;
       if(!accepted||!mounted.current||lock.current)return;
       request={commandId:crypto.randomUUID(),baseGeneration:version.buildGeneration??0,shareScope:'unlisted' as const};
@@ -75,14 +80,61 @@ export default function PublishPage({projectId,ownerId,revision,unsaved,onLocate
     }finally{lock.current=false;if(mounted.current)setBusy(false);}
   };
   const stale=check?.revision!==revision;
-  return <section className="page-content"><PageHeader><div><h1>发布</h1><p>先检查作品，再固定当前草稿版本。固定后继续编辑不会改变该版本。</p></div></PageHeader>
-    <p>快照默认私有。选择“发布此版本”并确认分享范围后开始构建；只有构建成功的版本才可通过链接观看。</p>
-    {error&&<Notice tone="danger" role="alert" className="error-text">{error}</Notice>}{notice&&<p role="status">{notice}</p>}
-    {pending&&<p role="status">上次固定 r{pending.sourceRevision} 的结果待确认。重试使用同一操作标识。</p>}
-    {unsaved&&<Notice tone="danger" role="alert">请先完成作品修改的云端保存。</Notice>}
-    <Toolbar as="div" className="model-actions"><Button disabled={busy} onClick={()=>void reload()}>{busy?'正在处理…':'重新检查'}</Button><Button variant="primary" className="primary" disabled={busy||(!pending&&(unsaved||stale||!check?.canPublish))} onClick={()=>void freeze()}>{pending?'重试固定版本':`固定当前版本 r${revision}`}</Button></Toolbar>
-    <h2>作品检查</h2>{!check?<p>正在检查作品与引用媒体…</p>:<><p>已检查 r{check.revision} · 引用 {check.assetCount} 个素材{stale?' · 草稿已变化，请重新检查':''}</p>{check.canPublish&&!stale&&!unsaved&&<p role="status">没有阻塞问题，可以固定此版本。</p>}<div className="validation-list">{check.issues.map((issue,index)=><article className={`validation-item ${issue.severity}`} key={`${issue.code}-${index}`}><span>{issue.severity==='error'?'需要修复':'提醒'}</span><p>{issue.message}</p>{issue.nodeId&&<Button onClick={()=>onLocate(issue)}>定位问题</Button>}</article>)}</div></>}
-    <h2>固定版本</h2>{!versions.length?<p className="muted">尚无固定版本。</p>:<div className="model-connection-list">{versions.map(version=><Card as="article" key={version.id}><h3>版本 {version.number} · r{version.sourceRevision}</h3><p><StatusBadge tone={version.status==='ready'?'success':version.status==='failed'?'danger':version.status==='building'?'accent':'neutral'}>{statusLabels[version.status]}</StatusBadge></p><p className="muted">{new Date(version.createdAt).toLocaleString()}</p>{version.error&&<Notice tone="danger" role="alert">{version.error}</Notice>}{(version.status==='pending'||version.status==='failed')&&<Button disabled={busy} onClick={()=>void build(version)}>{version.status==='failed'?'重试发布此版本':'发布此版本'}</Button>}{version.url&&<a href={version.url} target="_blank" rel="noreferrer">打开作品</a>}{version.status==='ready'&&<a className="ml-3" href={'/api/projects/'+projectId+'/versions/'+version.id+'/offline'} download>下载离线播放包</a>}</Card>)}</div>}
+  const existing = versions.filter(v=>v.sourceRevision===revision).sort((a,b)=>b.number-a.number)[0];
+  const allowed = !unsaved && !stale && !!check?.canPublish;
+  const errors = check?.issues.filter(issue=>issue.severity==='error').length ?? 0;
+  const label = unsaved ? '等待保存' : !check ? error?'检查未完成':'正在检查' : stale ? '检查已过期' :
+    allowed ? '检查通过' : errors ? `${errors} 项需要修复` : '暂不可发布';
+  return <section className="page-content review-page publish-review">
+    <PageHeader><h1>发布</h1><Button disabled={busy} onClick={()=>void reload()}><RefreshCw size={16}/>{busy?'正在处理…':'重新检查'}</Button></PageHeader>
+    <Card className="publish-source">
+      {project&&<ProjectCover project={project}/>}
+      <div><h2>{project?.title||'当前项目'}</h2>
+        <div>当前草稿 r{revision} <span><LockKeyhole size={15}/>固定后仅自己可见</span></div>
+      </div>
+    </Card>
+    {error&&<Notice tone="danger">{error}</Notice>}
+    {notice&&<Notice tone="success">{notice}</Notice>}
+    {pending&&<Notice tone="warning">上次固定 r{pending.sourceRevision} 的结果待确认。重试使用同一操作标识。</Notice>}
+    {unsaved&&<Notice tone="warning">请先完成作品修改的云端保存。</Notice>}
+    <Card className="publication-check" data-ready={allowed}>
+      <div>
+        <StatusBadge tone={allowed?'success':errors?'danger':'warning'}>{label}</StatusBadge>
+        {check&&<span>已检查 r{check.revision} · 引用 {check.assetCount} 个素材{stale?' · 草稿已变化，请重新检查':''}</span>}
+      </div>
+      {check && check.issues.length>0&&<div className="review-issues">{check.issues.map((issue,index)=>
+        <article key={issue.code+index}><StatusBadge tone={issue.severity==='error'?'danger':'warning'}>{issue.severity==='error'?'需要修复':'提醒'}</StatusBadge>
+          <span>{issue.message}</span>{issue.nodeId&&<Button size="sm" onClick={()=>onLocate(issue)}>定位问题</Button>}
+        </article>)}</div>}
+      <Toolbar>
+        <span>{existing ? `当前草稿已固定为版本 ${existing.number}` : '固定版本后可确认分享范围并发布。'}</span>
+        {existing&&!pending&&<Button variant="primary" onClick={()=>{
+          const row=document.getElementById('snapshot-'+existing.id);
+          row?.focus();
+          row?.scrollIntoView?.({block:'nearest'});
+        }}>查看已有版本</Button>}
+        <Button variant={existing&&!pending?'secondary':'primary'} disabled={busy||(!pending&&!allowed)} onClick={()=>void freeze()}>
+          {pending?'重试固定版本':existing?'另存为新版本':`固定当前版本 r${revision}`}
+        </Button>
+      </Toolbar>
+    </Card>
+    <h2>历史版本</h2>
+    {!versions.length?<p className="muted">{check?'尚无固定版本。':'正在读取版本记录…'}</p>:<div className="version-table">
+      <div aria-hidden className="version-labels"><span>版本</span><span>草稿</span><span>状态与可见范围</span><span>固定时间</span><span>操作</span></div>
+      {versions.map(version=><article key={version.id} tabIndex={-1} id={'snapshot-'+version.id}>
+        <strong>版本 {version.number}</strong><span>r{version.sourceRevision}</span>
+        <StatusBadge tone={version.status==='ready'?'success':version.status==='failed'?'danger':version.status==='building'?'accent':'neutral'}>
+          {version.status==='ready'?'已发布 · 持链接可看':statusLabels[version.status]}
+        </StatusBadge>
+        <time dateTime={version.createdAt}>{new Date(version.createdAt).toLocaleString('zh-CN',{dateStyle:'medium',timeStyle:'short'})}</time>
+        <Toolbar>
+          {(version.status==='pending'||version.status==='failed')&&<Button size="sm" disabled={busy} onClick={()=>void build(version)}>{version.status==='failed'?'重试发布此版本':'发布此版本'}</Button>}
+          {version.url&&<a href={version.url} target="_blank" rel="noreferrer">打开作品</a>}
+          {version.status==='ready'&&<a href={'/api/projects/'+projectId+'/versions/'+version.id+'/offline'} download>下载离线播放包</a>}
+        </Toolbar>
+        {version.error&&<Notice tone="danger">{version.error}</Notice>}
+      </article>)}
+    </div>}
     {confirmation}
   </section>;
 }

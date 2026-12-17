@@ -1,5 +1,6 @@
+import { interactionGroups } from './parallel.mjs';
 import { z } from 'zod';
-import type { OpenFMVGraph } from '../app/_types';
+import type { OpenFMVGraph, AppNode, TimelineInteractionClip } from '../app/_types';
 
 const mode = z.enum(['auto', 'manual', 'off']);
 const id = z.string().min(1).max(100);
@@ -16,7 +17,9 @@ export const checkpointPolicySchema = z
       .max(1000)
       .optional(),
     clips: z
-      .array(z.object({ nodeId: id, clipId: id, before: mode, after: mode, sensitive: z.boolean() }).strict())
+      .array(
+        z.object({ nodeId: id, clipId: id, before: mode, after: mode, sensitive: z.boolean() }).strict(),
+      )
       .max(10000)
       .optional(),
   })
@@ -45,7 +48,9 @@ export function retainCheckpoints(policy: CheckpointPolicy, graph: OpenFMVGraph)
     graph.nodes.map((n) => [
       n.id,
       new Set(
-        n.data.timeline?.tracks.flatMap((t) => t.clips.filter((c) => c.type === 'button').map((c) => c.id)),
+        n.data.timeline?.tracks.flatMap((t) =>
+          t.clips.filter((c) => c.type === 'button').map((c) => c.id),
+        ),
       ),
     ]),
   );
@@ -57,7 +62,31 @@ export function retainCheckpoints(policy: CheckpointPolicy, graph: OpenFMVGraph)
 }
 export function validCheckpoints(policy: CheckpointPolicy, graph: OpenFMVGraph) {
   const checked = retainCheckpoints(policy, graph);
-  return checked.scenes?.length === policy.scenes?.length && checked.clips?.length === policy.clips?.length;
+  return (
+    checked.scenes?.length === policy.scenes?.length && checked.clips?.length === policy.clips?.length
+  );
+}
+
+// A shared pause produces one checkpoint. Keep the chosen override as origin so
+// track reordering cannot flip a manual slot into an automatic save.
+export function windowPolicy(
+  policy: CheckpointPolicy,
+  node: AppNode,
+  clip: TimelineInteractionClip,
+  phase: 'before' | 'after',
+) {
+  const group = interactionGroups(node.data.timeline).find((g) => g.clips.some((c) => c.id === clip.id));
+  const peers = group?.clips ?? [clip];
+  const rules =
+    policy.clips?.filter((r) => r.nodeId === node.id && peers.some((c) => c.id === r.clipId)) ?? [];
+  const selected =
+    rules.find((r) => r[phase] === 'manual') ?? rules.find((r) => r[phase] === 'auto') ?? rules[0];
+  return {
+    mode: selected?.[phase] ?? policy[phase],
+    origin: { nodeId: node.id, clipId: selected?.clipId ?? clip.id },
+    start: group?.start ?? clip.startTime,
+    sensitive: rules.some((r) => r.sensitive),
+  };
 }
 
 // A redacted field must never silently change the next choice when a player reviews their answer.
@@ -73,15 +102,39 @@ export function checkpointIssues(graph: OpenFMVGraph, policy?: CheckpointPolicy)
   for (const node of graph.nodes)
     for (const t of node.data.timeline?.tracks ?? [])
       for (const c of t.clips) {
-        if (t.hidden || c.type !== 'button' || !c.enabled || c.hidden || c.activity?.version !== 1) continue;
+        if (
+          t.hidden ||
+          c.type !== 'button' ||
+          c.enabled === false ||
+          c.hidden ||
+          c.activity?.version !== 1
+        )
+          continue;
         const a = c.activity;
         const rule = policy.clips?.find((r) => r.nodeId === node.id && r.clipId === c.id);
-        const unsafe = a.targets.filter((t) => rule?.sensitive || t.kind === 'mark' || t.kind === 'text');
-        if (!unsafe.some((t) => [...a.targets, ...a.exits].some((r) => r.when?.field === t.id))) continue;
-        const fallback = (rule?.before ?? policy.before) !== 'off' && !rule?.sensitive;
+        const unsafe = a.targets.filter(
+          (t) => rule?.sensitive || t.kind === 'mark' || t.kind === 'text',
+        );
+        if (!unsafe.some((t) => [...a.targets, ...a.exits].some((r) => r.when?.field === t.id)))
+          continue;
+        const shared = windowPolicy(policy, node, c, 'before');
+        const fallback = shared.mode !== 'off' && !shared.sensitive;
+        const sensitiveAtEntry = node.data.timeline?.tracks.some(
+          (track) =>
+            !track.hidden &&
+            track.type === 'interaction' &&
+            track.clips.some(
+              (clip) =>
+                clip.type === 'button' &&
+                clip.enabled !== false &&
+                !clip.hidden &&
+                clip.startTime === 0 &&
+                policy.clips?.some((r) => r.nodeId === node.id && r.clipId === clip.id && r.sensitive),
+            ),
+        );
         const entry =
           (policy.scenes?.find((s) => s.nodeId === node.id)?.entry ?? policy.entry) !== 'off' &&
-          (!rule?.sensitive || c.startTime > 0);
+          !sensitiveAtEntry;
         issues.push({
           nodeId: node.id,
           clipId: c.id,

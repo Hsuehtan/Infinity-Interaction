@@ -1,0 +1,4 @@
+interface:
+  display_name: "教学视觉与分镜"
+  short_description: "将知识关系、受控变量和证据揭示顺序画成可生产的教学视频分镜"
+  default_prompt: "使用 $ii-edu-visual-direction 把这段教学脚本做成分镜，核定图示、字幕和互动区域，再交给适合的制作路线。"

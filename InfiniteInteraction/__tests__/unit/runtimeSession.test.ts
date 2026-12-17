@@ -1,3 +1,4 @@
+import {normalizeInteractions} from '../../shared/normalize-interactions';
 import { create } from 'zustand';
 import { describe, expect, it } from 'vitest';
 
@@ -54,12 +55,13 @@ describe('RuntimeSession', () => {
     mutableGraph.nodes[0].data = { type: 'start', label: 'Mutated after preview start' };
     store.getState().dispatch({ type: 'restart' });
 
-    expect(store.getState().snapshot?.currentNode?.data).toEqual(timelineNode.data);
+    expect(store.getState().snapshot?.currentNode?.data).toEqual(normalizeInteractions(graph).nodes[0].data);
   });
 
   it('does not publish snapshot updates for redundant timeline time events', () => {
     const store = createTestStore();
-    store.getState().start(graph, { entryNodeId: 'start-node' });
+    const delayed=structuredClone(graph); delayed.nodes[0].data.timeline!.tracks[0].clips[0].startTime=1;
+    store.getState().start(delayed, { entryNodeId: 'start-node' });
     const firstSnapshot = store.getState().snapshot;
 
     const redundantSnapshot = store.getState().dispatch({ type: 'timeline.time.update', time: 0.01 });
@@ -74,7 +76,7 @@ describe('RuntimeSession', () => {
     store.getState().start(graph, { entryNodeId: 'start-node' });
     const firstSnapshot = store.getState().snapshot;
 
-    const nextSnapshot = store.getState().dispatch({ type: 'timeline.clip.triggered', clipId: 'button-1' });
+    const nextSnapshot = store.getState().dispatch({ type:'activity.action', action:'open',attempt:1,visit:1,eventId:'inactive',nodeId:'start-node',clipId: 'button-1' });
 
     expect(nextSnapshot).toBe(firstSnapshot);
     expect(store.getState().snapshot).toBe(firstSnapshot);

@@ -1,3 +1,4 @@
+import {normalizeInteractions} from '../../shared/normalize-interactions';
 import { randomUUID } from 'node:crypto';
 import { afterAll,beforeAll,describe,expect,it } from 'vitest';
 import { database } from '../../server/db';
@@ -13,7 +14,7 @@ import {claimPublishBuild,runPublishBuild} from '../../server/publishing/worker'
 import {publishedManifest} from '../../server/publishing/public-access';
 import { freezeVersion,checkPublication } from '../../server/publishing/service';
 import { createRuntime } from '../../shared/runtimeCore.mjs';
-import { createInteractionTemplate } from '../../app/_features/node-timeline/interaction-templates';
+import { createInteractionTemplate } from '../fixtures/legacy-templates';
 import type { AchievementComponent,AchievementDefinition } from '../../shared/achievements';
 import type { Operation,CloudProject } from '../../app/infinite/model';
 let owner:Actor,other:Actor,project:CloudProject,svgId:string;
@@ -67,20 +68,21 @@ describe('achievement definitions, vector components and publication',()=>{
   });
   it('keeps component instances separate and freezes the complete playable configuration',async()=>{
     const choices=createInteractionTemplate('choice',0,3);choices[0].style={fillColor:'#112233',fillOpacity:0.4,fontSize:20,fontWeight:700,textAlign:'left',lineHeight:1.4,textWrap:'wrap',cueFontSize:11,counterFontSize:12,counterColor:'#abcdef',countdownColor:'#aabbcc',countdownTrackColor:'#ffffff33'};choices[0].achievementActions={success:[{achievementId:'love',formula:'2X+1'}],timeout:[]};
+    const modern=normalizeInteractions({nodes:[{id:'start',data:{timeline:{tracks:[{type:'interaction',clips:choices}]}}}],edges:[]} as any).nodes[0].data.timeline.tracks[0].clips[0];
     const overlay={id:'hud',type:'achievement',componentId:'dashboard',name:'成就面板',enabled:true,startTime:0,duration:3,rect:{x:0.05,y:0.05,width:0.5,height:0.3}};
     await run([{type:'scene.create',id:'start',kind:'start',title:'开始',position:{x:0,y:0}},{type:'scene.create',id:'end',kind:'end',title:'结局',position:{x:400,y:0}},
-      {type:'timeline.replace',id:'start',timeline:{version:2,duration:3,bookmarks:[],tracks:[{id:'interaction',name:'选择',type:'interaction',clips:choices},{id:'hud-track',name:'面板',type:'achievement',clips:[overlay]}]}},
-      ...choices.map(c=>({type:'edge.connect' as const,id:randomUUID(),source:'start',sourceHandle:`button:${c.id}:click`,target:'end'}))]);
+      {type:'timeline.replace',id:'start',timeline:{version:2,duration:3,bookmarks:[],tracks:[{id:'interaction',name:'选择',type:'interaction',clips:[modern]},{id:'hud-track',name:'面板',type:'achievement',clips:[overlay]}]}},
+      ...choices.map(c=>({type:'edge.connect' as const,id:randomUUID(),source:'start',sourceHandle:`activity:${modern.id}:${c.id}`,target:'end'}))]);
     expect((await checkPublication(owner,project.id)).issues.filter(i=>i.severity==='error')).toEqual([]);
     const version=await freezeVersion(owner,project.id,{commandId:randomUUID(),sourceRevision:project.revision});
     await requestBuild(owner,project.id,version.id,{commandId:randomUUID(),baseGeneration:0,shareScope:'unlisted'});
     const lease=await claimPublishBuild(version.id);expect(lease).toBeTruthy();expect(await runPublishBuild(lease!)).toBe(true);
-    expect((await publishedManifest(version.id)).snapshot.schemaVersion).toBe(2);
+    expect((await publishedManifest(version.id)).snapshot.schemaVersion).toBe(4);
     const frozen=(await database().query('SELECT snapshot FROM published_versions WHERE id=$1',[version.id])).rows[0].snapshot;
-    expect(frozen.graph.nodes[0].data.timeline.tracks[0].clips[0].style).toMatchObject({fontSize:20,textWrap:'wrap',counterColor:'#abcdef',countdownTrackColor:'#ffffff33'});
-    expect(frozen.schemaVersion).toBe(2);expect(frozen.achievements.assetUrls[svgId]).toContain(`/api/published/${version.id}/assets/`);
+    expect(frozen.graph.nodes[0].data.timeline.tracks[0].clips[0].activity.targets[0].options[0].style.normal).toMatchObject({fontSize:20,textWrap:'wrap',counterColor:'#abcdef',countdownTrackColor:'#ffffff33'});
+    expect(frozen.schemaVersion).toBe(4);expect(frozen.achievements.assetUrls[svgId]).toContain(`/api/published/${version.id}/assets/`);
     const runtime=createRuntime(frozen.graph,{achievementSystem:frozen.achievements});runtime.start();
-    expect(runtime.dispatch({type:'timeline.clip.triggered',clipId:choices[0].id,nodeId:'start'}).achievements.values.love).toBe(21);
+    expect(runtime.dispatch({type:'activity.action',action:'set',clipId:modern.id,targetId:'choice',value:choices[0].id,eventId:'choose',visit:1,attempt:1,nodeId:'start'}).achievements.values.love).toBe(21);
     await run([{type:'achievement-component.upsert',component:{...component,name:'新版面板'}}]);
     expect((await database().query('SELECT snapshot FROM published_versions WHERE id=$1',[version.id])).rows[0].snapshot.achievements.components[0].name).toBe('组合面板');
     await expect(run([{type:'achievement-component.remove',id:'dashboard'}])).rejects.toMatchObject({code:'ACHIEVEMENT_IN_USE'});
@@ -90,7 +92,7 @@ describe('achievement definitions, vector components and publication',()=>{
     const imported=await commitProjectImport(owner,archive,'成就.zip',randomUUID());ids.push(imported.id);
     const svg=imported.assets.find(a=>a.metadata?.mime==='image/svg+xml')!;
     expect(svg).toBeTruthy();expect(imported.achievements?.components[0].layers[0]).toMatchObject({assetId:svg.id});
-    expect(imported.graph.nodes[0].data.timeline?.tracks[0].clips[0]).toMatchObject({style:{fontSize:20,textWrap:'wrap',counterColor:'#abcdef',countdownTrackColor:'#ffffff33'},achievementActions:{success:[{achievementId:'love',formula:'2X+1'}]}});
+    expect(imported.graph.nodes[0].data.timeline?.tracks[0].clips[0]).toMatchObject({activity:{targets:[{options:expect.arrayContaining([expect.objectContaining({style:expect.objectContaining({normal:expect.objectContaining({fontSize:20,textWrap:'wrap',counterColor:'#abcdef',countdownTrackColor:'#ffffff33'})}),effects:[{achievementId:'love',formula:'2X+1'}]})])}]}});
     expect((await checkPublication(owner,imported.id)).issues.filter(i=>i.severity==='error')).toEqual([]);
   });
 });

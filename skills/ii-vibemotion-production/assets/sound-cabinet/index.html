@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>三号声筒 · 分镜预览</title>
+  <script>if (new URLSearchParams(location.search).has('capture')) document.documentElement.className = 'capture';</script>
+  <link rel="stylesheet" href="./preview.css">
+</head>
+<body>
+  <main><canvas id="screen" aria-label="三号声筒分镜画面"></canvas></main>
+  <footer><label>片段 <select id="clips"></select></label><button id="play" type="button">播放</button>
+    <label>帧 <input id="seek" type="range" min="0" step="1" value="0"></label><output id="position"></output></footer>
+  <script type="module" src="./preview.mjs"></script>
+</body>
+</html>

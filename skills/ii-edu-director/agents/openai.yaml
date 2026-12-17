@@ -1,0 +1,4 @@
+interface:
+  display_name: "教育互动视频统筹"
+  short_description: "从教学选题组织教案、互动与分镜，安排作者审阅并交付可播放样课"
+  default_prompt: "使用 $ii-edu-director 为这门课确定学习者要做的事、验收证据和交付深度，完成教学设计并按已确认范围推进制作。"

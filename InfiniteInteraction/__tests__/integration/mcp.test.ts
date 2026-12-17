@@ -1,3 +1,10 @@
+function timedOp(sceneId:string,interactionId:string,end:string,formula?:string,achievementId?:string,backgroundImageAssetId?:string,startTime=1){
+return {type:'activity.upsert',sceneId,interactionId,startTime,duration:startTime?2:1,label:'Act',
+ activity:{version:2,kind:'native',mode:'playing',record:'tap',completion:{any:true},
+ targets:[{kind:'inspect',id:'tap',action:'tap',name:'Act',feedback:'',rect:{x:.2,y:.5,width:.4,height:.2},hint:'Click now',showCountdown:false,style:{normal:{fill:'#112233',opacity:.3}},backgroundImageAssetId}],
+ effects:formula?[{achievementId,formula}]:[],exits:[{id:'done',name:'成功'}],timeout:{id:'timeout',name:'超时'}},
+ connections:['done','timeout'].map(exitId=>({exitId,targetSceneId:end}))};
+}
 import {createMcpV2Server} from '../../server/mcp/v2/server';
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest';
 import {randomUUID} from 'node:crypto';
@@ -78,7 +85,7 @@ describe('真实 PostgreSQL · MCP 提案闭环',()=>{
         {type:'scene.create',sceneId:'new:scene',kind:'start',title:'Start',position:{x:0,y:0}},
         {type:'scene.create',sceneId:'new:end',kind:'end',title:'End',position:{x:300,y:0}},
         {type:'achievement-clip.insert',sceneId:'new:scene',clipId:'new:clip',componentId:'new:hud',startTime:0,duration:5,rect:{x:0.1,y:0.1,width:0.5,height:0.1}},
-        {type:'interaction.upsert',sceneId:'new:scene',interactionId:'new:qte',template:'timed_click',startTime:1,duration:2,label:'Act',rect:{x:0.2,y:0.5,width:0.4,height:0.2},successTargetSceneId:'new:end',timeoutTargetSceneId:'new:end',style:{fillColor:'#112233',fillOpacity:0.3},qte:{prompt:'Click now',showCountdown:false},achievementActions:{success:[{achievementId:'new:score',formula:'X+5'}],timeout:[]}}
+        timedOp('new:scene','new:qte','new:end','X+5','new:score')
       ]}});
       expect(proposal.isError).not.toBe(true);
       const prepared=(proposal.structuredContent as any).data;
@@ -89,12 +96,12 @@ describe('真实 PostgreSQL · MCP 提案闭环',()=>{
       expect(component.structuredContent).toMatchObject({data:{achievementIds:[prepared.idMap['new:score']],uses:[{nodeId:prepared.idMap['new:scene'],clipId:prepared.idMap['new:clip']}]}});
       const scene=await client.callTool({name:'mcp_get_scene',arguments:{projectId,sceneId:prepared.idMap['new:scene'],view:'clips'}});
       expect(scene.isError).not.toBe(true);
-      expect((scene.structuredContent as any).data.items).toEqual(expect.arrayContaining([expect.objectContaining({type:'achievement',componentId:prepared.idMap['new:hud']}),expect.objectContaining({type:'interaction',style:expect.objectContaining({fillColor:'#112233'}),achievementActions:{success:[{achievementId:prepared.idMap['new:score'],formula:'X+5'}],timeout:[]}})]));
-      const simulate=async(value:number)=>client.callTool({name:'mcp_simulate_playthrough',arguments:{projectId,expectedRevision:1,expectedEndSceneId:prepared.idMap['new:end'],steps:[{type:'resolve_interaction',sceneId:prepared.idMap['new:scene'],interactionId:prepared.idMap['new:qte'],atTime:1.5,outcome:'success'}],expectedAchievements:[{achievementId:prepared.idMap['new:score'],value,achieved:true}]}});
+      expect((scene.structuredContent as any).data.items).toEqual(expect.arrayContaining([expect.objectContaining({type:'achievement',componentId:prepared.idMap['new:hud']}),expect.objectContaining({type:'interaction',activity:expect.objectContaining({targets:[expect.objectContaining({style:{normal:{fill:'#112233',opacity:0.3}}})],effects:[{achievementId:prepared.idMap['new:score'],formula:'X+5'}]})})]));
+      const simulate=async(value:number)=>client.callTool({name:'mcp_simulate_playthrough',arguments:{projectId,expectedRevision:1,expectedEndSceneId:prepared.idMap['new:end'],steps:[{type:'advance',sceneId:prepared.idMap['new:scene'],toTime:1},{type:'temporal',sceneId:prepared.idMap['new:scene'],interactionId:prepared.idMap['new:qte'],time:1.5,action:'tap',targetId:'tap',x:.4,y:.6}],expectedAchievements:[{achievementId:prepared.idMap['new:score'],value,achieved:true}]}});
       const simulation=await simulate(5);
       expect(simulation.isError).not.toBe(true);
       expect(simulation.structuredContent).toMatchObject({data:{passed:true,initialAchievements:{values:{[prepared.idMap['new:score']]:0}},final:{achievements:{values:{[prepared.idMap['new:score']]:5},achieved:{[prepared.idMap['new:score']]:true}}}}});
-      const timeout=await client.callTool({name:'mcp_simulate_playthrough',arguments:{projectId,expectedRevision:1,steps:[{type:'resolve_interaction',sceneId:prepared.idMap['new:scene'],interactionId:prepared.idMap['new:qte'],atTime:3,outcome:'timeout'}],expectedAchievements:[{achievementId:prepared.idMap['new:score'],value:0,achieved:false}]}});
+      const timeout=await client.callTool({name:'mcp_simulate_playthrough',arguments:{projectId,expectedRevision:1,steps:[{type:'advance',sceneId:prepared.idMap['new:scene'],toTime:3}],expectedAchievements:[{achievementId:prepared.idMap['new:score'],value:0,achieved:false}]}});
       expect(timeout.structuredContent).toMatchObject({data:{passed:true,final:{achievements:{achieved:{[prepared.idMap['new:score']]:false}}}}});
       const mismatch=await simulate(6);
       expect(mismatch.structuredContent).toMatchObject({data:{passed:false,issues:[{code:'ACHIEVEMENT_ASSERTION_FAILED'}]}});
@@ -115,7 +122,7 @@ describe('真实 PostgreSQL · MCP 提案闭环',()=>{
       try{
         await database().query("INSERT INTO assets(id,project_id,name,type,status,storage_key) VALUES ($1,$2,'Foreign','image','ready',$5),($3,$4,'Pending','image','pending',$6)",[foreignAsset,foreignProjectId,pendingAsset,projectId,foreignAsset,pendingAsset]);
         for(const assetId of [foreignAsset,pendingAsset]){
-          const unavailable=await rejected([{type:'interaction.upsert',sceneId:prepared.idMap['new:scene'],interactionId:prepared.idMap['new:qte'],template:'timed_click',startTime:1,duration:2,label:'Act',rect:{x:0.2,y:0.5,width:0.4,height:0.2},successTargetSceneId:prepared.idMap['new:end'],timeoutTargetSceneId:prepared.idMap['new:end'],style:{backgroundImageAssetId:assetId}}]);
+          const unavailable=await rejected([timedOp(prepared.idMap['new:scene'],prepared.idMap['new:qte'],prepared.idMap['new:end'],undefined,undefined,assetId)]);
           expect(unavailable.structuredContent).toMatchObject({ok:false,error:{code:'ASSET_UNAVAILABLE'}});
         }
       }finally{await database().query('DELETE FROM assets WHERE id=ANY($1::uuid[])',[[foreignAsset,pendingAsset]]);}
@@ -123,11 +130,11 @@ describe('真实 PostgreSQL · MCP 提案闭环',()=>{
       expect(readAgain.structuredContent).toMatchObject({data:{project:{revision:1}}});
       const missing=await client.callTool({name:'mcp_get_achievement_component',arguments:{projectId,componentId:'missing'}});
       expect(missing.structuredContent).toMatchObject({ok:false,error:{code:'NOT_FOUND'}});
-      const badSettlement=await rejected([{type:'interaction.upsert',sceneId:prepared.idMap['new:scene'],interactionId:prepared.idMap['new:qte'],template:'timed_click',startTime:1,duration:2,label:'Act',rect:{x:0.2,y:0.5,width:0.4,height:0.2},successTargetSceneId:prepared.idMap['new:end'],timeoutTargetSceneId:prepared.idMap['new:end'],achievementActions:{success:[{achievementId:prepared.idMap['new:score'],formula:'1/X'}]}}]);
+      const badSettlement=await rejected([timedOp(prepared.idMap['new:scene'],prepared.idMap['new:qte'],prepared.idMap['new:end'],'1/X',prepared.idMap['new:score'])]);
       expect(badSettlement.isError).not.toBe(true);
       const badProposal=(badSettlement.structuredContent as any).data;
       expect((await client.callTool({name:'mcp_apply_proposal',arguments:{proposalId:badProposal.id,expectedPayloadHash:badProposal.payloadHash}})).isError).not.toBe(true);
-      const diagnosis=await client.callTool({name:'mcp_simulate_playthrough',arguments:{projectId,expectedRevision:2,expectedEndSceneId:prepared.idMap['new:end'],steps:[{type:'resolve_interaction',sceneId:prepared.idMap['new:scene'],interactionId:prepared.idMap['new:qte'],atTime:1.5,outcome:'success'}]}});
+      const diagnosis=await client.callTool({name:'mcp_simulate_playthrough',arguments:{projectId,expectedRevision:2,expectedEndSceneId:prepared.idMap['new:end'],steps:[{type:'advance',sceneId:prepared.idMap['new:scene'],toTime:1},{type:'temporal',sceneId:prepared.idMap['new:scene'],interactionId:prepared.idMap['new:qte'],time:1.5,action:'tap',targetId:'tap',x:.4,y:.6}]}});
       expect(diagnosis.structuredContent).toMatchObject({data:{passed:false,issues:expect.arrayContaining([expect.objectContaining({code:'ACHIEVEMENT_SETTLEMENT_FAILED'})]),final:{achievements:{values:{[prepared.idMap['new:score']]:0}}}}});
 
     }finally{await client.close();await server.close();}
@@ -210,7 +217,7 @@ describe('真实 PostgreSQL · MCP 提案闭环',()=>{
       {type:'scene.create',sceneId:'new:start',kind:'start',title:'Start',position:{x:0,y:0}},
       {type:'scene.create',sceneId:'new:end',kind:'end',title:'End',position:{x:300,y:0}},
       {type:'scene.set_duration',sceneId:'new:start',duration:2},
-      {type:'interaction.upsert',sceneId:'new:start',interactionId:'new:qte',template:'timed_click',startTime:0,duration:1,label:'Continue',rect:{x:0.1,y:0.1,width:0.3,height:0.2},successTargetSceneId:'new:end',timeoutTargetSceneId:'new:end'},
+      timedOp('new:start','new:qte','new:end',undefined,undefined,undefined,0),
       {type:'exit.set',sourceSceneId:'new:start',exit:{kind:'default'},targetSceneId:'new:end'},
     ]});
     await apply(edit);

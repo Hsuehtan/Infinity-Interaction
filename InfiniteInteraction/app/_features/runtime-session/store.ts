@@ -46,7 +46,7 @@ const shouldIgnoreRuntimeEvent = (snapshot: RuntimeSnapshot | null, event: Runti
   if (event.type !== 'timeline.time.update') return false;
   if (!snapshot || snapshot.activity?.component || snapshot.activity?.temporal) return false;
   if(snapshot.effects.some(e=>e.type==='timelinePlayback'&&snapshot.timelineTime<e.duration&&event.time>=e.duration))return false;
-  if(snapshot.currentNode?.data.timeline?.tracks.some(t=>t.clips.some(c=>c.type==='button'&&((c.activity&&c.startTime>snapshot.timelineTime&&event.time>=c.startTime)||(c.mode==='qte'&&snapshot.timelineTime<c.startTime+c.duration&&event.time>=c.startTime+c.duration)))))return false;
+  if(snapshot.currentNode?.data.timeline?.tracks.some(t=>t.clips.some(c=>c.type==='button'&&((c.activity&&c.startTime>snapshot.timelineTime&&event.time>=c.startTime)||(c.activity?.version===2&&snapshot.timelineTime<c.startTime+c.duration&&event.time>=c.startTime+c.duration)))))return false;
   return Number.isFinite(event.time) && Math.abs(event.time - snapshot.timelineTime) <= TIMELINE_UPDATE_EPSILON;
 };
 

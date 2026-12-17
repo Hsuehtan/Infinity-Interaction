@@ -4,7 +4,7 @@ import { database } from '../../server/db';
 import { provisionUser, login, authenticate, logout, checkOrigin, tokenHash, type Actor } from '../../server/auth';
 import { createProject, executeCommand, getProject, listProjects } from '../../server/projects';
 import type { Envelope, Operation } from '../../app/infinite/model';
-import { createInteractionTemplate } from '../../app/_features/node-timeline/interaction-templates';
+import { modernTemplate } from '../fixtures/modern-interactions';
 import { CloudSaveController } from '../../app/_features/project-session/cloud-save-controller';
 import { parseRecovery, type PendingSave, type RecoveryCopy } from '../../app/_features/project-session/cloud-recovery';
 import { validateProject } from '../../shared/validate-project';
@@ -70,18 +70,18 @@ describe('真实 PostgreSQL · 项目命令', () => {
   it('round-trips grouped choices and keeps their identities and outputs through undo/redo', async () => {
     const p = await createProject(a, '互动持久化');
     const start = randomUUID(), end = randomUUID();
-    const clips = createInteractionTemplate('choice', 0, 3);
+    const clips = modernTemplate('choice', 0, 3);
     const timeline = { version: 2, duration: 3, bookmarks: [], tracks: [{ id: 'choices', type: 'interaction', name: '选择', clips }] };
     await executeCommand(a, p.id, envelope(0, [
       { type: 'scene.create', id: start, kind: 'start', title: '入口', position: { x: 0, y: 0 } },
       { type: 'scene.create', id: end, kind: 'end', title: '结局', position: { x: 400, y: 0 } },
       { type: 'timeline.replace', id: start, timeline },
-      ...clips.map(clip => ({ type: 'edge.connect' as const, id: randomUUID(), source: start, sourceHandle: `button:${clip.id}:click`, target: end })),
+      ...clips[0].activity!.exits.filter(r=>!r.resume).map(r=> ({ type: 'edge.connect' as const, id: randomUUID(), source: start, sourceHandle: `activity:${clips[0].id}:${r.id}`, target: end })),
     ]));
     const loaded = await getProject(a, p.id);
     const persisted = loaded.graph.nodes[0].data.timeline!.tracks[0].clips;
     expect(persisted.map(clip => clip.id)).toEqual(clips.map(clip => clip.id));
-    expect(persisted[0]).toMatchObject({ template: 'choice', choiceGroupId: clips[0].choiceGroupId, pauseOnShow: true, duration: 3 });
+    expect(persisted[0]).toMatchObject({ activity: clips[0].activity, pauseOnShow: true, duration: 3 });
     expect(validateProject(loaded.graph, [])).toEqual([]);
     await executeCommand(a, p.id, envelope(1, [], 'undo'));
     expect((await getProject(a, p.id)).graph.nodes).toHaveLength(0);
@@ -90,12 +90,12 @@ describe('真实 PostgreSQL · 项目命令', () => {
   });
   it('copies a scene atomically with stable identities on retry and undo/redo', async () => {
     const p=await createProject(a,'复制持久化'),source=randomUUID(),copy=randomUUID(),end=randomUUID();
-    const clips=createInteractionTemplate('choice',0,3);
+    const clips=modernTemplate('choice',0,3);
     await executeCommand(a,p.id,envelope(0,[
       {type:'scene.create',id:source,kind:'start',title:'入口',position:{x:0,y:0}},
       {type:'scene.create',id:end,kind:'end',title:'结局',position:{x:400,y:0}},
       {type:'timeline.replace',id:source,timeline:{version:2,duration:3,bookmarks:[],tracks:[{id:'choices',type:'interaction',name:'选择',clips}]}},
-      ...clips.map(clip=>({type:'edge.connect' as const,id:randomUUID(),source,sourceHandle:`button:${clip.id}:click`,target:end})),
+      ...clips[0].activity!.exits.filter(r=>!r.resume).map(r=>({type:'edge.connect' as const,id:randomUUID(),source,sourceHandle:`activity:${clips[0].id}:${r.id}`,target:end})),
     ]));
     const request=envelope(1,[{type:'scene.copy',sourceId:source,id:copy,position:{x:60,y:60}}]);
     const first=await executeCommand(a,p.id,request),second=await executeCommand(a,p.id,request);

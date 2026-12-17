@@ -70,13 +70,44 @@ describe('transient setting and scene forms',()=>{
   expect(title.value).toBe('本页输入');await submit();expect(onRun).not.toHaveBeenCalled();expect(document.body.textContent).toContain('其他操作中变化');
   await act(async()=>Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='重新载入')!.click());expect(title.value).toBe('云端新名称');
  });
- it('keeps scene input after a save failure and discards it after closing',async()=>{
+ it('keeps scene input after a save failure and discards it only after explicit confirmation',async()=>{
   const onRun=vi.fn(async()=>false),onClose=vi.fn();
   const view=<SceneDialog project={sceneProject} node={scene} saving={false} onRun={onRun} onClose={onClose}/>;
   await render(view);await changeDescription('本页场景输入');await submit();
   expect(onRun).toHaveBeenCalledOnce();expect(document.querySelector('textarea')?.value).toBe('本页场景输入');expect(document.body.textContent).toContain('保存未完成');expect(localStorage.length).toBe(0);
-  await act(async()=>Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='关闭')!.click());expect(onClose).toHaveBeenCalledOnce();
+  await act(async()=>Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='关闭')!.click());
+  expect(onClose).not.toHaveBeenCalled();expect(document.body.textContent).toContain('保存场景资料？');
+  await act(async()=>Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='继续编辑')!.click());
+  expect(document.querySelector('textarea')?.value).toBe('本页场景输入');
+  await act(async()=>Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='关闭')!.click());
+  await act(async()=>Array.from(document.querySelectorAll('button')).find(button=>button.textContent==='放弃修改')!.click());
+  expect(onClose).toHaveBeenCalledOnce();
   await act(async()=>root!.render(null));await act(async()=>root!.render(view));expect(document.querySelector('textarea')?.value).toBe('原文');
+ });
+ it('keeps browser navigation pending until the scene author saves or discards',async()=>{
+  let guard:(()=>Promise<boolean>)|null=null;
+  const onRun=vi.fn(async()=>true).mockResolvedValueOnce(false),onClose=vi.fn();
+  await render(<SceneDialog project={sceneProject} node={scene} saving={false} onRun={onRun} onClose={onClose} registerLeaveGuard={next=>{guard=next;}}/>);
+  await changeDescription('尚未保存的原文');
+  const click=async(name:string)=>act(async()=>Array.from(document.querySelectorAll('button')).find(button=>button.textContent===name)!.click());
+  const request=()=>{
+    let result!:Promise<boolean>;
+    act(()=>{result=guard!();});
+    return result;
+  };
+  const first=request();
+  expect(document.body.textContent).toContain('保存场景资料？');
+  expect(await request()).toBe(false);
+  await click('继续编辑');expect(await first).toBe(false);
+  const failed=request();
+  await click('保存并关闭');expect(await failed).toBe(false);
+  expect(document.querySelector('textarea')?.value).toBe('尚未保存的原文');
+  expect(onClose).not.toHaveBeenCalled();
+  const saved=request();
+  await click('保存并关闭');expect(await saved).toBe(true);
+  expect(onRun).toHaveBeenCalledWith([{type:'scene.update',id:'scene',title:'原场景',kind:'scene',bodyText:'尚未保存的原文'}]);
+  expect(onClose).toHaveBeenCalledOnce();
+  await act(async()=>root!.render(null));expect(guard).toBeNull();
  });
  it('requires saving changed scene data before copying',async()=>{
   const onRun=vi.fn(async()=>true);await render(<SceneDialog project={sceneProject} node={scene} saving={false} onRun={onRun} onClose={vi.fn()}/>);
@@ -86,12 +117,24 @@ describe('transient setting and scene forms',()=>{
 });
 
 describe('unified reference choices',()=>{
+ it('explains the empty voice library and leaves upload accessible without opening an empty select',async()=>{
+  await render(<ReferenceDialog project={p} reference={{id:'new',category:'voice',name:'',description:'',assetIds:[]}} saving={false} onRun={vi.fn()} onClose={vi.fn()}/>);
+  expect(document.querySelector('[aria-label="从当前项目素材库选择"]')).toBeNull();
+  expect(document.querySelector('.reference-files')?.textContent).toContain('可选音频 0 个');
+  const upload=document.querySelector<HTMLInputElement>('input[type=file]')!;
+  expect(upload.disabled).toBe(false);expect(upload.accept).toContain('audio/');
+ });
  it('keeps text and attached assets when switching category, and cancellation never submits',async()=>{
   const onRun=vi.fn(),onClose=vi.fn();
   const project={...p,assets:[{id:'pic',type:'image' as const,name:'参考图',path:'/pic',relativePath:'/pic',importedAt:''},{id:'sound',type:'audio' as const,name:'音色文件',path:'/sound',relativePath:'/sound',importedAt:''}]};
   await render(<ReferenceDialog project={project} reference={{id:'new',category:'person',name:'角色',description:'',assetIds:[]}} saving={false} onRun={onRun} onClose={onClose}/>);
   await changeDescription('保留简介');
   const select=async(label:string,option:string)=>{
+   if(label==='分类'){
+     const category=[...document.querySelectorAll<HTMLElement>('[role=radiogroup] label')].find(item=>item.textContent===option)!;
+     await act(async()=>category.querySelector('input')!.click());
+     expect(category.querySelector('input')!.checked).toBe(true);return;
+   }
    const trigger=document.querySelector<HTMLButtonElement>(`button[role=combobox][aria-label="${label}"]`)!;
    await act(async()=>trigger.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true})));
    const item=[...document.querySelectorAll<HTMLElement>('[role=option]')].find(e=>e.textContent===option)!;expect(item).toBeTruthy();
@@ -100,7 +143,12 @@ describe('unified reference choices',()=>{
   await select('从当前项目素材库选择','参考图');expect(document.querySelector('.reference-file')?.textContent).toContain('参考图');
   await select('分类','音色');expect(document.querySelector('input[type=file]')?.getAttribute('accept')).toContain('audio/');
   expect(document.querySelector('textarea')?.value).toBe('保留简介');expect(document.querySelector('.reference-file')?.textContent).toContain('参考图');
+  expect(document.querySelector('.reference-files')?.textContent).toContain('可选音频 1 个');
+  expect(document.querySelector('.reference-files')?.textContent).toContain('此分类只支持音频');
   await submit();expect(onRun).not.toHaveBeenCalled();expect(document.body.textContent).toContain('请仅选择音频素材');
+  await select('分类','人物');
+  expect(document.querySelector<HTMLInputElement>('input[name="name"]')?.value).toBe('角色');expect(document.querySelector('textarea')?.value).toBe('保留简介');
+  expect(document.querySelector('.reference-file')?.textContent).toContain('参考图');expect(document.body.textContent).not.toContain('此分类只支持音频');
   await act(async()=>[...document.querySelectorAll('button')].find(b=>b.textContent==='取消')!.click());expect(onClose).toHaveBeenCalledOnce();expect(onRun).not.toHaveBeenCalled();
  });
 });

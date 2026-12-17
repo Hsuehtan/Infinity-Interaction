@@ -30,3 +30,34 @@
 **/.agents/
 **/.idea/
 **/.vscode/
+
+# Local ledgers, evaluation runs and recorded review materials
+/docs/Board.md
+/tasks/board.md
+/reports/
+/evaluations/
+/skills/validation/
+/skills/VALIDATION.md
+/tasks/requirements/**
+!/tasks/requirements/REQ-027-interactive-clips/
+!/tasks/requirements/REQ-027-interactive-clips/evidence/
+!/tasks/requirements/REQ-027-interactive-clips/evidence/**/
+!/tasks/requirements/REQ-028-custom-interactions/
+!/tasks/requirements/REQ-028-custom-interactions/evidence/
+!/tasks/requirements/REQ-028-custom-interactions/evidence/balance/
+
+# Frozen examples read by the unit and integration tests
+!/tasks/requirements/REQ-027-interactive-clips/evidence/IC12/horn/snapshot.json
+!/tasks/requirements/REQ-027-interactive-clips/evidence/IC15/wps/snapshot.json
+!/tasks/requirements/REQ-027-interactive-clips/evidence/IC16/art/snapshot.json
+!/tasks/requirements/REQ-027-interactive-clips/evidence/IC18/bridge/snapshot.json
+!/tasks/requirements/REQ-027-interactive-clips/evidence/IC19/meal/snapshot.json
+!/tasks/requirements/REQ-027-interactive-clips/evidence/IC19/meal/receipt.json
+!/tasks/requirements/REQ-027-interactive-clips/evidence/v2/letter/snapshot.json
+!/tasks/requirements/REQ-028-custom-interactions/evidence/balance/project.zip
+
+# Local SQLite files and journals
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*

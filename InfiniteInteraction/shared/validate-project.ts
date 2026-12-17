@@ -1,6 +1,8 @@
+import {interactionGroups} from './parallel.mjs';
+
 import {missingResources} from './component';
 import {temporalDiagnostics} from './temporal';
-import {activityReferences,activitySchema,activityAssets} from './activity';
+import {activityReferences,activitySchema,activityAssets,activityExitIssues} from './activity';
 import { achievementSystemSchema, emptyAchievements, componentAchievementIds, componentAssetIds, achievementActionsSchema, type AchievementSystem } from './achievements';
 import type { OpenFMVAsset, OpenFMVGraph, TimelineInteractionClip } from '../app/_types';
 import { getNodeOutputs } from '../app/_utils/timelineOutputEdges';
@@ -53,22 +55,24 @@ export function validateProject(graph: OpenFMVGraph, assets: OpenFMVAsset[], ent
         }
       } else if(clip.type!=='button') { if(!clip.assetId || !ready.has(clip.assetId)) add('ASSET','片段引用的素材不可用。',clip.id); }
       else {
-        if(clip.activity){
+        if(!clip.activity) add('ACTIVITY','缺少互动配置，请刷新工程。',clip.id);
+        else {
           const parsed=activitySchema.safeParse(clip.activity);
           if(!parsed.success)for(const issue of parsed.error.issues)add('ACTIVITY',issue.path.join('.')+' '+issue.message,clip.id);
           else {
             const a=parsed.data;
+            for(const message of activityExitIssues(a))add('ACTIVITY_EXIT',message,clip.id);
             for(const item of activityAssets(a))if(ready.get(item.id)?.type!==item.type)add('ACTIVITY_ASSET','互动素材不可用 '+item.id,clip.id);
-            if(a.effects?.some(e=>!definitionIds.has(e.achievementId)))add('ACTIVITY_EFFECT','互动引用的成就不存在',clip.id);
+            const conditionalEffects = a.version===1 ?
+              a.targets.flatMap(t=>t.options?.flatMap(o=>o.effects??[])??[]) :
+              a.kind==='native' ? a.targets.flatMap(t=>t.effects??[]) : [];
+            if([...(a.effects??[]),...conditionalEffects].some(e=>!definitionIds.has(e.achievementId)))add('ACTIVITY_EFFECT','互动引用的成就不存在',clip.id);
             if(a.version===2){
               if(a.kind==='component'){
                 for(const slot of missingResources(a))add('COMPONENT_RESOURCE','请绑定组件资源 '+slot,clip.id);
                 for(const slot of Object.keys(a.manifest.inputs??{}))if(!a.inputs[slot])add('COMPONENT_INPUT','请绑定输入 '+slot,clip.id);
               }
               else for(const message of temporalDiagnostics(a,clip.duration,clip.startTime))add('TEMPORAL',message,clip.id);
-            }else for(const [i,t] of a.targets.entries())for(const other of a.targets.slice(i+1)){
-              const r=t.rect,s=other.rect;
-              if(!(t.when&&other.when&&t.when.field===other.when.field&&t.when.equals!==other.when.equals)&&t.kind!=='display'&&other.kind!=='display'&&Math.min(r.x+r.width,s.x+s.width)>Math.max(r.x,s.x)&&Math.min(r.y+r.height,s.y+s.height)>Math.max(r.y,s.y))add('ACTIVITY_OVERLAP',t.name+' 与 '+other.name+' 热区重叠',clip.id,'warning');
             }
           }
         }
@@ -79,22 +83,70 @@ export function validateProject(graph: OpenFMVGraph, assets: OpenFMVAsset[], ent
         if(clip.relatedMediaClipId&&!related) add('INTERACTION_MEDIA_MISSING','关联媒体片段不可用，请重新选择或移除关联。',clip.id);
         if(related&&(clip.startTime<related.startTime-0.001||clip.startTime+clip.duration>related.startTime+related.duration+0.001)) add('INTERACTION_MEDIA_TIME','互动窗口超出关联媒体片段，请调整时机。',clip.id);
         if(clip.rect.x<0 || clip.rect.y<0 || clip.rect.width<=0 || clip.rect.height<=0 || clip.rect.x+clip.rect.width>1.001 || clip.rect.y+clip.rect.height>1.001) add('REGION','互动矩形需位于画面内。',clip.id);
-        if(clip.style?.backgroundImageAssetId && !ready.has(clip.style.backgroundImageAssetId)) add('ASSET','互动背景图片不可用。',clip.id);
+
       }
     }
-    const groups=new Map<string,TimelineInteractionClip[]>();
-    for(const clip of interactions) if(clip.choiceGroupId) groups.set(clip.choiceGroupId,[...(groups.get(clip.choiceGroupId)??[]),clip]);
-    for(const group of groups.values()) {
-      const first=group[0];
-      if(group.length<2 || group.some(c=>c.mode==='qte'||c.startTime!==first.startTime||c.duration!==first.duration||c.pauseOnShow!==first.pauseOnShow)) add('CHOICE_GROUP','同一选择组至少需要两个普通选项，并共享时间窗口和暂停方式。',first.id);
-    }
+    const tracks=node.data.timeline?.tracks??[];
+    const trackByClip=new Map(tracks.flatMap(track=>track.clips.map(c=>[c,track] as const)));
+    const windows=interactionGroups(node.data.timeline);
+    const compatible=new Set(windows.flatMap(group=>group.clips));
+    const branchTarget=(clip:TimelineInteractionClip,route:{id:string;resume?:boolean})=>route.resume?null:
+      graph.edges.find(e=>e.source===id && e.sourceHandle==='activity:'+clip.id+':'+route.id)?.target;
+    const escapes=interactions.filter(c=>c.activity?.escape);
+    if(escapes.length>1 && new Set(escapes.map(c=>branchTarget(c,c.activity!.escape!))).size>1)
+      add('ACTIVITY_ESCAPE','常驻退出指向不同场景，请统一退出去向或只保留一个常驻退出。',escapes[0].id);
+    const label=(c:TimelineInteractionClip)=>c.authorAlias || c.label;
     for(let i=0;i<interactions.length;i++) for(let j=i+1;j<interactions.length;j++) {
       const a=interactions[i],b=interactions[j];
-      if(a.choiceGroupId && a.choiceGroupId===b.choiceGroupId) continue;
-      if(Math.max(a.startTime,b.startTime)<Math.min(a.startTime+a.duration,b.startTime+b.duration)-0.001) add('OVERLAP',`“${a.label}”与“${b.label}”的操作窗口重叠，请调整。`,a.id);
+
+      const start=Math.max(a.startTime,b.startTime);
+      const end=Math.round(Math.min(a.startTime+a.duration,b.startTime+b.duration)*1e9)/1e9;
+      if(start>=end) continue;
+      const same=trackByClip.get(a)===trackByClip.get(b);
+      if(!same && compatible.has(a) && compatible.has(b)) continue;
+      const reason=same?'同一轨道的操作不能重叠，请移到不同互动轨或错开时间':
+        [a,b].some(c=>c.activity?.version===2&&c.activity.kind==='component')?'自定义组件有独立的提交与退出，请错开时间':
+        [a,b].some(c=>c.activity?.version===2)?'计时操作有独立的超时结算，请错开时间':
+        '请检查互动配置或错开时间';
+      add('OVERLAP',`“${label(a)}”与“${label(b)}”的操作窗口重叠。${reason}。`,a.id);
+    }
+    for(const group of windows){
+      if(group.clips.length<2)continue;
+      const cancels=group.clips.flatMap(c=>c.activity?.version===1 && c.activity.cancel ? [{clip:c,target:branchTarget(c,c.activity.cancel)}]:[]);
+      if(new Set(cancels.map(c=>c.target)).size>1)
+        add('ACTIVITY_CANCEL',cancels.map(c=>label(c.clip)).join('、')+' 的取消去向不一致，请统一取消去向或只保留一个取消操作。',cancels[0].clip.id);
+      const destinations=new Map<string,Set<string>>();
+      for(const clip of group.clips){
+        const activity=clip.activity;
+        if(activity?.version!==1||!Array.isArray(activity.exits))continue;
+        const explicit=new Set<string>();
+        for(const exit of activity.exits){
+          if(!exit || exit.resume)continue;
+          const to=branchTarget(clip,exit);
+          if(to)explicit.add(to);
+        }
+        if(explicit.size)destinations.set(clip.id,explicit);
+      }
+      if(destinations.size>1&&new Set([...destinations.values()].flatMap(s=>[...s])).size>1){
+        const conflicts=group.clips.filter(c=>destinations.has(c.id));
+        add('ACTIVITY_DESTINATION',conflicts.map(label).join('、')+' 可能同时跳到不同场景。请统一去向，或仅保留一条轨道分流，其他设为继续播放。',conflicts[0].id);
+      }
     }
     const outputs=getNodeOutputs(node), edges=graph.edges.filter(e=>e.source===id);
-    const hasWaiting=interactions.some(c=>c.activity?!c.activity.exits.some(r=>r.resume)&&!('cancel' in c.activity&&c.activity.cancel?.resume)&&!(c.activity.version===2&&c.activity.timeout?.resume):c.pauseOnShow && c.mode!=='qte');
+    const hasWaiting=interactions.some(c=>{
+      const a=c.activity;
+      if(!a)return false;
+      if(('cancel' in a && a.cancel?.resume) || (a.version===2 && a.timeout?.resume)) return false;
+      if(!a.exits.some(r=>r.resume))return true;
+      if(a.version===1 && a.targets.length===1) {
+        const t=a.targets[0];
+        return t.kind==='select' && !t.disabled && !t.when && (t.required || (a.minimum??0)>0) &&
+          t.options?.filter(o=>!o.disabled).every(o=>a.exits.some(r=>r.when?.field===t.id && r.when?.equals===o.id && !r.resume));
+      }
+      if(a.version===2 && a.kind==='native' && 'any' in a.completion)
+        return a.targets.filter(t=>!t.disabled).every(t=>a.exits.some(r=>r.when?.field===t.id&&!r.resume));
+      return false;
+    });
     for(const output of outputs) {
       const matches=edges.filter(e=>e.sourceHandle===output.id);
       if(output.kind==='default' && hasWaiting && !matches.length) continue;

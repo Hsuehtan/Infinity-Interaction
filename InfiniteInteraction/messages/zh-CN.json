@@ -149,7 +149,7 @@
       "video": "Video",
       "image": "Image",
       "audioOnly": "Audio only",
-      "previewAlt": "Node media preview",
+      "previewAlt": "场景画面预览",
       "videoCount": "{count, plural, one {# video} other {# videos}}",
       "imageCount": "{count, plural, one {# image} other {# images}}",
       "audioCount": "{count, plural, one {# audio} other {# audio}}",
@@ -216,9 +216,9 @@
       "interactions": "交互",
       "summary": "{media} 个媒体 / {interactions} 个交互 / {duration}秒",
       "nodes": "节点",
-      "nodeMeta": "{type} / {clips} 个 clip",
-      "currentNodeClips": "当前节点 clip",
-      "noInteractionClips": "当前节点还没有交互 clip。",
+      "nodeMeta": "{type} / {clips} 个片段",
+      "currentNodeClips": "当前场景的片段",
+      "noInteractionClips": "当前场景还没有互动片段。",
       "listView": "列表视图",
       "gridView": "网格视图",
       "sort": "排序",
@@ -250,7 +250,7 @@
       "text": "文本"
     },
     "actions": {
-      "addMediaClip": "添加媒体 clip",
+      "addMediaClip": "添加媒体片段",
       "addInteraction": "添加交互",
       "import": "导入",
       "play": "播放",
@@ -258,7 +258,7 @@
       "continue": "继续",
       "continueCurrentMedia": "继续当前媒体",
       "disappear": "None",
-      "deleteClip": "删除 clip",
+      "deleteClip": "删除片段",
       "delete": "删除",
       "branch": "分支",
       "setVariable": "设置变量"
@@ -286,8 +286,8 @@
     },
     "inspector": {
       "title": "检查器",
-      "noClipSelected": "未选中 clip",
-      "empty": "选择一个 timeline clip 来编辑时间、修剪、覆盖区域和 action。",
+      "noClipSelected": "未选中片段",
+      "empty": "在时间线上选择片段，调整时长、画面位置或互动去向。",
       "timedActionStored": "该定时交互动作会随节点保存，并在播放头到达时触发。"
     },
     "timeline": {

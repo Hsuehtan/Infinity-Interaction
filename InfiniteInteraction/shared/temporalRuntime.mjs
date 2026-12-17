@@ -1,5 +1,18 @@
 // This module is also serialized into frozen offline players. Inject helpers explicitly.
 export function targetRect(target, relativeSec) {
+  if (target.keyframes?.length) {
+    const r = {...target.rect};
+    for(const prop of ['x','y','width','height','opacity','rotation']){
+      const points=target.keyframes.filter(k=>k.property===prop).sort((x,y)=>x.time-y.time);
+      if(!points.length)continue;
+      const next=points.findIndex(k=>k.time>relativeSec);
+      const left=next<=0?(next===0?points[0]:points.at(-1)):points[next-1];
+      const right=points[next];
+      r[prop]=next<=0||left.interpolation==='hold'?left.value:left.value+(right.value-left.value)*(relativeSec-left.time)/(right.time-left.time);
+    }
+    if(!target.frames?.length)return r;
+    target={...target,rect:r};
+  }
   const keys = target.frames;
   if (!keys?.length) return target.rect;
   const right = keys.findIndex((k) => relativeSec <= k.time);
@@ -12,7 +25,7 @@ export function targetRect(target, relativeSec) {
   return { x: lerp('x'), y: lerp('y'), width: lerp('width'), height: lerp('height') };
 }
 
-export function temporalStep(program, state, clip, event, settle, rectAt) {
+export function temporalStep(program, state, clip, event, settle, rectAt, hitContains) {
   const a = clip.activity,
     draft = state.activity,
     visit = state.history.length;
@@ -44,9 +57,10 @@ export function temporalStep(program, state, clip, event, settle, rectAt) {
   const find = (id) => a.targets.find((t) => t.id === id);
   const opens = (t) => start + us(t.window?.[0] ?? 0),
     closes = (t) => start + us(t.window?.[1] ?? clip.duration);
-  const active = (t, at) => opens(t) <= at && at < closes(t);
+  const active = (t, at) => !t.disabled && opens(t) <= at && at < closes(t);
   const contains = (t, p, at) => {
     const r = rectAt(t, (at - start) / 1e6);
+    if (t.hit) return hitContains({ ...t, rect: r }, p);
     return p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height;
   };
   const resolve = (p, at) =>
@@ -93,16 +107,23 @@ export function temporalStep(program, state, clip, event, settle, rectAt) {
       ...state,
       activity: undefined,
       passed: { ...state.passed, [visit + ':' + clip.id]: true },
-      lastActivityExit: route.id,
+      lastActivityExit: route.id,lastActivityExits:undefined,
       timelineTime: a.mode === 'paused' ? clip.startTime : at / 1e6,
     };
+    // The activity layer unmounts at settlement. Keep this one-shot cue on
+    // the runtime, independent of the destination and outside saved checkpoints.
+    const last = outcome === 'success' && temp.lastId && find(temp.lastId);
+    if (last && (last.feedback || last.assetId)) {
+      next.timedCue = { text: last.feedback, assetId: last.assetId };
+    }
     if (outcome !== 'exit') {
       next.records = {
         ...state.records,
         [a.record]: { values, count: (state.records?.[a.record]?.count ?? 0) + 1 },
       };
-      const effects = outcome === 'timeout' ? clip.achievementActions?.timeout : a.effects;
-      if (effects?.length && !state.practice)
+      const effects = outcome === 'timeout' ? [clip.achievementActions?.timeout??[]] :
+        [a.effects??[], ...a.targets.map(t=>values[t.id]===true ? t.effects??[] : [])];
+      if (effects.some(batch=>batch.length) && !state.practice)
         next.achievements = settle(
           program.achievementSystem,
           state.achievements,
@@ -184,6 +205,13 @@ export function temporalStep(program, state, clip, event, settle, rectAt) {
       if (e.repeat || cancelled.has(p)) continue;
       const captured = temp.holds.find((h) => h.pointer === p);
       if (e.action === 'up' || (captured && e.action === 'alternative')) {
+        if (
+          captured &&
+          e.action === 'alternative' &&
+          (e.x !== undefined || e.y !== undefined) &&
+          resolve(e, at)?.id !== captured.id
+        )
+          continue;
         if (!captured) continue;
         remove(captured);
         if (due(captured) <= at) hits.add(captured.id);
@@ -194,11 +222,19 @@ export function temporalStep(program, state, clip, event, settle, rectAt) {
       const coords = e.x !== undefined || e.y !== undefined;
       const t = coords ? resolve(e, at) : find(e.targetId);
       if (!t || !active(t, at)) {
-        note('目标当前不可用', e.targetId);
+        if (!coords || !find(e.targetId)?.hit) note('目标当前不可用', e.targetId);
         continue;
       }
       if (temp.holds.some((h) => h.id === t.id)) continue;
-      if (t.action === 'tap') hits.add(t.id);
+      if (t.action === 'tap') {
+        if (t.key && e.key !== t.key) continue;
+        if ((t.clickCount??1)>1) {
+          const count=(temp.clicks?.[t.id]??0)+1;
+          temp.clicks={...temp.clicks,[t.id]:count};
+          if(count<t.clickCount)continue;
+        }
+        hits.add(t.id);
+      }
       else if (e.action === 'tap') note('请持续按住', t.id);
       else {
         temp.holds.push({ pointer: p, id: t.id, start: at, ...(coords ? { x: e.x, y: e.y } : {}) });
@@ -218,13 +254,16 @@ export function temporalStep(program, state, clip, event, settle, rectAt) {
       if (hits.has(t.id)) {
         const next = c.sequence?.find((id) => !values[id]);
         if (next && t.id !== next && !values[t.id]) {
-          note('请先完成「' + find(next).name + '」', t.id);
+          note(find(next).errorHint || t.errorHint || '请先完成「' + find(next).name + '」', t.id);
           continue;
         }
         values[t.id] = true;
         temp.serial++;
         temp.lastId = t.id;
         note(t.feedback || '已完成 ' + t.name, t.id, false);
+        // A first-hit choice settles one option even when a single input batch
+        // includes two pointers. All-of and sequence windows still collect hits.
+        if (c.any) break;
       }
     if (
       c.any ||

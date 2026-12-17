@@ -49,6 +49,9 @@ it('authors, patches, replays and asserts activity events over MCP V2', async ()
     await apply(await call('mcp_create_project_proposal', { idempotencyKey: randomUUID(), title: 'IC09' }))
   ).result.projectId;
   const activity = defaultActivity('investigation');
+  delete activity.preset;
+  activity.completion='submit';
+  activity.targets.forEach(t=>{t.detail=false});
   activity.exits[0].resume = false;
   activity.cancel = { id: 'cancel', name: '取消' };
   const request = {
@@ -220,7 +223,7 @@ it('authors, patches, replays and asserts activity events over MCP V2', async ()
     ])
   ).rows[0];
   expect(asset.status).toBe('ready');
-  if(clip.activity.version!==1)throw new Error("Expected v1 fixture");
+  if (clip.activity.version !== 1) throw new Error('Expected v1 fixture');
   Object.assign(clip.activity.targets[0], { assetId, media: 'image' });
   await expect(
     executeCommand(actor, projectId, {
@@ -242,4 +245,100 @@ it('authors, patches, replays and asserts activity events over MCP V2', async ()
     baseRevision: 3,
   });
   expect(restored.graph).toEqual(saved.graph);
+});
+
+it('resolves newly named tracks and simulates a non-leading member over MCP', async () => {
+  const call = async (name: string, args: object) => {
+    const result = await client.callTool({ name, arguments: args as Record<string, unknown> });
+    expect(result.isError, JSON.stringify(result.structuredContent)).not.toBe(true);
+    return (result.structuredContent as any).data;
+  };
+  const apply = (p: any) =>
+    call('mcp_apply_proposal', { proposalId: p.id, expectedPayloadHash: p.payloadHash });
+  expect((await call('mcp_get_account', {})).capabilities.activities.version).toBe(1);
+  const projectId = (
+    await apply(await call('mcp_create_project_proposal', { idempotencyKey: randomUUID(), title: 'IC47' }))
+  ).result.projectId;
+
+  const setup = await call('mcp_create_edit_proposal', {
+    projectId,
+    baseRevision: 0,
+    idempotencyKey: randomUUID(),
+    summary: '双轨',
+    operations: [
+      ...['start', 'end'].map((kind, i) => ({
+        type: 'scene.create',
+        kind,
+        title: kind,
+        sceneId: 'new:' + kind,
+        position: { x: i * 350, y: 0 },
+      })),
+      ...['a', 'b'].flatMap((k, i) => [
+        {
+          type: 'track.create',
+          sceneId: 'new:start',
+          trackId: 'new:track' + k,
+          role: 'interaction',
+          name: '轨' + k,
+        },
+        {
+          type: 'activity.upsert',
+          sceneId: 'new:start',
+          trackId: 'new:track' + k,
+          interactionId: 'new:' + k,
+          startTime: i,
+          duration: 3,
+          label: k,
+          activity: {
+            version: 1,
+            record: 'rec' + k,
+            minimum: 1,
+            completion: 'auto',
+            targets: [
+              {
+                id: 'same',
+                kind: 'inspect',
+                name: k,
+                feedback: '',
+                rect: { x: 0.1 + i * 0.5, y: 0.3, width: 0.3, height: 0.2 },
+              },
+            ],
+            exits: [{ id: 'next', name: '继续', resume: i === 1 }],
+          },
+          connections: i ? [] : [{ exitId: 'next', targetSceneId: 'new:end' }],
+        },
+      ]),
+    ],
+  });
+  await apply(setup);
+  const id = setup.idMap,
+    sceneId = id['new:start'];
+  const saved = await getProject(actor, projectId);
+  for (const k of ['a', 'b']) {
+    const track = saved.graph.nodes
+      .find((n) => n.id === sceneId)!
+      .data.timeline!.tracks.find((t) => t.id === id['new:track' + k]);
+    expect(track?.clips.map((c) => c.id)).toEqual([id['new:' + k]]);
+  }
+  const act = (k: string, action: string, expect: object) => ({
+    type: 'activity',
+    sceneId,
+    interactionId: id['new:' + k],
+    action,
+    ...(action === 'open' ? { targetId: 'same' } : {}),
+    expect,
+  });
+  const result = await call('mcp_simulate_playthrough', {
+    projectId,
+    expectedRevision: 1,
+    expectedEndSceneId: id['new:end'],
+    steps: [
+      { type: 'advance', sceneId, toTime: 1.5 },
+      act('b', 'open', { fields: ['same'], record: null }),
+      act('b', 'submit', { rejected: true, record: null }),
+      act('a', 'open', { changed: ['same'], record: null }),
+      act('b', 'submit', { exit: 'next', record: 'recb', submissions: 1 }),
+    ],
+  });
+  expect(result.passed, JSON.stringify(result)).toBe(true);
 });

@@ -1,7 +1,7 @@
 import {checkpointPolicySchema} from './checkpoint-policy';
 import {temporalActions} from './temporal';
 import {achievementEffectsSchema as timeoutEffects} from './achievements';
-import {actions,activitySchema} from './activity';
+import {actions,authorActivitySchema,hitSchema,targetStyleSchema} from './activity';
 import {achievementDefinitionSchema,achievementComponentSchema,achievementEffectsSchema} from './achievements';
 import { z } from 'zod';
 
@@ -32,23 +32,9 @@ const idempotencyKey = uuid;
 const projectUpdate = z.object({type:z.literal('project.update'),title:z.string().trim().min(1).max(120).optional(),ratio:z.enum(['16:9','9:16','1:1']).optional(),language:z.string().min(1).max(20).optional()}).strict().refine(v=>v.title!==undefined||v.ratio!==undefined||v.language!==undefined);
 const exitSelector = z.discriminatedUnion('kind',[
   z.object({kind:z.literal('default')}).strict(),
-  z.object({kind:z.literal('success'),interactionId:objectId,optionId:objectId.optional()}).strict(),
-  z.object({kind:z.literal('timeout'),interactionId:objectId}).strict(),
+  z.object({kind:z.literal('activity'),interactionId:objectId,exitId:objectId}).strict(),
 ]);
 const commonMediaPatch={name:z.string().min(1).max(120).optional(),startTime:time.optional(),duration:duration.optional(),sourceStart:time.optional(),volume:z.number().min(0).max(1).optional(),muted:z.boolean().optional(),enabled:z.boolean().optional(),hidden:z.boolean().optional(),rect:rect.optional()};
-const styleColor=z.string().regex(/^#[0-9a-fA-F]{6}$/);
-export const interactionStylePatchSchema=z.object({
-  fontSize:z.number().min(8).max(120).nullable().optional(),fontWeight:z.number().int().min(100).max(900).nullable().optional(),textAlign:z.enum(['left','center','right']).nullable().optional(),lineHeight:z.number().min(0.8).max(3).nullable().optional(),textWrap:z.enum(['nowrap','wrap']).nullable().optional(),
-  counterFontSize:z.number().min(8).max(80).nullable().optional(),counterColor:z.string().regex(/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/).nullable().optional(),
-  cueFontSize:z.number().min(8).max(80).nullable().optional(),cueColor:z.string().regex(/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/).nullable().optional(),countdownColor:z.string().regex(/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/).nullable().optional(),countdownTrackColor:z.string().regex(/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/).nullable().optional(),
-  preset:z.enum(['solid','outline','glass','ghost']).nullable().optional(),shape:z.enum(['rounded','pill','square','oval','diamond','hexagon']).nullable().optional(),
-  fillColor:styleColor.nullable().optional(),textColor:styleColor.nullable().optional(),borderColor:styleColor.nullable().optional(),
-  fillOpacity:z.number().min(0).max(1).nullable().optional(),borderOpacity:z.number().min(0).max(1).nullable().optional(),borderWidth:z.number().int().min(0).max(4).nullable().optional(),shadow:z.enum(['none','soft','strong']).nullable().optional(),
-  backgroundImageAssetId:uuid.nullable().optional(),backgroundImageFit:z.enum(['cover','contain','stretch']).nullable().optional(),
-}).strict();
-const interactionConfig={style:interactionStylePatchSchema.nullable().optional(),achievementActions:z.object({success:achievementEffectsSchema.optional(),timeout:achievementEffectsSchema.optional()}).strict().optional(),qte:z.object({prompt:z.string().max(500).nullable().optional(),showCountdown:z.boolean().nullable().optional(),showCueLabel:z.boolean().nullable().optional()}).strict().optional()};
-const choiceOption=z.object({...interactionConfig,optionId:z.union([objectId,newId]),label:z.string().min(1).max(120),rect,targetSceneId:objectId.nullable()}).strict();
-const interactionBase={...interactionConfig,sceneId:objectId,interactionId:z.union([objectId,newId]),startTime:time,duration,relatedMediaClipId:objectId.nullable().optional()};
 export const editOperationSchema = z.union([
   projectUpdate,
   z.object({type:z.literal('achievement.upsert'),definition:achievementDefinitionSchema}).strict(),
@@ -82,14 +68,10 @@ export const editOperationSchema = z.union([
   z.object({type:z.literal('audio.restore'),sceneId:objectId,videoClipId:objectId}).strict(),
   z.object({type:z.literal('generated_video.insert'),sceneId:objectId,jobId:uuid,clipId:newId,startTime:time}).strict(),
   z.object({type:z.literal('generated_video.replace'),sceneId:objectId,clipId:objectId,jobId:uuid,shorterPolicy:z.enum(['reject','shorten']).optional()}).strict(),
-  z.object({type:z.literal('interaction.upsert'),...interactionBase,template:z.literal('choice'),options:z.array(choiceOption).min(2).max(6)}).strict(),
-  z.object({type:z.literal('interaction.upsert'),...interactionBase,template:z.literal('timed_click'),label:z.string().min(1).max(120),rect,successTargetSceneId:objectId.nullable(),timeoutTargetSceneId:objectId.nullable()}).strict(),
-  z.object({type:z.literal('interaction.upsert'),...interactionBase,template:z.literal('rapid_click'),label:z.string().min(1).max(120),rect,clickCount:z.number().int().min(2).max(20).optional(),successTargetSceneId:objectId.nullable(),timeoutTargetSceneId:objectId.nullable()}).strict(),
-  z.object({type:z.literal('interaction.upsert'),...interactionBase,template:z.literal('region'),label:z.string().min(1).max(120),rect,successTargetSceneId:objectId.nullable(),timeoutTargetSceneId:objectId.nullable()}).strict(),
   z.strictObject({type:z.literal('checkpoints.set'),policy:checkpointPolicySchema}),
   z.strictObject({type:z.literal('component.patch'),sceneId:objectId,interactionId:objectId,params:z.record(objectId,z.union([z.string(),z.number()])).optional(),resources:z.record(objectId,z.strictObject({assetId:uuid}).nullable()).optional(),rect:rect.optional()}),
-  z.object({type:z.literal('activity.upsert'),rect:rect.optional(),timeoutEffects:timeoutEffects.optional(),sceneId:objectId,interactionId:objectId,trackId:objectId.optional(),startTime:time,duration:z.number().positive().max(86400),label:z.string().trim().min(1).max(120),activity:activitySchema,relatedMediaClipId:objectId.nullable().optional(),connections:z.array(z.object({exitId:objectId,targetSceneId:objectId.nullable()}).strict()).max(12).optional()}).strict(),
-  z.object({type:z.literal('activity.target.patch'),sceneId:objectId,interactionId:objectId,targetId:objectId,feedback:z.string().max(500).optional(),name:z.string().trim().min(1).max(120).optional(),rect:rect.optional()}).strict(),
+  z.object({type:z.literal('activity.upsert'),authorAlias:z.string().trim().min(1).max(80).nullable().optional(),rect:rect.optional(),timeoutEffects:timeoutEffects.optional(),sceneId:objectId,interactionId:objectId,trackId:objectId.optional(),startTime:time,duration:z.number().positive().max(86400),label:z.string().trim().min(1).max(120),activity:authorActivitySchema,relatedMediaClipId:objectId.nullable().optional(),connections:z.array(z.object({exitId:objectId,targetSceneId:objectId.nullable()}).strict()).max(35).optional()}).strict(),
+  z.object({type:z.literal('activity.target.patch'),hit:hitSchema.nullable().optional(),style:targetStyleSchema.nullable().optional(),label:z.string().max(120).nullable().optional(),detail:z.boolean().nullable().optional(),requiredCount:z.number().int().min(1).max(100).nullable().optional(),errorHint:z.string().max(120).nullable().optional(),hint:z.string().max(120).nullable().optional(),disabled:z.boolean().nullable().optional(),sceneId:objectId,interactionId:objectId,targetId:objectId,feedback:z.string().max(500).optional(),name:z.string().trim().min(1).max(120).optional(),rect:rect.optional()}).strict(),
   z.object({type:z.literal('interaction.remove'),sceneId:objectId,interactionId:objectId}).strict(),
   z.object({type:z.literal('interaction.review'),sceneId:objectId,interactionId:objectId,expectedReviewFingerprint:z.string().length(64),note:z.string().min(1).max(500)}).strict(),
   z.object({type:z.literal('reference.upsert'),referenceId:z.union([objectId,newId]),category:z.enum(['person','scene','voice','prop']),name:z.string().min(1).max(120),description:z.string().min(1).max(10000),assetIds:z.array(uuid).min(1).max(20)}).strict(),
@@ -101,17 +83,15 @@ export const activityTraceSchema=z.object({
   available:z.array(objectId),fields:z.array(objectId),changed:z.array(objectId),feedback:z.string(),rejected:z.boolean(),
   historyLength:z.number().int(),exit:objectId.nullable(),record:objectId.nullable(),submissions:z.number().int(),review:z.boolean(),
 }).strict();
-const gesture=z.strictObject({action:z.enum(temporalActions),targetId:objectId.optional(),pointer:objectId.optional(),x:z.number().optional(),y:z.number().optional(),repeat:z.boolean().optional()});
+const gesture=z.strictObject({key:z.string().min(1).max(40).optional(),action:z.enum(temporalActions),targetId:objectId.optional(),pointer:objectId.optional(),x:z.number().optional(),y:z.number().optional(),repeat:z.boolean().optional()});
 const simulationStep=z.discriminatedUnion('type',[
   z.strictObject({type:z.enum(['save','restore']),sceneId:objectId}),
   z.strictObject({type:z.literal('temporal'),sceneId:objectId,interactionId:objectId,time:z.number().min(0).max(86400),...gesture.shape,inputs:z.array(gesture).max(32).optional(),eventId:objectId.optional(),expect:activityTraceSchema.partial().optional()}),
   z.strictObject({type:z.literal('component'),sceneId:objectId,interactionId:objectId,digest:z.string().length(64),seq:z.number().int().positive(),outputs:z.record(objectId,z.union([z.string(),z.number(),z.boolean()])),review:z.array(z.union([z.number(),z.strictObject({x:z.number(),y:z.number()})])).max(1024).optional(),eventId:objectId.optional(),expect:activityTraceSchema.partial().optional()}),
-  z.object({type:z.literal('activity'),sceneId:objectId,interactionId:objectId,action:z.enum(actions),eventId:objectId.optional(),targetId:objectId.optional(),
+  z.object({type:z.literal('activity'),sceneId:objectId,interactionId:objectId,action:z.enum(actions),point:z.strictObject({x:z.number(),y:z.number()}).optional(),eventId:objectId.optional(),targetId:objectId.optional(),
     value:z.union([z.number(),z.string().max(256),z.object({x:z.number(),y:z.number()}).strict()]).optional(),
     expect:activityTraceSchema.partial().optional()}).strict(),
   z.object({type:z.literal('advance'),sceneId:objectId,toTime:time}).strict(),
-  z.object({type:z.literal('choose'),sceneId:objectId,interactionId:objectId,optionId:objectId,atTime:time}).strict(),
-  z.object({type:z.literal('resolve_interaction'),sceneId:objectId,interactionId:objectId,outcome:z.enum(['success','timeout']),atTime:time}).strict(),
   z.object({type:z.literal('finish_scene'),sceneId:objectId}).strict(),
 ]);
 

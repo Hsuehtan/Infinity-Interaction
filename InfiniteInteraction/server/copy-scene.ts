@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { AppNode } from '../app/_types';
 import type { ProjectDocument } from '../app/infinite/model';
 import { nodeTitle } from '../app/infinite/model';
-import { getTimelineClipOutputHandleId } from '../app/_utils/timelineOutputEdges';
+
 
 export function copyActivityRecords(timeline: AppNode['data']['timeline']) {
   const activities = (timeline?.tracks ?? []).flatMap(track =>
@@ -42,11 +42,14 @@ export function copyScene(document: ProjectDocument, source: AppNode, id: string
       if (clip.type === 'button') {
         if(clip.activity){
 
+          const a=clip.activity;
+          const objects=a.version===1?a.targets.flatMap(t=>[t,...(t.options??[])]):a.kind==='native'?a.targets:[];
+          for(const object of objects) for(const key of object.keyframes??[])key.id=randomUUID();
           for(const r of activityRoutes(clip.activity))outputs.set('activity:'+oldId+':'+r.id,'activity:'+clip.id+':'+r.id);
         }
-        if (clip.choiceGroupId) clip.choiceGroupId = group(clip.choiceGroupId);
+
         if (clip.relatedMediaClipId) clip.relatedMediaClipId = clips.get(clip.relatedMediaClipId) ?? clip.relatedMediaClipId;
-        for (const kind of ['click','timeout'] as const) outputs.set(getTimelineClipOutputHandleId(oldId,kind),getTimelineClipOutputHandleId(clip.id,kind));
+
       } else if (clip.type === 'audio' && clip.sourceVideoClipId) clip.sourceVideoClipId = clips.get(clip.sourceVideoClipId) ?? clip.sourceVideoClipId;
     }
   }

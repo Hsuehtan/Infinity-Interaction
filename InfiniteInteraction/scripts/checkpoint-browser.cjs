@@ -2,8 +2,10 @@
 const { chromium } = require('playwright-core');
 const fs = require('node:fs'),
   assert = require('node:assert/strict');
-const out = '../tasks/requirements/REQ-029-advanced-play/evidence/AP15/';
-const receipt = JSON.parse(fs.readFileSync(out + 'receipt.json', 'utf8'));
+const source = '../tasks/requirements/REQ-029-advanced-play/evidence/AP15/';
+const out=process.env.II_V2_REGRESSION?'../tasks/requirements/REQ-027-interactive-clips/evidence/v2/legacy-save/':source;
+fs.mkdirSync(out,{recursive:true});
+const receipt = JSON.parse(fs.readFileSync(source + 'receipt.json', 'utf8'));
 const url = 'http://127.0.0.1:3100/p/';
 const marker = 'NOT_STORED_29';
 const trace = [];

@@ -1,0 +1,4 @@
+interface:
+  display_name: "人物服化道与音色设定"
+  short_description: "面向互动影像游戏的人物服化道与音色设定，提供可交接产物与明确质量检查"
+  default_prompt: "使用 $ii-character-prop-design 完成当前互动游戏任务，复用已有设定和确认结果，交付可核验产物。"

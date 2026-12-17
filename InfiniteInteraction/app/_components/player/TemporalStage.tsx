@@ -4,6 +4,7 @@ import { targetRect } from '@/shared/temporalRuntime.mjs';
 import type { TemporalGesture, TemporalTarget } from '@/shared/temporal';
 import type { RuntimeEvent, RuntimeSnapshot } from '../../_utils/graphRuntime';
 import type { TimelineInteractionClip } from '../../_types';
+import { ActivityButton } from './ActivityControl';
 import './temporal.css';
 
 export function contentBox(
@@ -28,6 +29,78 @@ type Props = {
   buffering: boolean;
   fit?: 'contain' | 'cover';
 };
+export function SettlementCue({
+  cue,
+  url,
+}: {
+  cue: NonNullable<RuntimeSnapshot['timedCue']>;
+  url?: string;
+}) {
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    setShown(true);
+    const timer = window.setTimeout(() => setShown(false), 2000);
+    const sound = url ? new Audio(url) : null;
+    const stop = () => sound?.pause();
+    const hide = () => {
+      if (document.hidden) stop();
+    };
+    document.addEventListener('visibilitychange', hide);
+    if (!document.hidden) void sound?.play().catch(() => {});
+    const limit = window.setTimeout(stop, 5000);
+    return () => {
+      window.clearTimeout(timer);
+      window.clearTimeout(limit);
+      document.removeEventListener('visibilitychange', hide);
+      stop();
+    };
+  }, [cue, url]);
+  return shown && cue.text ? (
+    <span className="tp-zone-message" style={{ zIndex: 45 }} role="status">
+      {cue.text}
+    </span>
+  ) : null;
+}
+
+export function HoldMeter({
+  progress,
+  ring,
+  label,
+}: {
+  progress: number;
+  ring: boolean;
+  label: string;
+}) {
+  return ring ? (
+    <svg
+      className="tp-meter"
+      aria-label={label}
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(progress * 100)}
+      viewBox="0 0 36 36"
+      width={36}
+      height={36}
+    >
+      <circle cx="18" cy="18" r="15" stroke="#0009" fill="none" strokeWidth="5" />
+      <circle
+        cx="18"
+        cy="18"
+        r="15"
+        stroke="currentColor"
+        fill="none"
+        strokeWidth="3"
+        transform="rotate(-90 18 18)"
+        pathLength="1"
+        strokeDasharray={progress + ' 1'}
+      />
+    </svg>
+  ) : (
+    <progress aria-label={label} value={progress} max={1} />
+  );
+}
+
 export function TemporalStage({
   snapshot,
   clip,
@@ -54,7 +127,8 @@ export function TemporalStage({
   const read = useCallback(() => {
     if (!paused) return readTime();
     return (
-      base.current.time + (base.current.wall ? ((performance.now() - base.current.wall) * speed) / 1000 : 0)
+      base.current.time +
+      (base.current.wall ? ((performance.now() - base.current.wall) * speed) / 1000 : 0)
     );
   }, [paused, readTime, speed]);
   const send = useCallback(
@@ -149,6 +223,19 @@ export function TemporalStage({
   useEffect(() => {
     if (blocked || buffering) preview.current?.pause();
   }, [blocked, buffering, temp.serial]);
+  useEffect(()=>{
+    if(blocked||buffering||a.version!==2||a.kind!=='native')return;
+    const keydown=(e:KeyboardEvent)=>{
+      if(e.repeat||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.defaultPrevented)return;
+      const keyTarget=a.targets.find(t=>!t.disabled&&t.key && [e.code,e.key].includes(t.key));
+      if(!keyTarget)return;
+      e.preventDefault();
+      e.stopPropagation();
+      send({action:'tap',targetId:keyTarget.id,key:keyTarget.key});
+    };
+    window.addEventListener('keydown',keydown,true);
+    return ()=>window.removeEventListener('keydown',keydown,true);
+  },[a,blocked,buffering,send]);
   if (a.version !== 2 || a.kind !== 'native') return null;
   const local = temp.us / 1e6 - clip.startTime;
   const point = (e: React.PointerEvent) => {
@@ -159,12 +246,15 @@ export function TemporalStage({
       y: (e.clientY - r.top) / r.height,
     };
   };
-  const active = a.targets.filter((t) => !t.window || (local >= t.window[0] && local < t.window[1]));
+  const active = a.targets.filter((t) => !t.disabled && (!t.window || (local >= t.window[0] && local < t.window[1])));
   const click = (t: TemporalTarget) =>
     send({ action: t.action === 'tap' ? 'tap' : 'alternative', targetId: t.id, pointer: 'alt:' + t.id });
   const keys = [' ', 'Enter'];
   const actionButton = (t: TemporalTarget, small = false) => {
     const r = targetRect(t, local);
+    const skin=t.style?.normal;
+    const cue = t.showCueLabel===false ? '' : [t.hint,t.keyLabel??t.key].filter(Boolean).join(' · ');
+    const count=t.showCueLabel!==false && (t.clickCount??1)>1 ? (temp.clicks?.[t.id]??0)+'/'+t.clickCount:'';
     const hold = temp.holds.find((h) => h.id === t.id),
       elapsed = hold ? (temp.us - hold.start) / 1e6 : 0;
     const progress = Math.min(1, elapsed / (t.holdSec ?? 1)),
@@ -183,61 +273,94 @@ export function TemporalStage({
         : t.action === 'hold' && !hold
           ? (t.trigger === 'release' ? '松开 ' : '按住 ') + t.holdSec + ' 秒'
           : '';
+
+    const bindings: React.ButtonHTMLAttributes<HTMLButtonElement> = {
+      disabled: t.disabled,
+      'aria-label': t.name,
+      'aria-pressed': !!hold,
+      title: t.hint,
+      style: small
+        ? {}
+        : {
+            backgroundImage:t.backgroundImageAssetId?'url('+JSON.stringify(snapshot.achievementSystem?.assetUrls?.[t.backgroundImageAssetId]??'')+')':undefined,
+            backgroundSize:'cover',
+            opacity:r.opacity,
+            transform:r.rotation?'rotate('+r.rotation+'deg)':undefined,
+            left: r.x * 100 + '%',
+            top: r.y * 100 + '%',
+            width: r.width * 100 + '%',
+            height: r.height * 100 + '%',
+            zIndex: 1 + (t.priority ?? 0),
+          },
+      onContextMenu: (e) => e.preventDefault(),
+      onPointerDown: (e) => {
+        if (e.button !== 0 || small) return;
+        if (alternative) {
+            send({
+              ...point(e),
+              action: t.action === 'tap' ? 'tap' : 'alternative',
+              targetId: t.id,
+              pointer: 'alt:' + t.id,
+            });
+          return;
+        }
+        e.currentTarget.setPointerCapture(e.pointerId);
+        send({ action: 'down', targetId: t.id, ...point(e) });
+      },
+      onPointerMove: (e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) send({ action: 'move', ...point(e) });
+      },
+      onPointerUp: (e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) send({ action: 'up', ...point(e) });
+      },
+      onPointerCancel: (e) => send({ action: 'cancel', pointer: 'p:' + e.pointerId }),
+      onLostPointerCapture: (e) => send({ action: 'cancel', pointer: 'p:' + e.pointerId }),
+      onKeyDown: (e) => {
+        if (!keys.includes(e.key)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.repeat) return;
+        if (small || alternative) click(t);
+        else send({ action: 'down', targetId: t.id, pointer: keyPointer });
+      },
+      onKeyUp: (e) => {
+        if (!keys.includes(e.key)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!small && !alternative) send({ action: 'up', targetId: t.id, pointer: keyPointer });
+      },
+      onBlur: () => {
+        if (hold?.pointer === keyPointer) send({ action: 'cancel', pointer: keyPointer });
+      },
+      onClick: (e) => {
+        if (small || !e.detail) click(t);
+      },
+    };
+    if (!small)
+      return (
+        <ActivityButton
+          key={t.id}
+          className="tp-zone"
+          target={{ ...t, rect: r }}
+          data-target={t.id}
+          selected={done}
+          {...bindings}
+        >
+          {!hold && (cue||count) && <span style={{position:'absolute',bottom:'6%',fontSize:skin?.cueFontSize??'0.78em',color:skin?.cueColor,textShadow:'0 1px 2px black'}}>{cue}{cue&&count?' · ':''}{count&&<span style={{color:skin?.counterColor,fontSize:skin?.counterFontSize}}>{count}</span>}</span>}
+          {t.showCountdown && <span aria-hidden style={{position:'absolute',bottom:0,left:0,height:3,width:'100%',background:skin?.countdownTrackColor}}>
+            <span style={{display:'block',height:'100%',background:skin?.countdownColor??'currentColor',width:Math.max(0,100*(1-local/clip.duration))+'%'}}/>
+          </span>}
+          {hold && <HoldMeter ring={t.progress === 'ring'} label={label} progress={progress} />}
+        </ActivityButton>
+      );
     return (
       <button
         key={t.id}
         type="button"
         data-target={t.id}
-        aria-label={t.name}
-        aria-pressed={!!hold}
         className={small ? 'tp-small' : 'tp-object'}
         data-hit={done || undefined}
-        style={
-          small
-            ? {}
-            : {
-                left: r.x * 100 + '%',
-                top: r.y * 100 + '%',
-                width: r.width * 100 + '%',
-                height: r.height * 100 + '%',
-                zIndex: 1 + (t.priority ?? 0),
-              }
-        }
-        onContextMenu={(e) => e.preventDefault()}
-        onPointerDown={(e) => {
-          if (e.button !== 0 || small || alternative) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          send({ action: 'down', targetId: t.id, ...point(e) });
-        }}
-        onPointerMove={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) send({ action: 'move', ...point(e) });
-        }}
-        onPointerUp={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) send({ action: 'up', ...point(e) });
-        }}
-        onPointerCancel={(e) => send({ action: 'cancel', pointer: 'p:' + e.pointerId })}
-        onLostPointerCapture={(e) => send({ action: 'cancel', pointer: 'p:' + e.pointerId })}
-        onKeyDown={(e) => {
-          if (!keys.includes(e.key)) return;
-          e.preventDefault();
-          e.stopPropagation();
-          if (e.repeat) return;
-          if (small || alternative) click(t);
-          else send({ action: 'down', targetId: t.id, pointer: keyPointer });
-        }}
-        onKeyUp={(e) => {
-          if (keys.includes(e.key)) {
-            e.preventDefault();
-            e.stopPropagation();
-            if (!small && !alternative) send({ action: 'up', targetId: t.id, pointer: keyPointer });
-          }
-        }}
-        onBlur={() => {
-          if (hold?.pointer === keyPointer) send({ action: 'cancel', pointer: keyPointer });
-        }}
-        onClick={(e) => {
-          if (small || alternative || !e.detail) click(t);
-        }}
+        {...bindings}
       >
         <span>
           {label}
@@ -265,13 +388,31 @@ export function TemporalStage({
   };
   const smallTargets = active.filter((t) => {
     const r = targetRect(t, local);
-    return box && (r.width * box.width < 44 || r.height * box.height < 44);
+    return (
+      t.style?.normal?.showLabel !== false &&
+      !t.hit &&
+      !t.disabled &&
+      box &&
+      (r.width * box.width < 44 || r.height * box.height < 44)
+    );
   });
   return (
     <>
-      <div className="tp-layer" ref={layer} style={box} inert={blocked}>
+      <div className="tp-layer" data-time={temp.us / 1e6} ref={layer} style={box} inert={blocked}>
         {active.map((t) => actionButton(t))}
-        <span role="status" className="sr-only">
+        <span
+          role="status"
+          className={
+            active.some(
+              (t) =>
+
+                temp.feedbackId === t.id &&
+                (t.feedback || draft.rejected || t.trigger === 'release'),
+            )
+              ? 'tp-zone-message'
+              : 'sr-only'
+          }
+        >
           {draft.feedback}
         </span>
       </div>
@@ -281,7 +422,9 @@ export function TemporalStage({
         </div>
       )}
       {(audioError || buffering) && (
-        <span className="tp-notice">{buffering ? '缓冲中 · 保留进度' : '试听暂不可用 · 可再次点按'}</span>
+        <span className="tp-notice">
+          {buffering ? '缓冲中 · 保留进度' : '试听暂不可用 · 可再次点按'}
+        </span>
       )}
     </>
   );

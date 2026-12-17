@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="480" viewBox="0 0 360 480">
+ <defs>
+  <linearGradient id="coat" x1="0" y1="0" x2=".96" y2=".6"><stop stop-color="#899890"/><stop offset=".3" stop-color="#637f78"/><stop offset="1" stop-color="#344d4b"/></linearGradient>
+  <linearGradient id="face" x2=".9" y2=".55"><stop stop-color="#dbc29e"/><stop offset=".72" stop-color="#bba789"/><stop offset="1" stop-color="#958e79"/></linearGradient>
+  <pattern id="weave" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5 5 0" stroke="#c4c0a0" stroke-opacity=".15"/></pattern>
+ </defs>
+ <!-- Body, separate forearm and separate hat are islands on one transparent artwork. -->
+ <g>
+  <path d="m66 301 38-2 7 133-28 9-17-71z" fill="#3c4841"/><path d="m107 299 39-6-1 137-25 8-16-78z" fill="#50594d"/>
+  <g fill="#283831" stroke="#a49e81"><path d="m84 429 25-2 3 15-42 3q-22-5 14-16z"/><path d="m120 428 25-3 8 15-39 4q-15-5 6-16z"/></g>
+  <path d="M66 137q5-21 25-30l24-11 28 16 21 27q11 25 9 61l13 94q-22 20-56 24l-19-16-10 18-53-6 9-84z" fill="url(#coat)" stroke="#2c4542" stroke-width="2.5"/>
+  <path d="m68 141 35 20-20 19 19 13-7 92m69-117-15 62 21 46m-53-98 17 125M60 271l28 2-2 11-28-2" stroke="#374e47" stroke-width="2" fill="none"/>
+  <path d="m75 133 30 19 11-39-20-10z" fill="#c3bd9f"/><path d="m78 134 26 33-14 16-20-32z" fill="#814e3d"/>
+  <path d="m113 149 19-26-13-13-9 15z" fill="#adc0af"/>
+  <path d="M79 94q-9-28 1-52 10-20 34-20 29 0 40 25 5 13-4 41l-15 18-13 18-22-8-3-15-10 2-13-5 2-12-9-3z" fill="url(#face)" stroke="#5a5c4e" stroke-width="1.8"/>
+  <path d="M75 64q-6-32 18-45 24-13 48 4 22 15 16 47l-13 24-10 2 1-29q-31 1-42-11l-12 10z" fill="#c2c6ad"/>
+  <g stroke="#708377" fill="none"><path d="M83 45q16-21 43-16m-38 9q26-12 45-3m-28 6q23-5 39 8m-26-2q23 7 27 18"/><path d="m84 71 13-3m-11 19 6 1m0 12 12-2" stroke="#626353"/></g>
+  <path d="m85 74 9 1" stroke="#524e41" stroke-width="2.2"/>
+  <path d="m152 140q22 10 26 45l-8 37-25-5 6-40z" fill="url(#coat)" stroke="#40554c"/>
+  <path d="M57 170q-9 19-13 60l15 16 17-13 8-50z" fill="url(#coat)"/>
+  <path d="m43 229 18 1 2 18-3 10-7-2-4 5-7-5z" fill="url(#face)"/>
+  <path d="m58 190-10 92 24 26 27-1 9-102z" fill="url(#weave)"/>
+  <g fill="#b3a27c"><circle cx="107" cy="199" r="2.3"/><circle cx="111" cy="227" r="2.3"/><circle cx="115" cy="256" r="2.3"/></g>
+ </g>
+ <g transform="translate(212 12)"><path d="m9 39 21-7 9-24 43-5 16 27 25 6q6 5-9 9-51 12-103 2z" fill="#706b53" stroke="#334a42" stroke-width="2"/><path d="m29 30 70-5 4 9-75 6z" fill="#45524a"/><path d="m38 11 34-5 10 1" stroke="#b8ae89" fill="none"/></g>
+ <g transform="translate(212 92)"><path d="m5 52 12-19 27-5 9 16-20 11-16 15-13-2z" fill="url(#face)"/><path d="m39 25 66-8 21 12-4 21-71 1z" fill="url(#coat)" stroke="#334a43"/><path d="m41 25 9-1 7 28-8 1z" fill="#b6bda2"/><path d="m64 31 44-7" stroke="#9eae99" fill="none"/></g>
+</svg>
