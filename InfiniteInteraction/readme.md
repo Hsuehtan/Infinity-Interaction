@@ -1,33 +1,28 @@
-# Infinite Interaction
+# Infinite Interaction · 应用开发
 
-基于 OpenFMV 的独立浏览器互动视频工作台。正式研发目录为本目录。2026-10-07 用户确认 `../MVPdemo`、`../UXdemo`、`../OpenFMV` 为历史 Demo/参考项目，解除只读保护，目录内所有文件统一归入 P3；随后授权按 [归档规格](../docs/specs/11-p2-p3-archive.md) 打包、校验后移除原件，恢复入口见 [归档索引](../archive/document-review-2026-12-12/recovery.md#p2-p3-archive-2026-10-07)。
+[中文首页](../README.md) · [English](../README.en.md) · [试玩作品](../README.md#试玩作品) · [开发指南](../README.md#开发指南)
 
-## 当前交付状态
-
-已接通 PostgreSQL 项目、预置账号登录、所有权校验、幂等命令、revision 冲突、撤销重做、故事画布、场景资料/出口、四分类参考设定，以及原生 NodeTimeline 的初步云保存适配。
-
-已接通私有 S3 上传、持久媒体核验 Worker、项目素材库和原生素材采用。仍在开发：生产媒体处理隔离与清理、四种互动模板专项适配、完善自动保存恢复/跨场景状态、真实视频供应商/任务 Worker/模型管理/共享助手、不可变 Web 发布、全量移动端及创作者验收。本版本不是完整 P0。
+本目录包含浏览器工作台、服务端、后台任务和播放器。创作者可以用上传的素材编排故事、剪辑场景、设置互动并试玩。AI 工坊及外部 Agent 需要额外配置。功能与测试范围见[项目首页](../README.md)。
 
 ## 本机运行
 
-需要 Node 22+、npm、Docker。所有命令都在本目录执行。
+首次安装、数据库迁移与创建本地账号请按[本地启动](../README.md#本地启动)操作。已在此目录时，直接从 `npm ci` 开始。此处的命令都在 `InfiniteInteraction/` 下执行。
 
 ```sh
-npm ci
-cp .env.example .env.local
-docker compose up -d postgres storage
-npm run db:migrate
-INITIAL_PASSWORD='<自行设置至少12位密码>' npm run user:create -- <账号名> --admin
+docker compose up -d --wait postgres storage
 npm run dev
 ```
 
-另开终端运行 `npm run worker:media`，处理上传核验队列。打开 http://127.0.0.1:3100，用刚创建的账号登录。当前只提供管理员预置账号，不开放公网上线注册。开发凭据只适用于本机容器；外部部署需配置独立私有数据库、对象存储、HTTPS 与服务凭据。
+打开 [本地工作台](http://127.0.0.1:3100)。`npm run dev` 会启动网页、素材核验和生成任务处理进程。发布作品时另开终端运行 `npm run worker:publish`，详见[发布与离线播放](../README.md#发布与离线播放)。
+
+示例配置仅供本机开发。外部部署需要独立的私有数据库、对象存储、HTTPS 和服务凭据。
 
 已有浏览器验收账号只属于隔离开发环境，不是生产初始管理员。不得把验收账号或其密码用于公网部署。
 
 ## 检查
 
 ```sh
+node scripts/build-ipc-contract.js
 npm run typecheck
 npm run lint
 npm run test:run
@@ -39,9 +34,9 @@ npm run build
 
 ## 外部 Agent MCP
 
-外部 MCP 默认关闭。完成数据库迁移后设置 `MCP_ENABLED=true` 并重启服务，登录工作台后从“外部 Agent”创建用户级连接；Token 只显示一次，应存入客户端安全配置。Streamable HTTP 地址为 `${APP_ORIGIN}/api/mcp`，使用 `Authorization: Bearer <token>`。写作品、生成和 unlisted 发布采用准备与执行两步。Agent 可用返回的 proposalId/payloadHash 直接执行 pending 提案，无需网页人工审批；是否征求确认由 Agent 的运行策略决定。原 Web 审阅入口仍可选使用。
+外部 MCP 默认关闭。请按[首页的服务端配置](../README.md#扩展创作方式)启用 MCP V2，再按[客户端连接指南](../skills/ii-mcp-ops/references/connection.md)新建连接。服务地址为 `${APP_ORIGIN}/api/mcp/v2`。令牌只显示一次，请保存在客户端的安全存储中。
 
-本机 Codex CLI 交互连接（先启动工作台，再按提示粘贴 Token）：
+如需连接 MCP V2，请使用上述连接指南中的 Codex 配置。下方本机辅助脚本连接的是早期的 `/api/mcp` 端点，仅用于该接口的单独联调。
 
 ```sh
 zsh scripts/mcp-codex-connect.zsh
@@ -49,7 +44,7 @@ zsh scripts/mcp-codex-connect.zsh
 
 脚本通过 `--no-daemon` 独立启动 CLI，让当前终端的 Token 和本地代理例外传入 MCP 客户端；`0.162.0-alpha.2` 默认复用的后台服务可能没有这些环境变量。Token 仅保留在本次进程环境中。启动后读取实际账号与项目列表；也可添加 `--verify` 做一次性只读验证。该方式不会把 Token 配置给已有桌面会话。
 
-自动验收：
+需要验证早期接口和本机客户端时，可按需执行以下检查。
 
 ```sh
 npm run build
@@ -59,9 +54,9 @@ npm run test:mcp-codex-agent
 
 `test:mcp-codex-agent` 使用本机 Codex CLI 和一次性账号/Token：Agent 经 MCP 创建 pending 提案，第二轮直接执行并回读项目，全程不创建网页登录会话或批准记录，随后清理全部测试数据。它会消耗本机 Codex 账号用量；只在需要真实 Agent 联调时运行。
 
-完整能力、部署安全边界和 33 个工具契约见 [规格 12](../docs/specs/12-external-agent-mcp-implementation.md)、[规格 13](../docs/specs/13-external-agent-mcp-api.md)及 [MCP 验收报告](../tasks/reports/mcp-implementation-2026-10-11.md)。公网部署必须使用 HTTPS，并令 `APP_ORIGIN` 与反向代理实际 Host/Origin 完全一致。
+接口定义见 [MCP V2 规格](../docs/specs/15-external-agent-mcp-api-v2.md)与[互动创作接口](../docs/specs/19-mcp-game-creation-api.md)。公网部署时应使用 HTTPS，确保 `APP_ORIGIN` 与反向代理对外提供的源一致。
 
-dev/build 不同时运行，两者共用 `.next`。原生来源的本机文件/CLI API 没有加入活动路由。`__tests__/legacy/localAssetRoute.test.ts` 仅保留历史测试源码，不再算 SaaS 通过证据。其余原生回归仍执行；详见 `../tasks/reports/`。
+dev/build 不同时运行，两者共用 `.next`。原生来源的本机文件/CLI API 没有加入活动路由。`__tests__/legacy/localAssetRoute.test.ts` 仅保留历史测试源码，不再算 SaaS 通过证据。其余原生回归可通过上述测试命令执行。
 
 ## 数据与复用
 
