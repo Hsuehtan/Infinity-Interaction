@@ -1,19 +1,19 @@
 # Infinite Interaction · 应用开发
 
-[中文首页](../README.md) · [English](../README.en.md) · [试玩作品](../README.md#试玩作品) · [开发指南](../README.md#开发指南)
+[中文首页](../README.md) · [English](../README.en.md) · [功能截图](../README.md#故事画布) · [开发指南](../docs/guides/getting-started.md#开发指南)
 
-本目录包含浏览器工作台、服务端、后台任务和播放器。创作者可以用上传的素材编排故事、剪辑场景、设置互动并试玩。AI 工坊及外部 Agent 需要额外配置。功能与测试范围见[项目首页](../README.md)。
+本目录包含浏览器工作台、服务端、后台任务和播放器。创作者可以用上传的素材编排故事、剪辑场景、设置互动并试玩。AI 工坊及外部 Agent 需要额外配置。可先浏览[功能截图](../README.md)或阅读[入门指南](../docs/guides/getting-started.md)。
 
 ## 本机运行
 
-首次安装、数据库迁移与创建本地账号请按[本地启动](../README.md#本地启动)操作。已在此目录时，直接从 `npm ci` 开始。此处的命令都在 `InfiniteInteraction/` 下执行。
+首次安装、数据库迁移与创建本地账号请按[本地启动](../docs/guides/getting-started.md#本地启动)操作。已在此目录时，直接从 `npm ci` 开始。此处的命令都在 `InfiniteInteraction/` 下执行。
 
 ```sh
 docker compose up -d --wait postgres storage
 npm run dev
 ```
 
-打开 [本地工作台](http://127.0.0.1:3100)。`npm run dev` 会启动网页、素材核验和生成任务处理进程。发布作品时另开终端运行 `npm run worker:publish`，详见[发布与离线播放](../README.md#发布与离线播放)。
+打开 [本地工作台](http://127.0.0.1:3100)。`npm run dev` 会启动网页、素材核验和生成任务处理进程。发布作品时另开终端运行 `npm run worker:publish`，详见[发布与离线播放](../docs/guides/getting-started.md#发布与离线播放)。
 
 示例配置仅供本机开发。外部部署需要独立的私有数据库、对象存储、HTTPS 和服务凭据。
 
@@ -34,7 +34,7 @@ npm run build
 
 ## 外部 Agent MCP
 
-外部 MCP 默认关闭。请按[首页的服务端配置](../README.md#扩展创作方式)启用 MCP V2，再按[客户端连接指南](../skills/ii-mcp-ops/references/connection.md)新建连接。服务地址为 `${APP_ORIGIN}/api/mcp/v2`。令牌只显示一次，请保存在客户端的安全存储中。
+外部 MCP 默认关闭。请按[入门指南的服务端配置](../docs/guides/getting-started.md#扩展创作方式)启用 MCP V2，再按[客户端连接指南](../skills/ii-mcp-ops/references/connection.md)新建连接。服务地址为 `${APP_ORIGIN}/api/mcp/v2`。令牌只显示一次，请保存在客户端的安全存储中。
 
 如需连接 MCP V2，请使用上述连接指南中的 Codex 配置。下方本机辅助脚本连接的是早期的 `/api/mcp` 端点，仅用于该接口的单独联调。
 

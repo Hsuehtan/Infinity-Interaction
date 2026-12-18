@@ -10,7 +10,7 @@
 
 课堂微课、公众科普和青少年情境教育从 [教育互动视频统筹](ii-edu-director/SKILL.md) 进入。单项委托可直接使用 [学习目标与教学设计](ii-edu-learning-design/SKILL.md)、[内容与学科审校](ii-edu-content-review/SKILL.md)、[教学讲解与情境脚本](ii-edu-scriptwriting/SKILL.md)、[互动练习与反馈](ii-edu-interaction-design/SKILL.md) 或 [教学视觉与分镜](ii-edu-visual-direction/SKILL.md)。
 
-按[学习任务与证据](ii-edu-director/references/evaluation-design.md)区分岗位交接、艺术创作、工程试验、公益行动与界限沟通。已有的[三类入门课型](ii-edu-director/references/course-types.md)附完整样课。教学作品共用下方的视频、MCP 和播放器能力。[先试一道彩带题](../docs/showcase/try.md) · [下载完整微课](../docs/showcase/ribbon.zip?raw=true) · [查看教案](ii-edu-director/references/ribbon.md)
+按[学习任务与证据](ii-edu-director/references/evaluation-design.md)区分岗位交接、艺术创作、工程试验、公益行动与界限沟通。已有的[三类入门课型](ii-edu-director/references/course-types.md)附完整样课。教学作品共用下方的视频、MCP 和播放器能力。[查看教案](ii-edu-director/references/ribbon.md)
 
 教学与游戏共用[八种 VibeMotion 拍法](ii-vibemotion-storyboard/references/motion-direction.md)和[本地模板工程](ii-vibemotion-production/references/templates.md)。
 
@@ -34,6 +34,6 @@
 
 同一个游戏可以让演员实拍感的段落走 AI 视频，让档案比对、机制路径或纸偶表演走 VibeMotion。两条路线共享剧本、玩法、设定和装配；在 G1 按场景记下选择。代码动效可从[三号声筒分镜](ii-vibemotion-production/assets/sound-cabinet/storyboard.md)开始，按[本地渲染指南](ii-vibemotion-production/references/rendering.md)独立出片。
 
-[下载《三号声筒》](../docs/showcase/sound.zip?raw=true)，解压后打开 `sound/index.html`。先选照片或试音，再尝试接通声筒，或等到超时体验另一个结局。互动时机和出口见[分镜计划](ii-vibemotion-production/assets/sound-cabinet/motion-plan.json)。
+互动时机和出口见[分镜计划](ii-vibemotion-production/assets/sound-cabinet/motion-plan.json)。
 
 制作分段影像可先看 [一分钟分支分镜](ii-storyboard-design/references/one-minute-pov.md)，再按 [提示词与参考图](ii-video-production/references/prompt-and-references.md) 逐镜备料和试拍。普通分支按剧情选切点；超出单次时长且确实要一镜到底时，使用 [连续长镜续拍](ii-video-production/references/continuous-take.md)。实片按 [剪辑点与分支验收](ii-video-production/references/continuity-review.md) 检查。
