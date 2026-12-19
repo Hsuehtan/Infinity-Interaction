@@ -77,7 +77,7 @@
 Infinite Interaction 通过 **MCP V2** 对接主流 Agent。点击品牌标识查看接入说明或产品页。
 
 <p align="center">
-  <a href="https://code.claude.com/docs/en/mcp"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/cloud.svg" width="48%"><img src="docs/showcase/agents/cloud.svg" width="24%" alt="Cloud"></picture></a>
+  <a href="https://code.claude.com/docs/en/mcp"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/claude.svg" width="48%"><img src="docs/showcase/agents/claude.svg" width="24%" alt="Claude"></picture></a>
   <a href="https://docs.trae.cn/ide/add-mcp-servers"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/trae.svg" width="48%"><img src="docs/showcase/agents/trae.svg" width="24%" alt="TRAE"></picture></a>
   <a href="https://open.workbuddy.cn/docs/connector"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/workbuddy.svg" width="48%"><img src="docs/showcase/agents/workbuddy.svg" width="24%" alt="WorkBuddy"></picture></a>
   <a href="https://docs.qoder.com/zh/qoder/connectors"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/qoder.svg" width="48%"><img src="docs/showcase/agents/qoder.svg" width="24%" alt="Qoder"></picture></a>
