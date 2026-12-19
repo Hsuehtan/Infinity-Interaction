@@ -1,4 +1,8 @@
-<svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="82" viewBox="0 0 200 82" role="img" aria-labelledby="name">
+<title id="name">WorkBuddy</title>
+<!-- WorkBuddy · https://www.workbuddy.cn/ -->
+<style>@media (prefers-color-scheme:dark){text{fill:#f4f6fa}}</style>
+<svg x="20" y="24" width="34" height="34" viewBox="0 0 40 40" fill="none">
 <g clip-path="url(#clip0_542_3370)">
 <rect width="40" height="40" rx="20" fill="url(#paint0_linear_542_3370)"/>
 <g filter="url(#filter0_f_542_3370)">
@@ -26,4 +30,6 @@
 <rect width="40" height="40" rx="20" fill="white" style="fill:white;fill-opacity:1;"/>
 </clipPath>
 </defs>
+</svg>
+<text x="61" y="49.3" font-family="Helvetica Neue,Arial,sans-serif" font-weight="700" font-size="22" letter-spacing="-0.8" textLength="118" lengthAdjust="spacingAndGlyphs" fill="#121418">WorkBuddy</text>
 </svg>

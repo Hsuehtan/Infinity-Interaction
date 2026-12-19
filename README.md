@@ -76,22 +76,18 @@
 
 ## 用 AI Agent 创作
 
-Infinite Interaction 通过 **MCP V2** 对接主流 Agent。点击 Logo 查看接入说明或产品页。
+Infinite Interaction 通过 **MCP V2** 对接主流 Agent。点击品牌标识查看接入说明或产品页。
 
-<table>
-  <tr>
-    <td align="center" width="200"><a href="https://code.claude.com/docs/en/mcp"><img src="docs/showcase/agents/claude-code.png" width="44" alt=""><br><sub><b>Claude Code</b></sub></a></td>
-    <td align="center" width="200"><a href="https://learn.chatgpt.com/docs/extend/mcp?surface=cli"><img src="docs/showcase/agents/codex.png" width="52" alt=""><br><sub><b>Codex</b></sub></a></td>
-    <td align="center" width="200"><a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt"><img src="docs/showcase/agents/chatgpt.png" width="44" alt=""><br><sub><b>ChatGPT</b></sub></a></td>
-    <td align="center" width="200"><a href="https://cursor.com/docs/context/mcp"><img src="docs/showcase/agents/cursor.png" width="44" alt=""><br><sub><b>Cursor</b></sub></a></td>
-  </tr>
-  <tr>
-    <td align="center" width="200"><a href="https://open.workbuddy.cn/docs/connector"><img src="docs/showcase/agents/workbuddy.svg" width="44" alt=""><br><sub><b>WorkBuddy</b></sub></a></td>
-    <td align="center" width="200"><a href="https://www.doubao.com/work"><img src="docs/showcase/agents/doubao-work.png" width="44" alt=""><br><sub><b>豆包工作</b></sub></a></td>
-    <td align="center" width="200"><a href="https://docs.qwenwork.cn/features/connectors"><img src="docs/showcase/agents/qwenwork.png" width="44" alt=""><br><sub><b>千问办公</b></sub></a></td>
-    <td align="center" width="200"><a href="https://coder.com/docs/ai-coder/agents/platform-controls/mcp-servers"><img src="docs/showcase/agents/coder.svg" width="44" alt=""><br><sub><b>Coder</b></sub></a></td>
-  </tr>
-</table>
+<p align="center">
+  <a href="https://code.claude.com/docs/en/mcp"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/claude-code.svg" width="48%"><img src="docs/showcase/agents/claude-code.svg" width="24%" alt="Claude Code"></picture></a>
+  <a href="https://learn.chatgpt.com/docs/extend/mcp?surface=cli"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/codex.svg" width="48%"><img src="docs/showcase/agents/codex.svg" width="24%" alt="Codex"></picture></a>
+  <a href="https://open.workbuddy.cn/docs/connector"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/workbuddy.svg" width="48%"><img src="docs/showcase/agents/workbuddy.svg" width="24%" alt="WorkBuddy"></picture></a>
+  <a href="https://docs.qoder.com/zh/qoder/connectors"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/qoder.svg" width="48%"><img src="docs/showcase/agents/qoder.svg" width="24%" alt="Qoder"></picture></a>
+  <a href="https://cursor.com/docs/context/mcp"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/cursor.svg" width="48%"><img src="docs/showcase/agents/cursor.svg" width="24%" alt="Cursor"></picture></a>
+  <a href="https://www.doubao.com/work"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/doubao-work.svg" width="48%"><img src="docs/showcase/agents/doubao-work.svg" width="24%" alt="豆包工作"></picture></a>
+  <a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/chatgpt.svg" width="48%"><img src="docs/showcase/agents/chatgpt.svg" width="24%" alt="ChatGPT"></picture></a>
+  <a href="https://docs.qwenwork.cn/features/connectors"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/qwenwork.svg" width="48%"><img src="docs/showcase/agents/qwenwork.svg" width="24%" alt="千问办公"></picture></a>
+</p>
 
 支持 Streamable HTTP 和 Bearer 认证的客户端可直连。ChatGPT 需使用远程 MCP 服务。部分客户端还需管理员授权或适配认证方式。
 
