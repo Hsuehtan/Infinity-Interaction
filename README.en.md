@@ -43,28 +43,28 @@ The screenshot above shows the editor. These **eight animated illustrations** sh
 | Tap · Light the window | Choice · Day or night |
 | :---: | :---: |
 | ![A tap on the pendant lamp lights the croissant on the counter](docs/showcase/native/tap.gif) | ![Choosing the moon switches the storefront from day to night](docs/showcase/native/choice.gif) |
-| Tap the lamp’s hotspot to light the window. Text buttons and moving objects can also be targets. | Pick the sun for daytime or the moon for night. Text options and objects on screen can lead to different scenes. |
+| Tap the lamp to light the window. Buttons and moving targets work too. | Choose the moon for night. Text or objects can lead to new scenes. |
 
 #### Timing and duration
 
-| Timed action · Ring three times | Hold · Pour a coffee |
+| Timed action · Ring the bell | Hold · Pour coffee |
 | :---: | :---: |
 | ![The bell rings three times before the timer runs out and a check mark appears](docs/showcase/native/timed.gif) | ![Holding the machine button fills a progress ring as coffee pours into the cup](docs/showcase/native/hold.gif) |
-| Ring the bell three times before time runs out. Authors can also set a single tap or keypress and route success and timeout to different scenes. | Hold the button until the ring fills. You can also trigger an action when the viewer releases after charging up. |
+| Ring three times before time runs out, or set a tap or keypress. | Hold until the ring fills, or set the action to trigger on release. |
 
 #### Position and movement
 
-| Mark · Locate the bakery | Drag and drop · Bag the pastry |
+| Mark · Find the bakery | Drag and drop · Pack a pastry |
 | :---: | :---: |
 | ![A pin lands on the spot the viewer selects on the neighborhood map](docs/showcase/native/mark.gif) | ![The viewer drags a croissant into the outlined bag opening and releases it](docs/showcase/native/drag.gif) |
-| Point to the bakery on the map. The interaction records the coordinates of the selected spot. | Drag the croissant off the plate and release it inside the target area at the top of the bag. |
+| Mark the bakery on the map to record its coordinates. | Drag the croissant into the outlined area and release it. |
 
 #### Input and recall
 
-| Input · Submit an order number | Results · Show the saved number |
+| Input · Order number | Results · Pickup board |
 | :---: | :---: |
 | ![The viewer enters 2, 7 and 4, then confirms to print ticket 274](docs/showcase/native/input.gif) | ![The pickup board reads the earlier submission and displays 274 automatically](docs/showcase/native/result.gif) |
-| Enter **274** and confirm the order number. Input fields can accept numbers or text. | In the next scene, the pickup board displays **274** from the earlier submission. The result is read-only. |
+| Enter **274** and confirm. Fields accept numbers or text. | The next scene displays **274** on the read-only pickup board. |
 
 ### Custom interactions with AI and the SDK
 
