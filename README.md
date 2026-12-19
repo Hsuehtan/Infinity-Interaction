@@ -1,6 +1,6 @@
 <h1 align="center"><img src="docs/showcase/banner.png" alt="Infinite Interaction · 故事画布上的场景与分支" width="100%"></h1>
 
-**简体中文** · [English](README.en.md)　｜　[故事画布](#故事画布) · [场景剪辑](#场景剪辑) · [素材库](#素材库) · [设定](#设定) · [互动玩法](#互动玩法) · [个人 Agent](#接入个人-agent) · [创作 Skill](#创作-skill-套件)
+**简体中文** · [English](README.en.md)　｜　[故事画布](#故事画布) · [场景剪辑](#场景剪辑) · [素材库](#素材库) · [设定](#设定) · [互动玩法](#互动玩法) · [AI Agent](#用-ai-agent-创作) · [创作 Skill](#创作-skill-套件)
 
 **Infinite Interaction** 是一款在浏览器中使用的互动视频编辑器。把镜头连成故事，在画面里放入选择、热区或限时挑战，让观众的操作决定下一幕。
 
@@ -74,17 +74,49 @@
 
 ![自定义组件面板提供导入入口，调平展台已插入互动轨，右侧显示播放方式和实例参数](docs/showcase/sdk.jpg)
 
-## 接入个人 Agent
+## 用 AI Agent 创作
 
-你可以在 Codex 等支持 MCP 的客户端里描述想改的剧情。Agent 通过 **MCP V2** 读取项目里的场景、素材和设定，把互动放上时间线，连接分支并模拟不同选择的结果。回到浏览器，就能在同一张故事画布上继续编辑。
+Infinite Interaction 通过 **MCP V2** 对接主流 Agent。点击 Logo 查看接入说明或产品页。
 
-![工作台的新建连接窗口，显示连接名称、有效期和 MCP V2 服务地址](docs/showcase/agent.png)
+<table>
+  <tr>
+    <td align="center" width="200"><a href="https://code.claude.com/docs/en/mcp"><img src="docs/showcase/agents/claude-code.png" width="44" alt=""><br><sub><b>Claude Code</b></sub></a></td>
+    <td align="center" width="200"><a href="https://learn.chatgpt.com/docs/extend/mcp?surface=cli"><img src="docs/showcase/agents/codex.png" width="52" alt=""><br><sub><b>Codex</b></sub></a></td>
+    <td align="center" width="200"><a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt"><img src="docs/showcase/agents/chatgpt.png" width="44" alt=""><br><sub><b>ChatGPT</b></sub></a></td>
+    <td align="center" width="200"><a href="https://cursor.com/docs/context/mcp"><img src="docs/showcase/agents/cursor.png" width="44" alt=""><br><sub><b>Cursor</b></sub></a></td>
+  </tr>
+  <tr>
+    <td align="center" width="200"><a href="https://open.workbuddy.cn/docs/connector"><img src="docs/showcase/agents/workbuddy.svg" width="44" alt=""><br><sub><b>WorkBuddy</b></sub></a></td>
+    <td align="center" width="200"><a href="https://www.doubao.com/work"><img src="docs/showcase/agents/doubao-work.png" width="44" alt=""><br><sub><b>豆包工作</b></sub></a></td>
+    <td align="center" width="200"><a href="https://docs.qwenwork.cn/features/connectors"><img src="docs/showcase/agents/qwenwork.png" width="44" alt=""><br><sub><b>千问办公</b></sub></a></td>
+    <td align="center" width="200"><a href="https://coder.com/docs/ai-coder/agents/platform-controls/mcp-servers"><img src="docs/showcase/agents/coder.svg" width="44" alt=""><br><sub><b>Coder</b></sub></a></td>
+  </tr>
+</table>
 
-> **授权范围**　连接覆盖该账号当前和未来的全部项目，包括生成和发布。请只连接可信客户端，在 Agent 端设置预算和确认规则。可随时在「外部 Agent」中撤销连接。
+支持 Streamable HTTP 和 Bearer 认证的客户端可直连。ChatGPT 需使用远程 MCP 服务。部分客户端还需管理员授权或适配认证方式。
 
-1. **创建连接。** [启用 MCP V2](docs/guides/getting-started.md#扩展创作方式) 后，在工作台左侧打开「外部 Agent → 新建连接」，填写名称和有效期，点击「创建连接」。
-2. **配置客户端。** 选择 Streamable HTTP，填入窗口底部的 MCP V2 地址（以 `/api/mcp/v2` 结尾）。Token 只显示一次，请存入客户端的安全配置，用作 Bearer 凭据。详见 [Codex 配置示例](skills/ii-mcp-ops/references/connection.md#codex)。
-3. **先做只读验证。** 给 Agent 发送「只调用 `mcp_get_account` 和 `mcp_list_projects`，告诉我当前账号、API 版本和可见的项目，不修改数据。」确认账号和项目正确，API 版本为 2。
+### 一键复制接入指令
+
+[启用 MCP V2](docs/guides/getting-started.md#扩展创作方式) 后，在工作台选择「外部 Agent → 新建连接」。创建成功后，点击下方代码块右上角的复制按钮，把指令发给 Agent。
+
+```text
+请帮我连接 Infinite Interaction。
+先问我 MCP V2 地址（/api/mcp/v2）。
+使用 Streamable HTTP，指导我在客户端
+安全设置中填写 Bearer Token。
+请勿在对话中索取密钥。连接后只调用
+mcp_get_account 和 mcp_list_projects
+核对账号、API 版本和项目，不修改数据。
+```
+
+> 连接覆盖当前和未来的全部项目。请让 Agent 在付费生成或发布前征得你的确认。可随时在「外部 Agent」撤销连接。[Codex 配置示例](skills/ii-mcp-ops/references/connection.md#codex)
+
+| 创作环节 | Agent 能做什么 |
+| --- | --- |
+| 视频生产 | 按分镜生成图片和视频，跟踪进度并将素材加入项目。需先配置模型。 |
+| 玩法装配 | 在时间线上加入选择、热区或限时挑战，连接不同的剧情分支。 |
+| 分支测试 | 模拟成功、失败和超时，检查每种结果会进入哪一幕。 |
+| 导出发布 | 导出可编辑的工程包。经你确认后，固定作品版本并发布分享链接。 |
 
 ## 创作 Skill 套件
 

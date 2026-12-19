@@ -1,6 +1,6 @@
 <h1 align="center"><img src="docs/showcase/banner.png" alt="Infinite Interaction · Branching scenes on the story canvas" width="100%"></h1>
 
-[简体中文](README.md) · **English**　｜　[Story canvas](#story-canvas) · [Scene editor](#scene-editor) · [Media library](#media-library) · [References](#references) · [Interactions](#interactions) · [Your agent](#connect-your-own-agent) · [Creator skills](#creator-skills)
+[简体中文](README.md) · **English**　｜　[Story canvas](#story-canvas) · [Scene editor](#scene-editor) · [Media library](#media-library) · [References](#references) · [Interactions](#interactions) · [AI agents](#create-with-ai-agents) · [Creator skills](#creator-skills)
 
 **Infinite Interaction** is a browser-based editor for interactive video. Connect scenes, then add choices, hotspots or timed challenges that let viewers decide what happens next.
 
@@ -74,17 +74,50 @@ To do this by hand, open 交互 → 自定义组件 (Interactions → Custom com
 
 ![The custom component panel, the balance component on the timeline and its settings in the inspector](docs/showcase/sdk.jpg)
 
-## Connect your own agent
+## Create with AI agents
 
-Describe a story change in an MCP client such as Codex. Through **MCP V2**, your agent can read scenes, assets and references, place interactions on the timeline, connect branches and simulate different choices. Open the same story canvas in your browser to continue editing.
+Infinite Interaction connects to popular agents through **MCP V2**. Select a logo for setup instructions or the product page.
 
-![The New connection dialog shows the connection name, lifetime and MCP V2 endpoint](docs/showcase/agent.png)
+<table>
+  <tr>
+    <td align="center" width="200"><a href="https://code.claude.com/docs/en/mcp"><img src="docs/showcase/agents/claude-code.png" width="44" alt=""><br><sub><b>Claude Code</b></sub></a></td>
+    <td align="center" width="200"><a href="https://learn.chatgpt.com/docs/extend/mcp?surface=cli"><img src="docs/showcase/agents/codex.png" width="52" alt=""><br><sub><b>Codex</b></sub></a></td>
+    <td align="center" width="200"><a href="https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt"><img src="docs/showcase/agents/chatgpt.png" width="44" alt=""><br><sub><b>ChatGPT</b></sub></a></td>
+    <td align="center" width="200"><a href="https://cursor.com/docs/context/mcp"><img src="docs/showcase/agents/cursor.png" width="44" alt=""><br><sub><b>Cursor</b></sub></a></td>
+  </tr>
+  <tr>
+    <td align="center" width="200"><a href="https://open.workbuddy.cn/docs/connector"><img src="docs/showcase/agents/workbuddy.svg" width="44" alt=""><br><sub><b>WorkBuddy</b></sub></a></td>
+    <td align="center" width="200"><a href="https://www.doubao.com/work"><img src="docs/showcase/agents/doubao-work.png" width="44" alt=""><br><sub><b>Doubao Work</b></sub></a></td>
+    <td align="center" width="200"><a href="https://docs.qwenwork.cn/features/connectors"><img src="docs/showcase/agents/qwenwork.png" width="44" alt=""><br><sub><b>QwenWork</b></sub></a></td>
+    <td align="center" width="200"><a href="https://coder.com/docs/ai-coder/agents/platform-controls/mcp-servers"><img src="docs/showcase/agents/coder.svg" width="44" alt=""><br><sub><b>Coder</b></sub></a></td>
+  </tr>
+</table>
 
-> **Access scope**　A connection covers all current and future projects in the account, including generation and publishing. Connect only trusted clients and set budgets and confirmation rules in your agent. You can revoke a connection under 外部 Agent (External Agent).
+Clients that support Streamable HTTP and Bearer authentication can connect directly. ChatGPT requires a reachable remote MCP service. Some clients need admin approval or an authentication adapter.
 
-1. **Create a connection.** [Enable MCP V2](docs/guides/getting-started.en.md#optional-tools). In the sidebar, open 外部 Agent → 新建连接 (New connection). Set a name and lifetime, then select 创建连接 (Create connection).
-2. **Configure your client.** Choose Streamable HTTP and use the MCP V2 URL ending in `/api/mcp/v2` at the bottom of the dialog. The token appears once. Save it as a Bearer credential in your client’s secure storage. See the [Codex configuration example](skills/ii-mcp-ops/references/connection.md#codex).
-3. **Verify with a read-only request.** Ask your agent, “Call only `mcp_get_account` and `mcp_list_projects`. Show the account, API version and visible projects without changing any data.” Check that you see the expected account and projects and API version 2.
+### Copy the setup prompt
+
+[Enable MCP V2](docs/guides/getting-started.en.md#optional-tools), then create a connection under 外部 Agent → 新建连接 (External Agent → New connection). Click the copy button in the code block and paste the prompt into your agent.
+
+```text
+Connect me to Infinite Interaction.
+Ask for my MCP V2 URL (/api/mcp/v2).
+Use Streamable HTTP. Show me where
+to save the Bearer token securely.
+Never ask for it in chat.
+Call only mcp_get_account and
+mcp_list_projects. Show my account,
+API version and projects.
+```
+
+> A connection covers all current and future projects in your account. Set your agent to ask before spending credits or publishing. Revoke access anytime under 外部 Agent. [Codex setup example](skills/ii-mcp-ops/references/connection.md#codex)
+
+| Task | What your agent can do |
+| --- | --- |
+| Produce video | Use a configured model to generate images and clips, track progress and add the results to the project. |
+| Add interactions | Add choices, hotspots or timed challenges to the timeline and link each outcome to a scene. |
+| Test branches | Simulate success, failure and timeouts to check which scene plays next and find dead ends. |
+| Export and publish | Export an editable project archive. With your approval, freeze a version and publish a share link. |
 
 ## Creator skills
 
