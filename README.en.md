@@ -36,12 +36,35 @@ Open 交互 (Interactions) in the scene editor. Place an interaction on the time
 
 ![The interaction palette, two on-screen choices and their destinations in the inspector](docs/showcase/interactions.jpg)
 
-| Tool | What viewers can do | Tool | What viewers can do |
-| --- | --- | --- | --- |
-| Tap | Hit a hotspot, text button or moving target | Choice | Pick a text option or an object in the scene |
-| Timed action | Tap, tap repeatedly or press a key before time runs out | Hold | Hold until a target is met or charge and release |
-| Input | Enter text or a number | Mark | Point to a location on screen |
-| Drag and drop | Move an object into a target area | Results | Review a previous submission |
+The screenshot above shows the editor. These **eight animated illustrations** show how each interaction works at a corner bakery. The pointer turns gold while pressed.
+
+#### Triggers and branches
+
+| Tap · Light the window | Choice · Day or night |
+| :---: | :---: |
+| ![A tap on the pendant lamp lights the croissant on the counter](docs/showcase/native/tap.gif) | ![Choosing the moon switches the storefront from day to night](docs/showcase/native/choice.gif) |
+| Tap the lamp’s hotspot to light the window. Text buttons and moving objects can also be targets. | Pick the sun for daytime or the moon for night. Text options and objects on screen can lead to different scenes. |
+
+#### Timing and duration
+
+| Timed action · Ring three times | Hold · Pour a coffee |
+| :---: | :---: |
+| ![The bell rings three times before the timer runs out and a check mark appears](docs/showcase/native/timed.gif) | ![Holding the machine button fills a progress ring as coffee pours into the cup](docs/showcase/native/hold.gif) |
+| Ring the bell three times before time runs out. Authors can also set a single tap or keypress and route success and timeout to different scenes. | Hold the button until the ring fills. You can also trigger an action when the viewer releases after charging up. |
+
+#### Position and movement
+
+| Mark · Locate the bakery | Drag and drop · Bag the pastry |
+| :---: | :---: |
+| ![A pin lands on the spot the viewer selects on the neighborhood map](docs/showcase/native/mark.gif) | ![The viewer drags a croissant into the outlined bag opening and releases it](docs/showcase/native/drag.gif) |
+| Point to the bakery on the map. The interaction records the coordinates of the selected spot. | Drag the croissant off the plate and release it inside the target area at the top of the bag. |
+
+#### Input and recall
+
+| Input · Submit an order number | Results · Show the saved number |
+| :---: | :---: |
+| ![The viewer enters 2, 7 and 4, then confirms to print ticket 274](docs/showcase/native/input.gif) | ![The pickup board reads the earlier submission and displays 274 automatically](docs/showcase/native/result.gif) |
+| Enter **274** and confirm the order number. Input fields can accept numbers or text. | In the next scene, the pickup board displays **274** from the earlier submission. The result is read-only. |
 
 ### Custom interactions with AI and the SDK
 
