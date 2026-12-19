@@ -70,17 +70,15 @@ The screenshot above shows the editor. These **eight animated illustrations** sh
 
 What if viewers could balance the display stand in the shop window? An AI assistant can write, check and package the interaction with the [component SDK](InfiniteInteraction/component-sdk/README.md). With component support enabled, an authorized assistant can use [MCP V2](skills/ii-mcp-ops/references/mcp-workflow.md) to import the package, place it on the timeline and route the result to a story branch.
 
-To do this by hand, open 交互 → 自定义组件 (Interactions → Custom components), import the SDK’s JSON package and choose 插入播放头 (Insert at playhead). Use the inspector to adjust the settings. The editor shows a static outline of the component.
-
-![The custom component panel, the balance component on the timeline and its settings in the inspector](docs/showcase/sdk.jpg)
+To do this by hand, open 交互 → 自定义组件 (Interactions → Custom components), import the SDK’s JSON package and choose 插入播放头 (Insert at playhead). Use the inspector to adjust the settings.
 
 ## Create with AI agents
 
 Connect your preferred agent to Infinite Interaction through **MCP V2**. Select a logo for setup instructions or the product page.
 
 <p align="center">
-  <a href="https://code.claude.com/docs/en/mcp"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/claude-code.svg" width="48%"><img src="docs/showcase/agents/claude-code.svg" width="24%" alt="Claude Code"></picture></a>
-  <a href="https://learn.chatgpt.com/docs/extend/mcp?surface=cli"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/codex.svg" width="48%"><img src="docs/showcase/agents/codex.svg" width="24%" alt="Codex"></picture></a>
+  <a href="https://code.claude.com/docs/en/mcp"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/cloud.svg" width="48%"><img src="docs/showcase/agents/cloud.svg" width="24%" alt="Cloud"></picture></a>
+  <a href="https://docs.trae.ai/ide/add-mcp-servers"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/trae.svg" width="48%"><img src="docs/showcase/agents/trae.svg" width="24%" alt="TRAE"></picture></a>
   <a href="https://open.workbuddy.cn/docs/connector"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/workbuddy.svg" width="48%"><img src="docs/showcase/agents/workbuddy.svg" width="24%" alt="WorkBuddy"></picture></a>
   <a href="https://docs.qoder.com/qoder/connectors"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/qoder.svg" width="48%"><img src="docs/showcase/agents/qoder.svg" width="24%" alt="Qoder"></picture></a>
   <a href="https://cursor.com/docs/context/mcp"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/cursor.svg" width="48%"><img src="docs/showcase/agents/cursor.svg" width="24%" alt="Cursor"></picture></a>
@@ -106,7 +104,7 @@ mcp_list_projects. Show my account,
 API version and projects.
 ```
 
-> A connection covers all current and future projects in your account. Set your agent to ask before spending credits or publishing. Revoke access anytime under 外部 Agent. [Codex setup example](skills/ii-mcp-ops/references/connection.md#codex)
+> A connection covers all current and future projects in your account. Set your agent to ask before spending credits or publishing. Revoke access anytime under 外部 Agent. [MCP setup guide](skills/ii-mcp-ops/references/connection.md#通用客户端)
 
 | Task | What your agent can do |
 | --- | --- |

@@ -70,17 +70,15 @@
 
 想让观众动手调平橱窗里的展台？可以让 AI 助手用[互动组件 SDK](InfiniteInteraction/component-sdk/README.md)编写、校验并打包玩法。项目开启组件能力后，获授权的助手可通过 [MCP V2](skills/ii-mcp-ops/references/mcp-workflow.md) 直接导入组件、放到时间线上，并把操作结果接到故事分支。
 
-也可以在「交互 → 自定义组件」导入 SDK 导出的 JSON 包，点击「插入播放头」，再在右侧调整参数。下图显示「调平展台」组件在剪辑页中的静态区域。
-
-![自定义组件面板提供导入入口，调平展台已插入互动轨，右侧显示播放方式和实例参数](docs/showcase/sdk.jpg)
+也可以在「交互 → 自定义组件」导入 SDK 导出的 JSON 包，点击「插入播放头」，再在右侧调整参数。
 
 ## 用 AI Agent 创作
 
 Infinite Interaction 通过 **MCP V2** 对接主流 Agent。点击品牌标识查看接入说明或产品页。
 
 <p align="center">
-  <a href="https://code.claude.com/docs/en/mcp"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/claude-code.svg" width="48%"><img src="docs/showcase/agents/claude-code.svg" width="24%" alt="Claude Code"></picture></a>
-  <a href="https://learn.chatgpt.com/docs/extend/mcp?surface=cli"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/codex.svg" width="48%"><img src="docs/showcase/agents/codex.svg" width="24%" alt="Codex"></picture></a>
+  <a href="https://code.claude.com/docs/en/mcp"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/cloud.svg" width="48%"><img src="docs/showcase/agents/cloud.svg" width="24%" alt="Cloud"></picture></a>
+  <a href="https://docs.trae.cn/ide/add-mcp-servers"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/trae.svg" width="48%"><img src="docs/showcase/agents/trae.svg" width="24%" alt="TRAE"></picture></a>
   <a href="https://open.workbuddy.cn/docs/connector"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/workbuddy.svg" width="48%"><img src="docs/showcase/agents/workbuddy.svg" width="24%" alt="WorkBuddy"></picture></a>
   <a href="https://docs.qoder.com/zh/qoder/connectors"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/qoder.svg" width="48%"><img src="docs/showcase/agents/qoder.svg" width="24%" alt="Qoder"></picture></a>
   <a href="https://cursor.com/docs/context/mcp"><picture><source media="(max-width: 600px)" srcset="docs/showcase/agents/cursor.svg" width="48%"><img src="docs/showcase/agents/cursor.svg" width="24%" alt="Cursor"></picture></a>
@@ -105,7 +103,7 @@ mcp_get_account 和 mcp_list_projects
 核对账号、API 版本和项目，不修改数据。
 ```
 
-> 连接覆盖当前和未来的全部项目。请让 Agent 在付费生成或发布前征得你的确认。可随时在「外部 Agent」撤销连接。[Codex 配置示例](skills/ii-mcp-ops/references/connection.md#codex)
+> 连接覆盖当前和未来的全部项目。请让 Agent 在付费生成或发布前征得你的确认。可随时在「外部 Agent」撤销连接。[MCP 连接指南](skills/ii-mcp-ops/references/connection.md#通用客户端)
 
 | 创作环节 | Agent 能做什么 |
 | --- | --- |
