@@ -1,6 +1,6 @@
 <h1 align="center"><img src="docs/showcase/banner.png" alt="Infinite Interaction · Branching scenes on the story canvas" width="100%"></h1>
 
-[简体中文](README.md) · **English**　｜　[Story canvas](#story-canvas) · [Scene editor](#scene-editor) · [Media library](#media-library) · [References](#references) · [Interactions](#interactions)
+[简体中文](README.md) · **English**　｜　[Story canvas](#story-canvas) · [Scene editor](#scene-editor) · [Media library](#media-library) · [References](#references) · [Interactions](#interactions) · [Your agent](#connect-your-own-agent) · [Creator skills](#creator-skills)
 
 **Infinite Interaction** is a browser-based editor for interactive video. Connect scenes, then add choices, hotspots or timed challenges that let viewers decide what happens next.
 
@@ -73,6 +73,36 @@ What if viewers could balance the display stand in the shop window? An AI assist
 To do this by hand, open 交互 → 自定义组件 (Interactions → Custom components), import the SDK’s JSON package and choose 插入播放头 (Insert at playhead). Use the inspector to adjust the settings. The editor shows a static outline of the component.
 
 ![The custom component panel, the balance component on the timeline and its settings in the inspector](docs/showcase/sdk.jpg)
+
+## Connect your own agent
+
+Describe a story change in an MCP client such as Codex. Through **MCP V2**, your agent can read scenes, assets and references, place interactions on the timeline, connect branches and simulate different choices. Open the same story canvas in your browser to continue editing.
+
+![The New connection dialog shows the connection name, lifetime and MCP V2 endpoint](docs/showcase/agent.png)
+
+> **Access scope**　A connection covers all current and future projects in the account, including generation and publishing. Connect only trusted clients and set budgets and confirmation rules in your agent. You can revoke a connection under 外部 Agent (External Agent).
+
+1. **Create a connection.** [Enable MCP V2](docs/guides/getting-started.en.md#optional-tools). In the sidebar, open 外部 Agent → 新建连接 (New connection). Set a name and lifetime, then select 创建连接 (Create connection).
+2. **Configure your client.** Choose Streamable HTTP and use the MCP V2 URL ending in `/api/mcp/v2` at the bottom of the dialog. The token appears once. Save it as a Bearer credential in your client’s secure storage. See the [Codex configuration example](skills/ii-mcp-ops/references/connection.md#codex).
+3. **Verify with a read-only request.** Ask your agent, “Call only `mcp_get_account` and `mcp_list_projects`. Show the account, API version and visible projects without changing any data.” Check that you see the expected account and projects and API version 2.
+
+## Creator skills
+
+MCP gives your agent access to a project. The [18 creator skills](skills/README.md) provide workflows, templates and examples from scriptwriting through testing. Start with Game direction or Lesson direction for a complete project, or use Story and branches to revise a single scene.
+
+Load the skills separately using your client’s instructions. Keep the [`skills/`](skills/) directory structure intact when using the full suite so shared references resolve. You can write scripts, plan shots and render VibeMotion animations locally. Connect to MCP when you need to read or edit a project on the platform.
+
+| Task | Skills |
+| --- | --- |
+| Interactive games | [Game direction](skills/infinite-interaction-game-creator/SKILL.md) · [Story and branches](skills/ii-story-design/SKILL.md) · [Gameplay and achievements](skills/ii-gameplay-design/SKILL.md) · [Environments](skills/ii-environment-design/SKILL.md) · [Characters, props and voices](skills/ii-character-prop-design/SKILL.md) · [First-person framing](skills/ii-first-person/SKILL.md) |
+| Interactive lessons | [Lesson direction](skills/ii-edu-director/SKILL.md) · [Learning design](skills/ii-edu-learning-design/SKILL.md) · [Fact-checking](skills/ii-edu-content-review/SKILL.md) · [Scripts](skills/ii-edu-scriptwriting/SKILL.md) · [Practice and feedback](skills/ii-edu-interaction-design/SKILL.md) · [Visual direction](skills/ii-edu-visual-direction/SKILL.md) |
+| AI video | [Shot planning](skills/ii-storyboard-design/SKILL.md) · [Video generation and continuity](skills/ii-video-production/SKILL.md) |
+| VibeMotion animation | [Motion storyboards](skills/ii-vibemotion-storyboard/SKILL.md) · [Local rendering and audio sync](skills/ii-vibemotion-production/SKILL.md) |
+| Assembly and testing | [Timeline and interaction assembly](skills/ii-game-assembly/SKILL.md) · [MCP operations and branch simulation](skills/ii-mcp-ops/SKILL.md) |
+
+**Turn the bell animation above into a story branch**
+
+> Check the assets in the project I specify. Use `ii-gameplay-design` to plan a bakery scene where ringing the bell three times in three seconds brings a clerk to the counter. On timeout, direct the viewer to self-service pickup. Show me both paths and any missing assets. Wait for my approval, then use `ii-game-assembly` to edit the timeline and simulate each outcome. Do not generate assets or publish the project.
 
 ---
 

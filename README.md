@@ -1,6 +1,6 @@
 <h1 align="center"><img src="docs/showcase/banner.png" alt="Infinite Interaction · 故事画布上的场景与分支" width="100%"></h1>
 
-**简体中文** · [English](README.en.md)　｜　[故事画布](#故事画布) · [场景剪辑](#场景剪辑) · [素材库](#素材库) · [设定](#设定) · [互动玩法](#互动玩法)
+**简体中文** · [English](README.en.md)　｜　[故事画布](#故事画布) · [场景剪辑](#场景剪辑) · [素材库](#素材库) · [设定](#设定) · [互动玩法](#互动玩法) · [个人 Agent](#接入个人-agent) · [创作 Skill](#创作-skill-套件)
 
 **Infinite Interaction** 是一款在浏览器中使用的互动视频编辑器。把镜头连成故事，在画面里放入选择、热区或限时挑战，让观众的操作决定下一幕。
 
@@ -73,6 +73,36 @@
 也可以在「交互 → 自定义组件」导入 SDK 导出的 JSON 包，点击「插入播放头」，再在右侧调整参数。下图显示「调平展台」组件在剪辑页中的静态区域。
 
 ![自定义组件面板提供导入入口，调平展台已插入互动轨，右侧显示播放方式和实例参数](docs/showcase/sdk.jpg)
+
+## 接入个人 Agent
+
+你可以在 Codex 等支持 MCP 的客户端里描述想改的剧情。Agent 通过 **MCP V2** 读取项目里的场景、素材和设定，把互动放上时间线，连接分支并模拟不同选择的结果。回到浏览器，就能在同一张故事画布上继续编辑。
+
+![工作台的新建连接窗口，显示连接名称、有效期和 MCP V2 服务地址](docs/showcase/agent.png)
+
+> **授权范围**　连接覆盖该账号当前和未来的全部项目，包括生成和发布。请只连接可信客户端，在 Agent 端设置预算和确认规则。可随时在「外部 Agent」中撤销连接。
+
+1. **创建连接。** [启用 MCP V2](docs/guides/getting-started.md#扩展创作方式) 后，在工作台左侧打开「外部 Agent → 新建连接」，填写名称和有效期，点击「创建连接」。
+2. **配置客户端。** 选择 Streamable HTTP，填入窗口底部的 MCP V2 地址（以 `/api/mcp/v2` 结尾）。Token 只显示一次，请存入客户端的安全配置，用作 Bearer 凭据。详见 [Codex 配置示例](skills/ii-mcp-ops/references/connection.md#codex)。
+3. **先做只读验证。** 给 Agent 发送「只调用 `mcp_get_account` 和 `mcp_list_projects`，告诉我当前账号、API 版本和可见的项目，不修改数据。」确认账号和项目正确，API 版本为 2。
+
+## 创作 Skill 套件
+
+MCP 让 Agent 操作项目，[18 个创作 Skill](skills/README.md) 则提供从剧本设计到工程验收的工作步骤、模板和示例。做完整作品时可以从「游戏统筹」或「课程统筹」开始。只想改一场戏，也可以直接选用「剧本与分支」。
+
+按客户端的说明单独加载所需的 Skill。整套使用时，保留 [`skills/`](skills/) 下的目录结构，方便各 Skill 共享参考资料。写剧本、设计分镜或用 VibeMotion 在本地制作动画时，可以先离线工作，等到要读取或修改平台项目时再连接 MCP。
+
+| 创作任务 | 可选 Skill |
+| --- | --- |
+| 互动游戏 | [游戏统筹](skills/infinite-interaction-game-creator/SKILL.md) · [剧本与分支](skills/ii-story-design/SKILL.md) · [玩法与成就](skills/ii-gameplay-design/SKILL.md) · [场景设定](skills/ii-environment-design/SKILL.md) · [人物、道具与音色](skills/ii-character-prop-design/SKILL.md) · [第一人称视角](skills/ii-first-person/SKILL.md) |
+| 教育互动视频 | [课程统筹](skills/ii-edu-director/SKILL.md) · [学习目标](skills/ii-edu-learning-design/SKILL.md) · [学科审校](skills/ii-edu-content-review/SKILL.md) · [讲解脚本](skills/ii-edu-scriptwriting/SKILL.md) · [练习与反馈](skills/ii-edu-interaction-design/SKILL.md) · [教学分镜](skills/ii-edu-visual-direction/SKILL.md) |
+| AI 视频 | [镜头与参考图规划](skills/ii-storyboard-design/SKILL.md) · [生成镜头与检查衔接](skills/ii-video-production/SKILL.md) |
+| VibeMotion 动画 | [动效分镜](skills/ii-vibemotion-storyboard/SKILL.md) · [本地渲染与音画同步](skills/ii-vibemotion-production/SKILL.md) |
+| 工程装配与验证 | [时间线与互动装配](skills/ii-game-assembly/SKILL.md) · [MCP 操作与分支模拟](skills/ii-mcp-ops/SKILL.md) |
+
+**试着把上面的按铃动图变成一个剧情分支**
+
+> 请查看我指定的项目素材，用 `ii-gameplay-design` 设计一个面包店场景。观众在 3 秒内按铃 3 次，店员就来接单。超时则引导观众自助取餐。先列出两条路线和缺少的素材，等我确认后再用 `ii-game-assembly` 写入时间线，分别模拟成功和超时。全程不生成素材、不发布作品。
 
 ---
 
