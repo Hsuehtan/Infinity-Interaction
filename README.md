@@ -1,10 +1,20 @@
-<h1 align="center"><img src="docs/showcase/banner.png" alt="Infinite Interaction 互动视频编辑器 · 《顺路》清晨的喂食器录像与冬夜的监控画面" width="100%"></h1>
+<h1 align="center"><img src="docs/showcase/banner.png" alt="Infinite Interaction · 让观众决定下一幕 · 《顺路》的故事画布与分支" width="100%"></h1>
 
 **简体中文** · [English](README.en.md)　｜　[试玩作品](#试玩作品) · [故事画布](#故事画布) · [场景剪辑](#场景剪辑) · [素材库](#素材库) · [设定](#设定) · [互动玩法](#互动玩法) · [AI Agent](#用-ai-agent-创作) · [创作 Skill](#创作-skill-套件)
 
 **Infinite Interaction** 是一款在浏览器里创作互动视频的编辑器。把镜头连成故事，在时间线上放入互动，让观众亲手找到下一幕的线索。
 
-**[观看产品介绍 · 36 秒](docs/showcase/Infinite-Interaction-Shunlu.mp4)**　 ·　 [本地启动编辑器](docs/guides/getting-started.md#本地启动)
+<div style="display:grid;grid-template-columns:minmax(0,1fr)">
+  <a style="grid-area:1/1;line-height:0" href="docs/showcase/Infinite-Interaction-Shunlu.mp4">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="docs/showcase/product-tour.jpg">
+      <img src="docs/showcase/product-tour.webp" width="100%" alt="36 秒产品演示，从《顺路》的画布连线、场景剪辑到双屏比对">
+    </picture>
+  </a>
+  <video style="grid-area:1/1" src="docs/showcase/Infinite-Interaction-Shunlu.mp4" width="100%" autoplay muted loop playsinline controls aria-label="Infinite Interaction 产品演示"></video>
+</div>
+
+36 秒产品演示 · [有声版 MP4（1080p，60 帧）](docs/showcase/Infinite-Interaction-Shunlu.mp4) · [本地启动编辑器](docs/guides/getting-started.md#本地启动)
 
 ## 试玩作品
 
