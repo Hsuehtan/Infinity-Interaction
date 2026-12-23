@@ -4,6 +4,8 @@ import {getActiveTimelineMediaClips} from '@/app/_utils/graphRuntime';
 import ActivityStage from '@/app/_components/player/ActivityStage';
 import {conflictingTracks,rehearse,reachedResult,TestSummary} from './SceneRehearsal';
 import './scene-workspace.css';
+import {GameplayMode} from './GameplayMode';
+import {gameplayIssues} from '@/shared/gameplay';
 import {ComponentLibrary} from './ComponentEditor';
 
 import {reviewChangedWindow} from './TemporalEditor';
@@ -218,6 +220,8 @@ export interface NodeTimelineAssetRequest {
 }
 
 interface NodeTimelineEditorProps {
+  checkpoints?: import('@/shared/checkpoint-policy').CheckpointPolicy;
+  onGameplayChange?: (operations: import('@/app/infinite/model').Operation[])=>Promise<boolean>;
   sceneCodes?:Map<string,string>;
   onOpenAchievements?: () => void;
   achievementSystem?: AchievementSystem;
@@ -862,7 +866,7 @@ const getTimelineElementEdgeScroll = (
   });
 };
 
-export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRequestMediaClip, historyControls, onExtractVideoFrame, achievementSystem = emptyAchievements() }: NodeTimelineEditorProps) {
+export default function NodeTimelineEditor({ checkpoints,onGameplayChange,sceneCodes,onOpenAchievements, onRequestMediaClip, historyControls, onExtractVideoFrame, achievementSystem = emptyAchievements() }: NodeTimelineEditorProps) {
   const getAchievementClipLabel=(clip:TimelineClip)=>clip.type==='achievement'?achievementSystem.components.find(c=>c.id===clip.componentId)?.name??'成就组件不可用':getTimelineClipLabel(clip);
   const locale = useLocale();
   const t = useTranslations('nodeTimeline');
@@ -986,6 +990,9 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
   }, [nodes, selectedNodeId]);
   const selectedOrFirstNode = activeNode ?? nodes.find((node) => node.type !== 'end') ?? nodes[0] ?? null;
   const timeline = useMemo(() => ensureNodeTimeline(selectedOrFirstNode?.data.timeline), [selectedOrFirstNode?.data.timeline]);
+  const external = selectedOrFirstNode?.data.gameplayMode==='external';
+  const [gameplayError, setGameplayError] = useState('');
+  useEffect(()=>setGameplayError(''),[selectedOrFirstNode?.id,external]);
   const compiledTimeline = useMemo(() => compileNodeTimeline(timeline), [timeline]);
   useLayoutEffect(()=>{
     if(inspectorRef.current&&currentProjectId&&selectedOrFirstNode?.id)inspectorRef.current.scrollTop=useEditorSession.getState().scenes[`${currentProjectId}:${selectedOrFirstNode.id}`]?.inspectorScroll??0;
@@ -1370,8 +1377,21 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
 
   const applyTimeline = useCallback(
     (nextTimeline: NodeTimeline) => {
-      if (!selectedOrFirstNode) return;
+      if (!selectedOrFirstNode) return false;
+      const old = selectedOrFirstNode.data.timeline?.tracks.flatMap(t=>t.clips)??[];
+      for (const t of nextTimeline.tracks) for (const c of t.clips) {
+        const a=c.type==='button'&&c.activity;
+        if(a&&a.version===2&&a.kind==='component'&&a.manifest.sdkMajor===1&&!old.some(o=>
+          o.id===c.id&&o.type==='button'&&o.activity?.version===2&&o.activity.kind==='component'&&o.activity.digest===a.digest)){
+          setGameplayError('旧版包不能新增，请先更新为 SDK 2。');
+          return false;
+        }
+      }
+      const conflict=gameplayIssues([{...selectedOrFirstNode,data:{...selectedOrFirstNode.data,timeline:nextTimeline}}])[0];
+      if(conflict){setGameplayError(conflict.message);return false;}
+      setGameplayError('');
       updateNodeTimeline(selectedOrFirstNode.id, nextTimeline);
+      return true;
     },
     [selectedOrFirstNode, updateNodeTimeline]
   );
@@ -1390,9 +1410,9 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
 
   const writeTimeline = useCallback(
     (nextTimeline: NodeTimeline, options: TimelineWriteOptions = {}) => {
-      if (nextTimeline === timeline) return;
+      if (nextTimeline === timeline || !applyTimeline(reviewChangedWindow(timeline,nextTimeline))) return false;
       if (options.history !== false) pushTimelineHistory(timeline);
-      applyTimeline(reviewChangedWindow(timeline,nextTimeline));
+      return true;
     },
     [applyTimeline, pushTimelineHistory, timeline]
   );
@@ -1749,14 +1769,14 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
 
     const result = linkTimelineClips({ timeline, clipIds: selectedEditableClipIds });
     if (!result.linkGroupId) return;
-    writeTimeline(result.timeline);
+    if (!writeTimeline(result.timeline)) return;
     selectClipIds(selectedEditableClipIds, selectedClipId);
   }, [hasLinkedEditableClip, selectClipIds, selectedClipId, selectedEditableClipIds, timeline, writeTimeline]);
 
   const toggleSourceAudioForClip = useCallback((clipId: string | null | undefined) => {
     if (!clipId) return;
     const result = toggleTimelineSourceAudioSeparation({ timeline, clipId });
-    writeTimeline(result.timeline);
+    if (!writeTimeline(result.timeline)) return;
     selectClipIds(result.audioClipId ? [clipId, result.audioClipId] : [clipId], clipId);
   }, [selectClipIds, timeline, writeTimeline]);
 
@@ -1879,7 +1899,7 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
     });
 
     if (result.clips.length === 0) return;
-    writeTimeline(result.timeline);
+    if (!writeTimeline(result.timeline)) return;
     selectClipIds(result.clips.map((clip) => clip.id), result.clips.at(-1)?.id);
   }, [clipClipboard, currentTime, selectClipIds, timeline, writeTimeline]);
 
@@ -1893,7 +1913,7 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
     });
 
     if (result.keyframeIds.length === 0) return false;
-    writeTimeline(result.timeline);
+    if (!writeTimeline(result.timeline)) return;
     selectClipIds([clipId], clipId);
     setSelectedKeyframeIds(result.keyframeIds);
     return true;
@@ -1908,7 +1928,7 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
     });
 
     if (result.clips.length === 0) return;
-    writeTimeline(result.timeline);
+    if (!writeTimeline(result.timeline)) return;
     selectClipIds(result.clips.map((clip) => clip.id), result.clips.at(-1)?.id);
   }, [clipClipboard, selectClipIds, timeline, writeTimeline]);
 
@@ -1930,7 +1950,7 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
       : duplicateTimelineClips({ timeline, clipIds: selectedEditableClipIds });
     const duplicatedClipIds = 'clips' in result ? result.clips.map((clip) => clip.id) : result.clip ? [result.clip.id] : [];
     if (duplicatedClipIds.length === 0) return;
-    writeTimeline(result.timeline);
+    if (!writeTimeline(result.timeline)) return;
     selectClipIds(duplicatedClipIds, duplicatedClipIds.at(-1));
   }, [selectClipIds, selectedEditableClipIds, timeline, writeTimeline]);
 
@@ -1946,7 +1966,7 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
 
     const result = splitTimelineClips({ timeline, clipIds: targetClipIds, time, retainSide });
     if (result.clipIds.length === 0) return;
-    writeTimeline(result.timeline);
+    if (!writeTimeline(result.timeline)) return;
     selectClipIds(result.clipIds, result.clipIds.at(-1));
   }, [selectClipIds, selectedEditableClipIds, timeline, writeTimeline]);
 
@@ -1969,7 +1989,7 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
     if (!clipId) return;
     const result = freezeTimelineVideoClipAtTime({ timeline, clipId, time });
     if (!result.clip) return;
-    writeTimeline(result.timeline);
+    if (!writeTimeline(result.timeline)) return;
     selectSingleClip(result.clip.id);
   }, [selectSingleClip, timeline, writeTimeline]);
 
@@ -1987,6 +2007,7 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
   }, [t, timeline, writeTimeline]);
 
   const addInteractionClipAtTime = useCallback((tool: Tool, time: number, trackId?: string | null, forceNewTrack = false, newTrackInsertIndex?: number | null) => {
+    if (external) { setGameplayError('此场景使用外部玩法，请从交互面板选择 Web 包。');return; }
     const source=activitySources(nodes)[0];
     if(tool==='display'&&!source) return;
     const clip=linkVisibleMedia(makeActivity(tool,time,timeline.duration,source&&{record:source.record,field:source.field,empty:'尚未填写',options:source.options}));
@@ -1995,7 +2016,7 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
     writeTimeline(peers.length>1 ? updateTimelineClip({timeline:inserted,clipId:clip.id,update:item=>item.type==='button'?placeNewAction(item,peers):item}) : inserted);
     selectSingleClip(clip.id);
     setActiveLibraryTab('interactions');
-  }, [nodes,selectSingleClip,timeline,writeTimeline,linkVisibleMedia]);
+  }, [nodes,selectSingleClip,timeline,writeTimeline,linkVisibleMedia,external,setActiveLibraryTab]);
 
   const closeTimelineContextMenu = useCallback(() => {
     setTimelineContextMenu(null);
@@ -3676,8 +3697,20 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
             <div className="min-h-0 overflow-y-auto p-3">
 
               <div className="grid grid-cols-1 gap-2">
-                <ActivityLibrary drag={setDraggedInteractionType} hasSource={!!activitySources(nodes).length} add={tool=>addInteractionClipAtTime(tool,currentTime)}/>
-                <ComponentLibrary time={currentTime} duration={timeline.duration} add={clip=>{writeTimeline(insertTimelineClip({timeline,clip}));selectSingleClip(clip.id)}}/>
+                {onGameplayChange&&<GameplayMode assets={assetLibrary.filter(s=>s.projectId===currentProjectId).map(s=>s.asset)} key={selectedOrFirstNode.id} node={selectedOrFirstNode} nodes={nodes} edges={edges} time={currentTime} checkpoints={checkpoints}
+                  commit={async operations=>{
+                    setIsTimelinePlaying(false);
+                    if(!await onGameplayChange(operations)) return false;
+                    setTimelineHistory({past:[],future:[]});
+                    setClipClipboard(null);selectSingleClip(null);return true;
+                  }}/>}
+                {!external?<ActivityLibrary drag={setDraggedInteractionType} hasSource={!!activitySources(nodes).length} add={tool=>addInteractionClipAtTime(tool,currentTime)}/>:
+                <ComponentLibrary assets={assetLibrary.filter(s=>s.projectId===currentProjectId).map(s=>s.asset)} time={currentTime} duration={timeline.duration} add={clip=>{
+                  const next=insertTimelineClip({timeline,clip:linkVisibleMedia(clip)});
+                  const conflict=gameplayIssues([{...selectedOrFirstNode,data:{...selectedOrFirstNode.data,timeline:next}}])[0];
+                  if(conflict){setGameplayError('此时已有外部玩法。请移到另一段空白时间再插入。');return;}
+                  writeTimeline(next);selectSingleClip(clip.id);
+                }}/>}
               </div>
 
             </div>
@@ -3827,6 +3860,7 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
       </aside>
       </div>
 
+      {gameplayError&&<div className="scene-gameplay-error" role="alert">{gameplayError}<button onClick={()=>setGameplayError('')}>关闭</button></div>}
       <section inert={!!test} className="ii-editor-timeline mx-3 mb-3 h-[34vh] min-h-[260px] shrink-0 overflow-hidden rounded-openfmv-tool border border-white/10 bg-[#171717]">
         <div className="ii-ui ii-editor-toolbar relative flex items-center justify-between border-b border-white/10 px-3">
           <div className="flex items-center gap-1 text-openfmv-sub">
@@ -4321,9 +4355,12 @@ export default function NodeTimelineEditor({ sceneCodes,onOpenAchievements, onRe
                   <div className="my-1 h-px bg-white/10" />
                   <ContextMenuButton
                     icon={interactionIcons.button}
-                    label="添加点击按钮"
+                    label={external?'选择外部玩法包':'添加点击按钮'}
                     disabled={contextMenuTrack?.locked}
-                    onClick={() => runTimelineContextAction(() => addInteractionClipAtTime('click', timelineContextMenu.time, timelineContextMenu.trackId))}
+                    onClick={() => runTimelineContextAction(() => {
+                      if(external){setActiveLibraryTab('interactions');setFolded(false);setEnlarged(false);updateCurrentTime(timelineContextMenu.time);}
+                      else addInteractionClipAtTime('click', timelineContextMenu.time, timelineContextMenu.trackId);
+                    })}
                   />
                 </>
               )}

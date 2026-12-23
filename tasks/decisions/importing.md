@@ -2,6 +2,8 @@
 
 Date: 2026-09-16
 
+Superseded on 2026-12-18 by REQ-031. The current restore contract is in [architecture and contracts](../../docs/specs/03-architecture-and-contracts.md).
+
 ## Boundary
 
 Import is an explicit migration into a new cloud project. Preview is read-only. A failed preview or commit cannot replace the selected source file, the currently open cloud project, or its local recovery journal.

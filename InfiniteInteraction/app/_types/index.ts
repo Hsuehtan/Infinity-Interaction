@@ -279,9 +279,9 @@ export interface ButtonChoiceClip extends BaseTimelineClip {
 
 export type TimelineInteractionClip = ButtonChoiceClip;
 
-export type NodeData =
+export type NodeData = { gameplayMode?: 'native' | 'external' } & (
   | { type: 'start'; label?: string; title?: string; bodyText?: string; timeline?: NodeTimeline }
   | { type: 'scene'; title: string; bodyText?: string; timeline?: NodeTimeline }
-  | { type: 'end'; label?: string; title?: string; bodyText?: string; timeline?: NodeTimeline };
+  | { type: 'end'; label?: string; title?: string; bodyText?: string; timeline?: NodeTimeline });
 
 export type AppEdge = Edge;

@@ -1,4 +1,5 @@
 // Local synthetic accounts, in-process MCP V2 transport and immutable snapshots only.
+import { projectArchiveFormat, projectArchiveManifest, projectArchiveVersion } from '../shared/project-archive';
 // Never request publication. Each project starts with pictures and empty interaction tracks.
 import { randomUUID, createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -96,10 +97,11 @@ function empty(key: Key) {
       },
     };
   });
-  files['project.openfmv.json'] = strToU8(
+  files[projectArchiveManifest] = strToU8(
     JSON.stringify({
       title,
-      schemaVersion: 1,
+      format: projectArchiveFormat,
+      schemaVersion: projectArchiveVersion,
       assets,
       graphData: { nodes, edges: [] },
       metadata: {
@@ -535,7 +537,7 @@ async function assemble(key: Key, other?: string) {
       zipSHA256: hash(zip),
       assets: project.assets.map((a) => ({ id: a.id, name: a.name })),
     };
-    writeFileSync(path + 'project.zip', zip);
+    writeFileSync(path + 'project.backup.zip', zip);
     json(path + 'snapshot.json', snapshot);
     json(path + 'entry.json', record);
     json(path + 'mcp.json', { primitives: capabilities.activities.primitives, receipts, traces });

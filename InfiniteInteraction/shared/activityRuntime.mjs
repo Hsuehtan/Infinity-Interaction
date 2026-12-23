@@ -11,6 +11,18 @@ export function activityStep(
   member = false,
 ) {
   const node = program.graph.nodes.find((n) => n.id === state.currentNodeId);
+  // Include disabled, hidden and off-time clips: no second gameplay engine
+  // may take over at any point in an invalid scene.
+  if (!member && node && !state.activity) {
+    const interactions=(node.data.timeline?.tracks??[]).flatMap(t=>t.clips).filter(c=>c.type==='button');
+    const web=interactions.filter(c=>c.activity?.kind==='component').sort((a,b)=>a.startTime-b.startTime);
+    const mode=node.data.gameplayMode??(web.length?'external':'native');
+    if ((mode!=='external'&&mode!=='native') ||
+        (mode==='external' ? web.length!==interactions.length : web.length>0) ||
+        web.some((c,i)=>i&&Math.round(c.startTime*1e9)<Math.round((web[i-1].startTime+web[i-1].duration)*1e9))) {
+      return {...state,status:'ended',activity:undefined,gameplayError:'SCENE_GAMEPLAY_CONFLICT'};
+    }
+  }
   const clips = (node?.data.timeline?.tracks ?? [])
     .filter((t) => t.type === 'interaction' && !t.hidden)
     .flatMap((t) => t.clips)
@@ -201,6 +213,13 @@ export function activityStep(
   }
   if (event.type === 'temporal.input') return state;
   let timedOut = false;
+  if (current?.component && event.type === 'component.seek') {
+    const c = clips.find(c=>c.id===current.clipId);
+    if (!c || current.review || event.channel!==current.component.channel || event.nodeId!==node.id ||
+        event.visit!==visit || !c.activity.manifest.capabilities?.includes('media.seek') ||
+        !Number.isFinite(event.time)||event.time<c.startTime||event.time>=c.startTime+c.duration)return state;
+    return {...state,timelineTime:event.time};
+  }
   if (current?.component && event.type === 'timeline.time.update') {
     const c = clips.find((c) => c.id === current.clipId);
     if (
@@ -267,7 +286,10 @@ export function activityStep(
       const config = next.activity;
       const direct = !group && config.version===1 && config.completion==='auto' &&
         config.targets.length===1 && ['select','inspect'].includes(config.targets[0].kind);
-      const previous = direct ? undefined : records[config.reviewOf ?? config.record];
+      const record = records[config.reviewOf ?? config.record];
+      // A private checkpoint can retain the count but never its branch. Replay
+      // the interaction in that case instead of locking an unrouteable review.
+      const previous = direct || (config.manifest?.sdkMajor===2 && !config.reviewOf && !record?.exit) ? undefined : record;
       const component = config.kind === 'component';
       const channel = component ? globalThis.crypto.randomUUID() : undefined;
       const original = records[config.compareTo]?.values ?? {};
@@ -359,7 +381,9 @@ export function activityStep(
         v.seq !== draft.component.seq + 1
       )
         return reject('组件版本、信道或次序失效');
-      if (Object.keys(v).some((k) => !['channel', 'digest', 'seq', 'outputs', 'review'].includes(k)))
+      const web = a.manifest.sdkMajor === 2;
+      if(web && (!a.manifest.exits?.includes(v.exit)||!a.exits.some(r=>r.id===v.exit)))return reject('请选择已声明的结果');
+      if (Object.keys(v).some((k) => !(web && k==='exit') && !['channel', 'digest', 'seq', 'outputs', 'review'].includes(k)))
         return reject('未声明的提交字段');
       const bytes = (x) => {
         try {
@@ -385,6 +409,7 @@ export function activityStep(
           !Object.hasOwn(out, k) ||
           !(s.type === 'boolean'
             ? typeof x === 'boolean'
+            : s.type === 'text' ? typeof x === 'string' && [...x].length <= s.maxLength
             : s.type === 'enum'
               ? s.values.includes(x)
               : Number.isFinite(x) && x >= s.min && x <= s.max)
@@ -518,7 +543,9 @@ export function activityStep(
         ? a.escape
         : action === 'cancel'
           ? a.cancel
-          : a.exits.find((r) => !r.when || values[r.when.field] === r.when.equals);
+          : a.manifest?.sdkMajor===2
+            ? a.exits.find(r=>r.id===(draft.review ? (a.reviewOf&&a.exits.length===1?a.exits[0].id:records[a.reviewOf??a.record]?.exit) : event.value?.exit))
+            : a.exits.find((r) => !r.when || values[r.when.field] === r.when.equals);
     if (!route) return exit ? state : reject('暂时无法离开，请重试');
     const outputId = 'activity:' + clip.id + ':' + route.id;
     const edge = program.graph.edges.find((e) => e.source === node.id && e.sourceHandle === outputId);
@@ -545,6 +572,7 @@ export function activityStep(
       next.records = {
         ...records,
         [a.record]: {
+          ...(a.manifest?.sdkMajor===2 ? {exit:route.id} : {}),
           ...(reviewData !== undefined ? { reviewData, digest: a.digest } : {}),
           values: { ...values },
           count: (old?.count ?? 0) + 1,

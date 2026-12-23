@@ -1,6 +1,9 @@
+import {activityReferences} from '../../shared/activity';
+import {restoreGameplayModes} from '../../shared/gameplay';
+import { assertGameplay,gameplayLocks,assertGameplaySwitches,requireCurrentPackages } from '../gameplay';
 import {interactionEffects} from '../../shared/achievements';
 import {packageClosure} from '../interaction-packages';
-import {copyActivityRecords} from '../copy-scene';
+import {copyScene} from '../copy-scene';
 import {activityAssets,activityRoutes,activitySchema,activityExitIssues} from '../../shared/activity';
 import {emptyAchievements,achievementReferences} from '../../shared/achievements';
 import {validateAchievements} from '../achievements';
@@ -38,6 +41,8 @@ function setEdge(doc:ProjectDocument,source:string,handle:string,target:string|n
 export async function compileEdit(client:PoolClient,projectId:string,source:ProjectDocument,raw:unknown[],existingIdMap:Record<string,string>={}){
   const operations=raw.map(item=>editOperationSchema.parse(item));
   const working=clone(source),idMap=existingIdMap;
+  restoreGameplayModes(working.graph.nodes);
+  const originalModes=gameplayLocks(working.graph.nodes);
   const rid=(id:string)=>{if(!isNew(id))return id;return idMap[id]??(idMap[id]=randomUUID());};
   const {rows:assetRows}=await client.query<Asset>('SELECT id,type,name,metadata,status,archived_at FROM assets WHERE project_id=$1',[projectId]);
   const assets=new Map(assetRows.map(asset=>[asset.id,asset]));
@@ -67,10 +72,25 @@ export async function compileEdit(client:PoolClient,projectId:string,source:Proj
         if(op.type==='achievement-clip.remove')track.clips=track.clips.filter(c=>c.id!==clip.id);else{Object.assign(clip,op.patch);tl.duration=Math.max(tl.duration,clip.startTime+clip.duration);}break;
       }
       case'project.update':if(op.title!==undefined)working.title=op.title;if(op.ratio!==undefined)working.settings.ratio=op.ratio;if(op.language!==undefined)working.settings.language=op.language;break;
-      case'scene.create':{const id=rid(op.sceneId);requireCondition(!working.graph.nodes.some(n=>n.id===id),400,'DUPLICATE_ID','场景身份重复。');working.graph.nodes.push({id,type:op.kind,position:op.position,data:{type:op.kind,title:op.title,bodyText:op.bodyText??'',timeline:{version:2,duration:0,tracks:[],bookmarks:[]}}} as AppNode);changeIds.add(id);break;}
+      case'scene.create':{const id=rid(op.sceneId);requireCondition(!working.graph.nodes.some(n=>n.id===id),400,'DUPLICATE_ID','场景身份重复。');working.graph.nodes.push({id,type:op.kind,position:op.position,data:{gameplayMode:'native',type:op.kind,title:op.title,bodyText:op.bodyText??'',timeline:{version:2,duration:0,tracks:[],bookmarks:[]}}} as AppNode);changeIds.add(id);break;}
+      case'scene.gameplay':{const n=node(working,rid(op.sceneId));n.data.gameplayMode=op.gameplayMode;changeIds.add(n.id);break;}
       case'scene.update':{const n=node(working,rid(op.sceneId));if(op.patch.title!==undefined)n.data.title=op.patch.title;if(op.patch.bodyText!==undefined)n.data.bodyText=op.patch.bodyText;if(op.patch.kind!==undefined){n.type=op.patch.kind;n.data.type=op.patch.kind;}changeIds.add(n.id);break;}
       case'scene.edit_text':{const n=node(working,rid(op.sceneId)),chars=Array.from(n.data.bodyText??'');requireCondition(op.offset+op.deleteCount<=chars.length,400,'INVALID_ARGUMENT','原文替换范围越界。');chars.splice(op.offset,op.deleteCount,...Array.from(String(op.text)));requireCondition(chars.length<=100000,400,'INVALID_ARGUMENT','场景原文超过长度限制。');n.data.bodyText=chars.join('');changeIds.add(n.id);break;}
-      case'scene.copy':{const original=clone(node(working,rid(op.sourceSceneId))),id=rid(op.sceneId);original.id=id;original.position=op.position;original.type=op.kind??'scene';original.data.type=original.type;original.data.title=op.title;const local=new Map<string,string>();const tl=ensureNodeTimeline(original.data.timeline);for(const track of tl.tracks){const old=track.id;track.id=randomUUID();local.set(old,track.id);for(const clip of track.clips){const before=clip.id;clip.id=randomUUID();local.set(before,clip.id);}}for(const [key,value]of local)idMap[`${op.sceneId}:${key}`]=value;copyActivityRecords(tl);original.data.timeline=tl;working.graph.nodes.push(original);changeIds.add(id);break;}
+      case 'scene.copy': {
+        const sourceNode=node(working,rid(op.sourceSceneId)),id=rid(op.sceneId);
+        requireCondition(!working.graph.nodes.some(n=>n.id===id),400,'DUPLICATE_ID','场景身份重复。');
+        copyScene(working,sourceNode,id,op.position);
+        const copy=node(working,id);
+        copy.type=op.kind??'scene';
+        copy.data.type=copy.type;
+        copy.data.title=op.title;
+        sourceNode.data.timeline?.tracks.forEach((track,i)=>{
+          const next=copy.data.timeline!.tracks[i];
+          idMap[op.sceneId+':'+track.id]=next.id;
+          track.clips.forEach((clip,j)=>{idMap[op.sceneId+':'+clip.id]=next.clips[j].id});
+        });
+        changeIds.add(id);break;
+      }
       case'scene.move':node(working,rid(op.sceneId)).position=op.position;changeIds.add(rid(op.sceneId));break;
       case'scene.set_duration':{const tl=timeline(working,rid(op.sceneId));const end=Math.max(0,...tl.tracks.flatMap(t=>t.clips.map(c=>c.startTime+c.duration)));requireCondition(op.duration>=end,400,'INVALID_TIME','场景时长不能短于片段终点。');tl.duration=op.duration;changeIds.add(rid(op.sceneId));break;}
       case'scene.remove':{const id=rid(op.sceneId);node(working,id);working.graph.nodes=working.graph.nodes.filter(n=>n.id!==id);working.graph.edges=working.graph.edges.filter(e=>e.source!==id&&e.target!==id);break;}
@@ -130,6 +150,7 @@ export async function compileEdit(client:PoolClient,projectId:string,source:Proj
           requireCondition(!issues.length,400,'INVALID_ACTIVITY',issues[0]);
         }else{
           const activity=activitySchema.parse(op.activity);
+          if(activity.version===2&&activity.kind==='component')requireCondition(activity.manifest.sdkMajor===2,400,'SDK_VERSION','请使用 SDK 2 注册外部玩法。');
           const issues=activityExitIssues(activity);
           requireCondition(!issues.length,400,'INVALID_ACTIVITY',issues[0]);
           requireCondition(!('preset' in activity && activity.preset),400,'INVALID_ACTIVITY','请直接使用操作目标');
@@ -168,6 +189,11 @@ export async function compileEdit(client:PoolClient,projectId:string,source:Proj
     }
   }
   if(operations.some(op=>op.type.startsWith('achievement')||op.type==='activity.upsert'))await validateAchievements(client,projectId,working);
+  assertGameplaySwitches(originalModes,working.graph.nodes);
+  assertGameplay(working.graph.nodes);
+  requireCurrentPackages(working.graph.nodes);
+  const [bindingError]=activityReferences(working.graph.nodes);
+  requireCondition(!bindingError,400,'ACTIVITY_BINDING',bindingError?.message??'');
   await packageClosure(client,projectId,working.graph.nodes);
   const internal:Operation[]=[];
   const before=source.achievements??emptyAchievements(),after=working.achievements??emptyAchievements();
@@ -178,6 +204,8 @@ export async function compileEdit(client:PoolClient,projectId:string,source:Proj
   for(const edge of source.graph.edges)if(!working.graph.edges.some(e=>e.source===edge.source&&e.sourceHandle===edge.sourceHandle&&e.target===edge.target))internal.push({type:'edge.disconnect',source:edge.source,sourceHandle:edge.sourceHandle!});
   for(const original of source.graph.nodes)if(!working.graph.nodes.some(n=>n.id===original.id))internal.push({type:'scene.delete',id:original.id});
   for(const current of working.graph.nodes){const original=source.graph.nodes.find(n=>n.id===current.id);if(!original){internal.push({type:'scene.create',id:current.id,kind:current.type!,title:current.data.title??'未命名场景',position:current.position});internal.push({type:'scene.update',id:current.id,kind:current.type!,title:current.data.title??'未命名场景',bodyText:current.data.bodyText??''});internal.push({type:'timeline.replace',id:current.id,timeline:ensureNodeTimeline(current.data.timeline) as unknown as Record<string,unknown>});continue;}if(original.type!==current.type||original.data.title!==current.data.title||original.data.bodyText!==current.data.bodyText)internal.push({type:'scene.update',id:current.id,kind:current.type!,title:current.data.title??'未命名场景',bodyText:current.data.bodyText??''});if(original.position.x!==current.position.x||original.position.y!==current.position.y)internal.push({type:'scene.move',id:current.id,position:current.position});if(JSON.stringify(ensureNodeTimeline(original.data.timeline))!==JSON.stringify(ensureNodeTimeline(current.data.timeline)))internal.push({type:'timeline.replace',id:current.id,timeline:ensureNodeTimeline(current.data.timeline) as unknown as Record<string,unknown>});}
+  for(const n of working.graph.nodes)if((source.graph.nodes.find(x=>x.id===n.id)?.data.gameplayMode??'native')!==(n.data.gameplayMode??'native'))
+    internal.push({type:'scene.gameplay',id:n.id,gameplayMode:n.data.gameplayMode??'native'});
   for(const edge of working.graph.edges)if(!source.graph.edges.some(e=>e.source===edge.source&&e.sourceHandle===edge.sourceHandle&&e.target===edge.target))internal.push({type:'edge.connect',id:edge.id,source:edge.source,sourceHandle:edge.sourceHandle!,target:edge.target});
   if(working.checkpoints&&JSON.stringify(working.checkpoints)!==JSON.stringify(source.checkpoints))internal.push({type:'checkpoints.set',policy:working.checkpoints});
   if(JSON.stringify(source.references)!==JSON.stringify(working.references)){for(const old of source.references)if(!working.references.some(r=>r.id===old.id))internal.push({type:'reference.remove',id:old.id});for(const ref of working.references)if(JSON.stringify(source.references.find(r=>r.id===ref.id))!==JSON.stringify(ref))internal.push({type:'reference.upsert',reference:ref});}

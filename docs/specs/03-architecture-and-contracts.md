@@ -63,7 +63,7 @@ README/AGENTS 所列热点、暂停门、变量等能力与当前类型存在差
 
 已有 `scope` / `contextSnapshot`（包括历史执行所需非 UI 元数据）仅在历史读取与任务恢复所需边界兼容，不据此向新工坊输入注入选中场景、片段、时间线或播放位置，不重写已确认任务或清空既有数据。
 
-云端 project schema 与 timeline.version 是两个不同版本维度。导入旧 OpenFMV 文件先备份、执行明确迁移并校验；不借云迁移复活 legacy node.video 等字段。现有 NodeTimeline v2 可保留，不为 AI 外层任意升级其版本。
+云端 project schema、备份清单 schemaVersion 与 timeline.version 各自独立。恢复项目备份时校验 ZIP 根目录的 `project.infinite-interaction.json`，其中 `format` 为 `infinite_interaction_zip`，`schemaVersion` 为 `1`。现有编辑和播放继续使用 NodeTimeline v2。
 
 ## 4. 项目命令契约
 
@@ -201,3 +201,11 @@ clientMessageId 在项目会话内幂等，服务端派生角色与顺序号。�
 - 停用只阻止新提交，不等于取消外部任务。存在活动任务的配置不能物理删除；先停用，待任务结束后归档。保留审计与非敏感历史，密钥按轮换/保留策略处理。
 - 配置写入记录操作者、时间、ID/版本和字段类别，不记录 Key 原文。用户仅可管理自己的个人配置；工坊目录不返回协议、地址、请求头或 credentialRef，内置配置不通过个人入口修改。
 - 原型的独立 localStorage 元数据和内存 Key 仅作 UI 参考，不自动迁移为生产凭据，不写入 PostgreSQL Project/发布快照。
+
+## Web 玩法与场景互斥
+
+每幕先读 gameplayMode。原生 native 使用停帧或计时互动。外部 external 整幕只挂 SDK 2 Web 玩法，隐藏、禁用、分轨和错时均不能与原生混用。外部实例可以首尾相接。两种场景之间只传已确认的 record 和 field，指定类型与未经过来源时的 empty 值。
+
+工作台项目命令使用 scene.gameplay {id,gameplayMode}。新建默认为 native。整批候选图完成后校验场景、时间窗、引用和包摘要。存量旧包恢复为可编辑文档时将受限指令编译进 SDK 2 包，历史原件和已签名版本保持原样。混合场景必须先整体替换。
+
+包入口为 index.html。通过 await window.ii.ready 获取 params、inputs、resources、layout、time、readOnly、review、capabilities。ii.on 订阅 time、layout、pause、resume、dispose 并返回退订函数。ii.media.seek 使用场景绝对秒。ii.submit({exit,outputs,review}) 提交声明的结果，ii.cancel() 请求取消。实例不能指定目标场景。详细类型见 [SDK 声明](../../InfiniteInteraction/component-sdk/ii.d.ts)。

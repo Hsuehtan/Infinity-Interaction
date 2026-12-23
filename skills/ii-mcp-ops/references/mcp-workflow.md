@@ -77,7 +77,11 @@
 | 按键 | `tap` 目标设置 `key: "KeyK"`、`keyLabel: "K"` | `tap` 带 `targetId` 和 `key: "KeyK"`。先测错误键、再测正确键，不把按住自动重复当成多次按键 |
 | 长按 | `action: "hold"`，设置 `holdSec` 和 `trigger`。松开判定还须指定大于阈值的 `releaseBeforeSec` | 同一 `pointer` 发送 `down/move/up`，检查提前松手、越界、中断和达标 |
 
-隔离组件检查 `capabilities.advanced.components`。用 `mcp_put_interaction_package`、`mcp_list_interaction_packages` 和 `mcp_get_interaction_package` 确认包的 `digest`、`manifest` 和 SDK。通过 `activity.upsert` 写入 `version: 2, kind: "component"`，带 `mode`、`manifest`、`digest`、`params`、`resources`、`inputs`、`record` 和 `exits`。播放中组件要有 `timeout`。仅改参数、资源或外框用 `component.patch`。模拟 `component` 事件提供摘要、`seq` 与输出，只验证宿主提交和分支。另在播放器实际操作，确认回看不会再次结算。计时和隔离组件与同屏停帧操作应错开。
+每幕先读 gameplayMode。原生 native 使用停帧或计时互动。外部 external 整幕只挂 SDK 2 Web 玩法，隐藏、禁用、分轨和错时均不能与原生混用。外部实例可以首尾相接。两种场景之间只传已确认的 record 和 field，指定类型与未经过来源时的 empty 值。
+
+先查 capabilities.advanced.components。用 mcp_put_interaction_package 登记 {projectId,package:{manifest,files}}，通过 mcp_get_interaction_package 按 digest 读回。超过 JSON 请求限制时使用能力返回的 transfer 路径，携带原 MCP 授权、Content-Length 和 X-Content-SHA256，以 PUT 发送 ZIP、JSON 或 HTML，单 HTML 可用 X-Complete-Selector 指定 #id。文件传输上限 8 MiB，包内容上限 5 MiB、64 文件。上传不改变修订或玩法。
+
+同一个 mcp_create_edit_proposal 提交 scene.gameplay {sceneId,gameplayMode}、interaction.remove、activity.upsert 与必要连线。显式列出替换影响，保留其他场景。外部实例填 version 2、kind component、mode、manifest、digest、params、resources、inputs、record、exits。playing 要有 timeout。用 component.patch 修改实例参数、资源或外框。模拟 component 填 sceneId、interactionId、digest、seq、exit、outputs，只验证宿主。用已登录浏览器打开 mcp_get_preview，实测鼠标、键盘、触控、离场和重入。
 
 ## 验证、恢复与交付
 
@@ -85,5 +89,5 @@
 2. `mcp_simulate_playthrough` 每次从指定起点或项目起点重新运行。先 `advance`，按活动发送 `activity`、`temporal` 或 `component`，确认实际出口。只有当前场景确实播放至末尾才用 `finish_scene`。跳转后使用新场景 ID 和新时钟。核对 `passed`、`issues`、`trace`、`final` 与 `limitations`。`coverage.testedOutputs` 和 `untestedOutputs` 每项可按 JSON 数组解析为场景与出口对，多路径取并集。
 3. `mcp_get_checkpoint_policy` 读取项目设置。授权变更时用 `checkpoints.set` 写完整 `policy`，保留未修改的场景和片段覆盖。`entry/before/after/completed` 分别对应场景入口、互动前、互动后、通关，取值 `auto/manual/off`。同屏共用存档，注意敏感片段限制。用 `save` 和 `restore` 检查恢复位置、必要记录和成就。不得读取玩家本机档。
 4. `mcp_get_preview` 返回需网页登录的私有预览。保存修订变更后重验。测试真实点击、移动端可读性、反馈时机和退出。没有浏览器时如实标注未试，不以模拟替代。完整例子见[闸门救援](example.md)。
-5. `mcp_export_project({idempotencyKey,projectId,expectedRevision})` 返回私有工程包文件通道。检查有效期、认证、`exportBytes` 与警告，核对素材完整性。`mcp_freeze_version({idempotencyKey,projectId,sourceRevision})` 只冻结私有版本，按 `mcp_list_versions` 和 `mcp_get_version` 查询。
+5. `mcp_export_project({idempotencyKey,projectId,expectedRevision})` 返回私有备份下载，格式为 `infinite_interaction_zip`。检查有效期、认证、`bytes` 和 `sha256`，核对素材完整性。`mcp_freeze_version({idempotencyKey,projectId,sourceRevision})` 只冻结私有版本，按 `mcp_list_versions` 和 `mcp_get_version` 查询。
 6. 用户明确要求发布时，以 `versionId`、最新 `expectedBuildGeneration`、`shareScope: "unlisted"`、项目 ID 和幂等键调用 `mcp_create_publication_proposal`，执行后查询版本。仅在 `ready` 且取得 `publicUrl` 后报告成功。

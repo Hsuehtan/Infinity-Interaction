@@ -1,3 +1,4 @@
+import { webDocument } from '../shared/web-assets';
 import { componentEnabled } from './component-policy';
 import { createHash } from 'node:crypto';
 import type { PoolClient } from 'pg';
@@ -17,7 +18,8 @@ export function checkPackage(raw: unknown) {
   }
   const pkg = result.data;
   try {
-    validateSource(pkg);
+    if (pkg.manifest.sdkMajor === 2) webDocument(pkg);
+    else validateSource(pkg);
   } catch (e) {
     throw new AppError(
       400,
@@ -27,7 +29,12 @@ export function checkPackage(raw: unknown) {
   }
   return { digest: createHash('sha256').update(packageText(pkg)).digest('hex'), pkg };
 }
-export async function storePackage(client: PoolClient, projectId: string, raw: unknown, expected?: string) {
+export async function storePackage(
+  client: Pick<PoolClient, 'query'>,
+  projectId: string,
+  raw: unknown,
+  expected?: string,
+) {
   const { digest, pkg } = checkPackage(raw);
   requireCondition(!expected || expected === digest, 400, 'PACKAGE_DIGEST', '组件包摘要不匹配');
   const { packageKey, packageVersion } = pkg.manifest;
@@ -52,6 +59,13 @@ export async function uploadPackage(actor: Actor, id: string, raw: unknown) {
       id,
     ]);
     requireCondition(project.rowCount, 404, 'NOT_FOUND', '项目不可用');
+    const parsed = componentPackageSchema.safeParse(raw);
+    requireCondition(
+      !parsed.success || parsed.data.manifest.sdkMajor === 2,
+      400,
+      'SDK_VERSION',
+      '请上传 SDK 2 的 HTML 玩法包',
+    );
     return storePackage(client, id, raw);
   });
 }

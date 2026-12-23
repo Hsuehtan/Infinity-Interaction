@@ -153,8 +153,8 @@ export async function receiveUpload(actor: Actor, projectId: string, id: string,
     throw error;
   } finally { await rm(dir, { recursive: true, force: true }); }
 }
-export async function assetContent(actor: Actor, projectId: string, id: string, range: string|null, head = false, download = false) {
+export async function assetContent(actor: Actor, projectId: string, id: string, range: string|null, head = false, download = false, client?:AbortSignal) {
   const row = await readAsset(actor, projectId, id);
   requireCondition(row.status === 'ready', 409, 'ASSET_UNAVAILABLE', '素材尚未通过核验。');
-  return serveMedia(row,range,head,'private, no-store',download);
+  return serveMedia(row,range,head,'private, no-store',download,client);
 }

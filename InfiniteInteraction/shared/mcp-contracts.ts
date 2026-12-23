@@ -45,6 +45,7 @@ export const editOperationSchema = z.union([
   z.object({type:z.literal('achievement-clip.update'),sceneId:objectId,clipId:objectId,patch:z.object({startTime:time.optional(),duration:duration.optional(),rect:rect.optional(),rotation:z.number().min(-360).max(360).optional(),opacity:z.number().min(0).max(1).optional(),enabled:z.boolean().optional(),hidden:z.boolean().optional()}).strict()}).strict(),
   z.object({type:z.literal('achievement-clip.remove'),sceneId:objectId,clipId:objectId}).strict(),
   z.object({type:z.literal('scene.create'),sceneId:newId,kind:z.enum(['start','scene','end']),title:z.string().trim().min(1).max(120),position,bodyText:z.string().max(100000).optional()}).strict(),
+  z.strictObject({type:z.literal('scene.gameplay'),sceneId:objectId,gameplayMode:z.enum(['native','external'])}),
   z.object({type:z.literal('scene.update'),sceneId:objectId,patch:z.object({title:z.string().trim().min(1).max(120).optional(),bodyText:z.string().max(100000).optional(),kind:z.enum(['start','scene','end']).optional()}).strict().refine(v=>Object.keys(v).length>0)}).strict(),
   z.object({type:z.literal('scene.edit_text'),sceneId:objectId,offset:z.number().int().nonnegative(),deleteCount:z.number().int().nonnegative(),text:z.string()}).strict(),
   z.object({type:z.literal('scene.copy'),sourceSceneId:objectId,sceneId:newId,title:z.string().trim().min(1).max(120),position,kind:z.enum(['start','scene','end']).optional()}).strict(),
@@ -87,7 +88,7 @@ const gesture=z.strictObject({key:z.string().min(1).max(40).optional(),action:z.
 const simulationStep=z.discriminatedUnion('type',[
   z.strictObject({type:z.enum(['save','restore']),sceneId:objectId}),
   z.strictObject({type:z.literal('temporal'),sceneId:objectId,interactionId:objectId,time:z.number().min(0).max(86400),...gesture.shape,inputs:z.array(gesture).max(32).optional(),eventId:objectId.optional(),expect:activityTraceSchema.partial().optional()}),
-  z.strictObject({type:z.literal('component'),sceneId:objectId,interactionId:objectId,digest:z.string().length(64),seq:z.number().int().positive(),outputs:z.record(objectId,z.union([z.string(),z.number(),z.boolean()])),review:z.array(z.union([z.number(),z.strictObject({x:z.number(),y:z.number()})])).max(1024).optional(),eventId:objectId.optional(),expect:activityTraceSchema.partial().optional()}),
+  z.strictObject({type:z.literal('component'),exit:objectId.optional(),sceneId:objectId,interactionId:objectId,digest:z.string().length(64),seq:z.number().int().positive(),outputs:z.record(objectId,z.union([z.string(),z.number(),z.boolean()])),review:z.array(z.union([z.number(),z.strictObject({x:z.number(),y:z.number()})])).max(1024).optional(),eventId:objectId.optional(),expect:activityTraceSchema.partial().optional()}),
   z.object({type:z.literal('activity'),sceneId:objectId,interactionId:objectId,action:z.enum(actions),point:z.strictObject({x:z.number(),y:z.number()}).optional(),eventId:objectId.optional(),targetId:objectId.optional(),
     value:z.union([z.number(),z.string().max(256),z.object({x:z.number(),y:z.number()}).strict()]).optional(),
     expect:activityTraceSchema.partial().optional()}).strict(),

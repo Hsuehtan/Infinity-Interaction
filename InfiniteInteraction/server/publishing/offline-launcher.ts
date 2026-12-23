@@ -1,14 +1,16 @@
 export const offlineLauncher = String.raw`from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
-import os,re,webbrowser
+import os,re,webbrowser,io,secrets
 os.chdir(Path(__file__).resolve().parent)
 class Local(SimpleHTTPRequestHandler):
  def end_headers(self):
-  self.send_header('Content-Security-Policy',"default-src 'self'; connect-src 'self'; script-src 'self'; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'")
+  nonce = getattr(self,"nonce","")
+  self.send_header('Content-Security-Policy',"default-src 'self'; connect-src 'self'; script-src 'self' 'nonce-"+nonce+"'; worker-src blob:; style-src 'self' 'unsafe-inline' data:; font-src data:; img-src 'self' blob: data:; media-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'")
   self.send_header('X-Content-Type-Options','nosniff')
   super().end_headers()
  def send_head(self):
   # Handle a single media range without loading the entire file into memory.
+  self.nonce = secrets.token_urlsafe(24)
   self.remaining = None
   path = Path(self.translate_path(self.path))
   root = Path.cwd()
@@ -26,6 +28,10 @@ class Local(SimpleHTTPRequestHandler):
    return None
   try:
    size = os.fstat(stream.fileno()).st_size
+   if path.name == 'index.html' and path.parent == root:
+    with stream:
+     page = stream.read().replace(b'<script src="./player.js"', b'<script nonce="' + self.nonce.encode() + b'" src="./player.js"', 1)
+    stream, size = io.BytesIO(page), len(page)
    first, last = 0, size - 1
    partial = self.headers.get('Range') if self.command == 'GET' else None
    if partial is not None:

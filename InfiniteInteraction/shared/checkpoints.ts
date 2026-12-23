@@ -36,7 +36,7 @@ const pointSchema = z
     history: z.array(id).min(1),
     origin: z.object({ nodeId: id, clipId: id }).strict().optional(),
     passed: flags,
-    records: z.record(id, z.object({ count: z.number().int().positive(), values }).strict()),
+    records: z.record(id, z.object({ count: z.number().int().positive(), values, exit:id.optional() }).strict()),
     achievements: z
       .object({ values: z.record(id, z.number()), achieved: flags, settled: flags })
       .strict()
@@ -96,7 +96,7 @@ function safeRecords(
           for (const [key, schema] of Object.entries(a.manifest.outputs)) {
             const value = record.values[key];
             if (
-              accepts(schema, value) &&
+              schema.type!=='text' && accepts(schema, value) &&
               (typeof value === 'boolean' || typeof value === 'number' || typeof value === 'string')
             )
               safe[key] = value;
@@ -148,7 +148,8 @@ function safeRecords(
         )
       )
         throw new Error('分流依赖不可保存的输入，请从上一检查点重新填写。');
-      result[a.record] = { count: record.count, values: safe };
+      result[a.record] = { count: record.count, values: safe,
+        ...(a.version===2&&a.kind==='component'&&a.manifest.sdkMajor===2&&!sensitive&&record.exit&&a.exits.some(r=>r.id===record.exit)?{exit:record.exit}:{}) };
     }
   return result;
 }
@@ -321,6 +322,7 @@ export function validateCheckpoint(program: RuntimeProgram, policy: CheckpointPo
   const safe = safeRecords(program, policy, p.records);
   for (const [key, record] of Object.entries(p.records)) {
     check(records.has(key) && Object.hasOwn(safe, key) && record.count <= path.length);
+    check(record.exit===safe[key].exit);
     const values = safe[key].values;
     check(Object.keys(record.values).every((k) => Object.hasOwn(values, k)));
     for (const n of program.graph.nodes)

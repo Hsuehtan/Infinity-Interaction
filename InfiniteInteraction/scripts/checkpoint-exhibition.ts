@@ -1,4 +1,5 @@
 // Isolated local sample. Never mutates the REQ-027 archive or existing projects.
+import { projectArchiveManifest } from '../shared/project-archive';
 import { strict as assert } from 'node:assert';
 import { randomUUID, createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -19,9 +20,9 @@ const dir = '../tasks/requirements/REQ-029-advanced-play/evidence/AP15/';
 mkdirSync(dir, { recursive: true });
 function exhibition() {
   const files = unzipSync(
-    readFileSync('../tasks/requirements/REQ-027-interactive-clips/evidence/IC16/art/project.zip'),
+    readFileSync('../tasks/requirements/REQ-027-interactive-clips/evidence/IC16/art/project.backup.zip'),
   );
-  const file = 'project.openfmv.json';
+  const file = projectArchiveManifest;
   const manifest = JSON.parse(strFromU8(files[file]));
   const nodes: AppNode[] = manifest.graphData.nodes;
   const [paint, look, end] = ['first', 'firstresult', 'end'].map((id) => nodes.find((n) => n.id === id)!);
@@ -37,7 +38,7 @@ function exhibition() {
   details.label = '初展勋章已获得 · 观察两处细节';
   details.activity = {
     version: 1,
-    preset: 'inspect',
+    completion: 'submit',
     record: 'look',
     submitLabel: '完成参观',
     minimum: 2,
@@ -167,7 +168,7 @@ async function main() {
     sha256: createHash('sha256').update(archive).digest('hex'),
   };
   writeFileSync(dir + 'receipt.json', JSON.stringify(receipt, null, 2));
-  writeFileSync(dir + 'project.zip', archive);
+  writeFileSync(dir + 'project.backup.zip', archive);
   writeFileSync(dir + 'snapshot.json', JSON.stringify(a.snapshot));
   console.log(receipt);
 }

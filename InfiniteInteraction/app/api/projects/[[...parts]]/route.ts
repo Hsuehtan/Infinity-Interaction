@@ -17,6 +17,7 @@ import {confirmCurrentGenerationRequest,listGenerationJobs} from '@/server/gener
 import {cancelGenerationJob,retryGenerationIngest} from '@/server/generation/actions';
 import {exportProjectArchive} from '@/server/project-export';
 import {listCreatorImageModels} from '@/server/generation/image-connection';
+import {projectArchiveDownloadName} from '@/shared/project-archive';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ parts?: string[] }> };
@@ -29,7 +30,7 @@ async function body(request: Request) {
 async function importBody(request:Request){
   requireCondition(Number(request.headers.get('content-length')||0)<=260_000_000,413,'IMPORT_TOO_LARGE','导入请求超过安全限制。');
   const data=await request.formData(),file=data.get('file');
-  requireCondition(file instanceof File,400,'IMPORT_FILE_REQUIRED','请选择 OpenFMV JSON 或 ZIP 文件。');
+  requireCondition(file instanceof File,400,'IMPORT_FILE_REQUIRED','请选择项目备份 ZIP。');
   requireCondition(file.size>0&&file.size<=50*1024*1024,413,'IMPORT_TOO_LARGE','导入文件超过 50 MB。');
   const relinks=new Map<string,ImportRelink>();let total=file.size;
   for(const [key,value] of data.entries())if(key.startsWith('relink:')){
@@ -65,11 +66,11 @@ export async function GET(request: Request, context: Context) {
       if(parts[1]==='models')return Response.json(await catalog(actor,parts[0],new URL(request.url).searchParams.get('outputKind')),{headers:{'Cache-Control':'no-store'}});
       if(parts[1]==='video-models')return Response.json(await listCreatorVideoModels(actor,parts[0]),{headers:{'Cache-Control':'no-store'}});
       if(parts[1]==='image-models')return Response.json(await listCreatorImageModels(actor,parts[0]),{headers:{'Cache-Control':'no-store'}});
-      if(parts[1]==='export'){const bytes=await exportProjectArchive(actor,parts[0]);return new Response(new Uint8Array(bytes),{headers:{'Content-Type':'application/zip','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent('InfiniteInteraction-project.openfmv.zip')}`,'Cache-Control':'private, no-store'}});}
+      if(parts[1]==='export'){const bytes=await exportProjectArchive(actor,parts[0]);return new Response(new Uint8Array(bytes),{headers:{'Content-Type':'application/zip','Content-Disposition':`attachment; filename="${projectArchiveDownloadName}"`,'Cache-Control':'private, no-store'}});}
     }
     if (parts[1] === 'assets' && z.uuid().safeParse(parts[0]).success) {
       if (parts.length === 2) return Response.json(await listAssets(actor, parts[0]), { headers: { 'Cache-Control': 'no-store' } });
-      if (parts.length === 4 && parts[3] === 'content' && z.uuid().safeParse(parts[2]).success) return await assetContent(actor, parts[0], parts[2], request.headers.get('range'), request.method === 'HEAD',new URL(request.url).searchParams.get('download')==='1');
+      if (parts.length === 4 && parts[3] === 'content' && z.uuid().safeParse(parts[2]).success) return await assetContent(actor, parts[0], parts[2], request.headers.get('range'), request.method === 'HEAD',new URL(request.url).searchParams.get('download')==='1',request.signal);
     }
     requireCondition(parts.length === 1 && z.uuid().safeParse(parts[0]).success, 404, 'NOT_FOUND', '页面不存在。');
     return Response.json(await getProject(actor, parts[0]), { headers: { 'Cache-Control': 'no-store' } });

@@ -50,7 +50,7 @@ export default function EditorNodeCardBody({ card, actions, selected, multiple, 
       {!card.large && preview}
       <div className="story-caption">
         <strong title={card.title}>{card.title}</strong>
-        <span title={card.context}><b>{card.number}</b>{card.locked && <LockKeyhole aria-label="位置已锁定" size={12}/>}{kind && <em>{kind}</em>}{card.context && ' · ' + card.context}</span>
+        <span title={card.context}><b>{card.number}</b>{card.locked && <LockKeyhole aria-label="位置已锁定" size={12}/>}{kind && <em>{kind}</em>} · {card.gameplayMode==="external"?"外部玩法":"原生玩法"}{card.context && ' · ' + card.context}</span>
       </div>
       <div className="story-compact-actions">
         <span>{card.media && card.duration > 0 ? card.duration.toFixed(1) + 's' : '—'}</span>

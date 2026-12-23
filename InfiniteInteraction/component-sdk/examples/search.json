@@ -1,0 +1,51 @@
+{
+  "manifest": {
+    "packageKey": "web-search",
+    "packageVersion": "1.0.0",
+    "sdkMajor": 2,
+    "entry": "index.html",
+    "presentation": "overlay",
+    "capabilities": [
+      "layout",
+      "media.time"
+    ],
+    "modes": [
+      "paused",
+      "playing"
+    ],
+    "input": [
+      "pointer",
+      "keyboard",
+      "step"
+    ],
+    "params": {
+      "keyword": {
+        "type": "label",
+        "default": "码头"
+      }
+    },
+    "resources": {},
+    "outputs": {
+      "found": {
+        "type": "boolean"
+      }
+    },
+    "exits": [
+      "proceed"
+    ]
+  },
+  "files": [
+    {
+      "path": "index.html",
+      "content": "<!doctype html><html lang=\"zh-CN\"><meta charset=utf-8><link rel=\"stylesheet\" href=\"style.css\"><main><div role=\"search\"><input aria-label=\"查找记录\" placeholder=\"输入地址\" maxlength=32><button>搜索</button></div><p role=\"status\"></p><section tabindex=\"0\" aria-label=\"记录\" hidden></section></main><script src=\"main.js\"></script></html>"
+    },
+    {
+      "path": "style.css",
+      "content": "*{box-sizing:border-box}body{margin:0;font:16px system-ui;color:#f9f2dc}button,input{font:inherit;padding:.5em}button:focus-visible,input:focus-visible{outline:3px solid #ffab54}main{position:absolute;inset:12% 15%;background:#0f1a2be6;padding:4%;border-radius:12px;display:flex;flex-direction:column;overflow:auto}[role=search]{display:flex}input{width:0;flex:1}section{overflow:auto;min-height:64px}article{height:90%;padding:12px;background:#283852;border-bottom:1px solid #fab}"
+    },
+    {
+      "path": "main.js",
+      "content": "\nii.ready.then(({params})=>{\n const button=document.querySelector(\"button\"),box=document.querySelector(\"input\"),list=document.querySelector(\"section\"),msg=document.querySelector(\"p\");\n let composing=false,sent=false;\n box.addEventListener(\"compositionstart\",()=>composing=true);\n box.addEventListener(\"compositionend\",()=>composing=false);\n box.addEventListener(\"keydown\",e=>{ if(e.key===\"Enter\"&&!e.repeat&&!e.isComposing&&!composing&&e.keyCode!==229){e.preventDefault();button.click()} });\n msg.textContent=\"查找「\"+params.keyword+\"」并向下翻到第四条\";\n button.addEventListener(\"click\",e=>{\n  e.preventDefault();if(composing||sent)return;\n  list.hidden=true;\n  if(box.value.trim()!==params.keyword){msg.textContent=\"未找到，请重新输入\";return}\n  msg.textContent=\"找到记录，向下翻阅\";\n  list.replaceChildren();\n  for(const text of [\"收到信件\",\"查看邮戳\",\"联系寄件人\",\"送达地址已核对\"]){\n   const row=document.createElement(\"article\");row.textContent=text;list.append(row);\n  }\n  list.hidden=false;list.scrollTop=0;list.focus();\n });\n list.addEventListener(\"scroll\",()=>{\n  if(!list.hidden&&!sent&&list.scrollTop>0&&list.scrollTop+list.clientHeight>=list.scrollHeight-2){\n   sent=true;ii.submit({exit:\"proceed\",outputs:{found:true}});\n  }\n });\n});\n"
+    }
+  ]
+}

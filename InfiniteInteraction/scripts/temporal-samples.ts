@@ -1,3 +1,4 @@
+import { projectArchiveManifest } from '../shared/project-archive';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { createHash, randomUUID } from 'node:crypto';
 import { unzipSync, zipSync, strFromU8, strToU8 } from 'fflate';
@@ -23,7 +24,7 @@ const canonical = (p: ProjectDocument & { assets: { id: string; name: string }[]
 };
 const digest = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
 const username = 'req029-horn-local';
-const filename = 'project.openfmv.json';
+const filename = projectArchiveManifest;
 async function main() {
   const actor =
     (await database().query('SELECT id, username FROM users WHERE username=$1', [username])).rows[0] ??
@@ -32,7 +33,7 @@ async function main() {
     const dir = root + key + '/';
     mkdirSync(dir, { recursive: true });
     if (existsSync(dir + 'receipt.json')) continue;
-    const files = unzipSync(readFileSync(origin + 'project.zip'));
+    const files = unzipSync(readFileSync(origin + 'project.backup.zip'));
     const doc = JSON.parse(strFromU8(files[filename]));
     doc.title =
       '三号声筒 · ' + (key === 'dual' ? '先试听，再接通' : key === 'moving' ? '追踪轻颤' : '听见绿线');
@@ -77,7 +78,6 @@ async function main() {
       version: 2,
       kind: 'native',
       mode: 'playing',
-      preset: 'inspect',
       record: 'horn',
       targets: [left, middle],
       completion: key === 'horn' ? { allOf: ['middle'] } : { sequence: ['left', 'middle'] },
@@ -139,7 +139,7 @@ async function main() {
       archiveSha256: digest(archive),
       warnings: check.issues,
     };
-    writeFileSync(dir + 'project.zip', archive);
+    writeFileSync(dir + 'project.backup.zip', archive);
     writeFileSync(dir + 'snapshot.json', JSON.stringify(snapshot));
     writeFileSync(dir + 'receipt.json', JSON.stringify(receipt, null, 2));
     console.log(key, version.id);

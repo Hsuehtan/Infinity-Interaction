@@ -386,6 +386,17 @@ export function defaultActivity(record: string): ActivityV1 {
   };
 }
 
+export function nativeOutput(t:ActivityTarget) {
+  switch(t.kind){
+    case 'select': case 'level': case 'color':
+      return {type:'enum' as const,values:(t.options??[]).filter(o=>!o.disabled).map(o=>o.id)};
+    case 'step': case 'inspect':return {type:'boolean' as const};
+    case 'text':return {type:'text' as const,maxLength:t.maxLength??120};
+    case 'number':return {type:'number' as const,min:t.min??-1e9,max:t.max??1e9};
+    case 'place':return {type:'number' as const,min:0,max:t.max??1};
+  }
+}
+
 export function activityReferences(nodes: import('../app/_types').AppNode[], visibleOnly = false) {
   const issues: { code: string; message: string; nodeId: string; clipId: string; severity: 'error' }[] =
     [];
@@ -436,19 +447,17 @@ export function activityReferences(nodes: import('../app/_types').AppNode[], vis
         }
         for (const [name, ref] of Object.entries(a.inputs)) {
           const from = records.get(ref.record)?.a;
-          if (
-            from?.version !== 2 ||
-            from.kind !== 'component' ||
-            !from.manifest.outputs[ref.field] ||
-            from.reviewOf
-          )
-            report(nodeId, clipId, '输入引用失效 ' + name);
+          const input = a.manifest.inputs?.[name];
+          const t = from?.version === 1 ? from.targets.find(x=>x.id===ref.field && !x.disabled) : undefined;
+          const output = from?.version===2 && from.kind==='component' && !from.reviewOf
+            ? from.manifest.outputs[ref.field]
+            : t && nativeOutput(t);
+          if (!output) report(nodeId, clipId, '输入引用失效 ' + name);
           else {
-            const output = from.manifest.outputs[ref.field],
-              input = a.manifest.inputs?.[name];
             if (
               !input ||
               output.type !== input.type ||
+              (input.type === 'text' && output.type === 'text' && output.maxLength > input.maxLength) ||
               (input.type === 'enum' &&
                 output.type === 'enum' &&
                 output.values.some((v) => !input.values.includes(v))) ||
@@ -490,8 +499,8 @@ export function activityReferences(nodes: import('../app/_types').AppNode[], vis
         const source = t.source;
         const src = records.get(source.record)?.a;
         if (
-          src?.version !== 1 ||
-          !src.targets.some((x) => x.id === source.field && x.kind !== 'display')
+          !(src?.version===1 && src.targets.some(x=>x.id===source.field&&x.kind!=='display')) &&
+          !(src?.version===2 && src.kind==='component' && !src.reviewOf && Object.hasOwn(src.manifest.outputs,source.field))
         )
           report(nodeId, clipId, t.name + ' 引用失效 ' + source.record + '/' + source.field);
         visit(source.record, stack);

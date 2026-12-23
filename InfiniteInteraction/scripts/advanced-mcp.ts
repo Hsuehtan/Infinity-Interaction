@@ -23,7 +23,7 @@ async function main() {
           : 'REQ-028-custom-interactions/evidence/' + name + '/');
       const project = await commitProjectImport(
         actor,
-        readFileSync(dir + 'project.zip'),
+        readFileSync(dir + 'project.backup.zip'),
         name + '.zip',
         randomUUID(),
       );

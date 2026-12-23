@@ -64,6 +64,7 @@ export type RuntimeEvent =
   | { type: 'restart' }
   | { type: 'continue' }
   | { type: 'navigate'; nodeId: string | null }
+  | {type:'component.seek'; nodeId:string; channel:string; visit:number; time:number}
   | { type: 'timeline.seek'; time:number; nodeId:string|null;visit:number }
   | { type: 'timeline.time.update'; time: number; nodeId?: string | null; visit?: number };
 
@@ -89,11 +90,12 @@ export interface CompiledRuntimeNodeTimeline {
 }
 
 export interface RuntimeSnapshot {
+  gameplayError?:string;
   timedCue?:{text:string;assetId?:string};
   practice?: boolean;
   passed?: Record<string,true>;
   activity?:ActivitySession;
-  records?:Record<string,{values:ActivityValues;count:number;reviewData?:unknown;digest?:string}>;
+  records?:Record<string,{values:ActivityValues;count:number;exit?:string;reviewData?:unknown;digest?:string}>;
   lastActivityExit?:string;
   lastActivityExits?:Record<string,string>;
   achievementSystem?: AchievementSystem;

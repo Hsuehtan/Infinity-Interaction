@@ -1,3 +1,4 @@
+import { projectArchiveFormat, projectArchiveManifest, projectArchiveVersion } from '../shared/project-archive';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { randomUUID, createHash } from 'node:crypto';
 import { strict as assert } from 'node:assert';
@@ -101,9 +102,10 @@ async function main() {
       });
       const bytes = zipSync({
         [path]: sdk[path],
-        'project.openfmv.json': strToU8(
+        [projectArchiveManifest]: strToU8(
           JSON.stringify({
-            schemaVersion: 1,
+            format: projectArchiveFormat,
+            schemaVersion: projectArchiveVersion,
             title,
             assets: [{ id: assetId, type: 'image', name: slot, path, relativePath: path }],
             graphData: { nodes, edges: [] },
@@ -129,7 +131,7 @@ async function main() {
           }),
         ),
       });
-      writeFileSync(folder + 'base.zip', bytes);
+      writeFileSync(folder + 'base.backup.zip', bytes);
       const project = await commitProjectImport(actor, bytes, key + '.zip', randomUUID());
       const call = async (name: McpV2ToolName, input: object) =>
         (
@@ -222,7 +224,7 @@ async function main() {
       const frozen = await publishedManifest(version.id);
       assert.equal(frozen.snapshot.schemaVersion, 4);
       const offline = await offlineArchive(actor, project.id, version.id);
-      writeFileSync(folder + 'project.zip', archive);
+      writeFileSync(folder + 'project.backup.zip', archive);
       writeFileSync(folder + 'offline.zip', offline);
       writeFileSync(folder + 'package.json', JSON.stringify(pkg, null, 2));
       const record = {

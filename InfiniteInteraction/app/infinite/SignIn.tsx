@@ -34,6 +34,5 @@ export default function SignIn({expired,username,saving,error,onSubmit}:Props) {
       {error && <Notice id="auth-error" tone="danger">{error}</Notice>}
       <Button type="submit" variant="primary" disabled={saving}>{saving?'正在登录…':'登录'}<CornerDownLeft size={16}/></Button>
     </form>
-    <small>基于 OpenFMV</small>
   </main>;
 }

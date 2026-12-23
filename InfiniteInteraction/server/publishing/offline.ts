@@ -8,6 +8,7 @@ import { requireCondition } from '../errors';
 import { getMedia } from '../storage';
 import { publishedManifest } from './public-access';
 import { publicPackage } from '../interaction-packages';
+import { removeRetiredPlayerCredits } from './player-credit';
 
 import { offlineLauncher as start } from './offline-launcher';
 
@@ -26,18 +27,19 @@ export async function offlineArchive(actor: Actor, projectId: string, versionId:
       '<!doctype html><html lang="zh-CN" class="dark"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Infinite Interaction · 离线播放</title><link rel="stylesheet" href="./player.css"><main></main><script src="./player.js"></script></html>',
     ),
     'start.py': strToU8(start),
+    'LICENSE.txt': await readFile('LICENSE'),
     'README.txt': strToU8(
       '解压到独立目录，使用 Python 3 运行 python3 start.py，浏览器打开本机 8765 端口。无需账号或外网。按 Ctrl+C 停止。不要在此目录放入其他文件。',
     ),
   };
-  // V7 kits use the exact JS/CSS pinned at freeze. Older manifests stay byte-identical
-  // at rest; their authenticated graph is normalized on entry by the current player.
+  // Verify the pinned player's digest before changing its display credit for delivery.
   for (const name of playerNames) {
     const pinned=snapshot.playerFiles && await playerBytes(snapshot.playerFiles[name]);
     if (snapshot.interactionVersion===7 && snapshot.schemaVersion===4)
       requireCondition(pinned,409,'PLAYER_MISSING','缺少固定播放器文件');
     files[name]=snapshot.interactionVersion===7 && pinned ? pinned : await readFile('build/playback-v4/' + name);
   }
+  files['player.js']=removeRetiredPlayerCredits(files['player.js']);
   snapshot.playerFiles={'player.js':createHash('sha256').update(files['player.js']).digest('hex'),'player.css':createHash('sha256').update(files['player.css']).digest('hex')};
   const urls = new Map<string, string>();
   const { rows } = await db.query(

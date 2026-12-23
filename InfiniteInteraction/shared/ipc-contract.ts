@@ -142,11 +142,6 @@ const chatResponseSchema: z.ZodType<OpenFMVChatResponse> = z.object({
 const outputDirectoryResultSchema = z.object({ outputDirectory: nonEmptyString });
 
 export const openfmvIpcContract = {
-  openProject: {
-    channel: 'openfmv:open-project',
-    args: z.tuple([]),
-    result: projectSchema.nullable(),
-  },
   saveProject: {
     channel: 'openfmv:save-project',
     args: z.tuple([projectSchema]),

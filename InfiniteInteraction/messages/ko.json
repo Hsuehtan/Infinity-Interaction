@@ -19,13 +19,13 @@
     "saveFailed": "저장 실패",
     "language": "언어",
     "interfaceLanguage": "인터페이스 언어",
-    "languageDescription": "OpenFMV 인터페이스 언어를 선택합니다. 언어 설정은 로컬에 저장됩니다.",
+    "languageDescription": "인터페이스 언어를 선택합니다. 언어 설정은 로컬에 저장됩니다.",
     "coreEngine": "코어 엔진",
     "localCli": "로컬 CLI",
     "availableCli": "사용 가능한 CLI",
     "missingCli": "누락된 CLI",
     "aiDescription": "로컬 CLI로 스토리, 분기, 샷 프롬프트를 생성합니다.",
-    "coreEngineDescription": "OpenFMV가 스토리, 분기, 샷 프롬프트를 생성할 때 사용할 로컬 CLI를 선택합니다. PATH를 스캔하고 버전을 읽고 각 CLI의 기본 모델을 저장합니다.",
+    "coreEngineDescription": "스토리, 분기, 샷 프롬프트 생성에 사용할 로컬 CLI를 선택합니다. PATH에서 설치된 도구와 버전을 확인하고 각 CLI의 기본 모델을 저장합니다.",
     "rescan": "다시 스캔",
     "availableGroup": "사용 가능 ({count})",
     "missingGroup": "누락 ({count})",
@@ -46,7 +46,7 @@
     "autoSaved": "자동 저장됨",
     "saveLocalFailed": "로컬 프로젝트 저장 실패",
     "saveAsFailed": "다른 이름으로 저장 실패",
-    "desktopExportRequired": "Web 플레이 가능 패키지 내보내기는 OpenFMV 데스크톱 앱에서만 사용할 수 있습니다",
+    "desktopExportRequired": "이 웹 플레이 패키지는 데스크톱 앱에서 내보내야 합니다",
     "desktopExportRequiredDetail": "Web 플레이 가능 패키지 내보내기에는 데스크톱 파일 시스템 권한이 필요합니다. 웹 디버그 페이지에서는 로컬 에셋을 내보내기 폴더로 복사할 수 없습니다.",
     "exporting": "Web 패키지를 내보내는 중...",
     "exportComplete": "Web 플레이 가능 패키지 내보내기 완료",
@@ -181,7 +181,7 @@
       }
     },
     "loading": {
-      "start": "OpenFMV 편집기 시작 중...",
+      "start": "편집기 시작 중…",
       "loadStoryEngine": "스토리 엔진 로드 중...",
       "organizeCanvas": "노드 캔버스 정리 중...",
       "calibrateConnections": "인터랙션 연결 보정 중...",
@@ -684,9 +684,9 @@
   },
   "legal": {
     "privacy": {
-      "eyebrow": "OpenFMV 로컬 에디터",
+      "eyebrow": "개인정보 보호",
       "title": "개인정보",
-      "description": "OpenFMV는 현재 계정, 클라우드 동기화, 호스팅 백엔드가 없는 로컬 우선 데스크톱 앱입니다.",
+      "description": "이 안내는 로컬 편집기에 적용됩니다.",
       "localData": {
         "title": "로컬 데이터",
         "body": "프로젝트, 설정, 소재 인덱스는 기본적으로 이 기기에 저장됩니다."
@@ -705,12 +705,12 @@
       }
     },
     "terms": {
-      "eyebrow": "OpenFMV 로컬 에디터",
+      "eyebrow": "이용 약관",
       "title": "이용 약관",
       "description": "현재 로컬 버전의 사용 범위를 설명합니다.",
       "localFirst": {
         "title": "로컬 우선",
-        "body": "OpenFMV는 로컬 창작 워크플로를 위한 앱이며 계정이나 클라우드 동기화를 포함하지 않습니다."
+        "body": "이 기기에서 로컬 편집기로 인터랙티브 작품을 만들 수 있습니다."
       },
       "content": {
         "title": "창작 콘텐츠",
@@ -727,7 +727,7 @@
     }
   },
   "debug": {
-    "eyebrow": "OpenFMV AI 디버그",
+    "eyebrow": "AI 디버그",
     "title": "AI 디버그",
     "description": "로컬 AI CLI 경로, 버전, 탐지 출력을 확인합니다.",
     "platform": "플랫폼",

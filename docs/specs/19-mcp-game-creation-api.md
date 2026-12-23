@@ -91,5 +91,9 @@
 - 原生计时使用 `activity.version:2,kind:"native"`。`mode:"playing"` 随视频播放，`mode:"paused"` 停帧计时。目标使用 `kind:"inspect"`，`action:"tap"` 可配 `clickCount`（1–20）、`key:"KeyK"`、`keyLabel:"K"`、`hint`、`showCueLabel` 和 `showCountdown`。`action:"hold"` 指定正数 `holdSec`，触发方式 `threshold` 或 `release`，后者需更大的 `releaseBeforeSec`。完成条件为 `{any:true}`、`{allOf:[…]}`、`{count:n}` 或 `{sequence:[…]}`。成功出口为 `exits`，另设必填 `timeout`，需要时增加 `escape`。
 - `window:[start,end]` 和 `frames:[{time,rect}]` 使用片段相对秒，窗口含起点、不含终点。每个目标最多 64 个轨迹点。模拟 `temporal` 的 `time` 用场景秒。点击发送 `action:"tap"` 配目标和坐标，按键发送 `action:"tap",targetId:"switch",key:"KeyK"`，连点逐次发送独立事件。无操作用 `action:"tick"` 到截止点。核对 `advanced.temporal.shapes,states,maxPoints` 及起止位置。
 - `mcp_put_interaction_package({projectId,package})` 登记不可变源包。`mcp_list_interaction_packages({projectId,offset?,limit?})` 分页查询，`mcp_get_interaction_package({projectId,digest})` 取回源包。同键同版本异内容须另建版本。包限制为 64 文件，清单与文件正文 UTF-8 共 5 MiB，HTTP 请求还受传输上限约束。大包通过工作台导入。
-- 隔离组件使用 `activity.version:2,kind:"component"`，填入 `mode,manifest,digest,params,resources,inputs,record,exits`。播放中组件还需 `timeout`。用 `component.patch` 调整单实例的参数、资源或外框。模拟 `component` 传 `digest,seq,outputs`，只验证宿主分流，服务端不执行组件源码。
+每幕先读 gameplayMode。原生 native 使用停帧或计时互动。外部 external 整幕只挂 SDK 2 Web 玩法，隐藏、禁用、分轨和错时均不能与原生混用。外部实例可以首尾相接。两种场景之间只传已确认的 record 和 field，指定类型与未经过来源时的 empty 值。
+
+先查 capabilities.advanced.components。用 mcp_put_interaction_package 登记 {projectId,package:{manifest,files}}，通过 mcp_get_interaction_package 按 digest 读回。超过 JSON 请求限制时使用能力返回的 transfer 路径，携带原 MCP 授权、Content-Length 和 X-Content-SHA256，以 PUT 发送 ZIP、JSON 或 HTML，单 HTML 可用 X-Complete-Selector 指定 #id。文件传输上限 8 MiB，包内容上限 5 MiB、64 文件。上传不改变修订或玩法。
+
+同一个 mcp_create_edit_proposal 提交 scene.gameplay {sceneId,gameplayMode}、interaction.remove、activity.upsert 与必要连线。显式列出替换影响，保留其他场景。外部实例填 version 2、kind component、mode、manifest、digest、params、resources、inputs、record、exits。playing 要有 timeout。用 component.patch 修改实例参数、资源或外框。模拟 component 填 sceneId、interactionId、digest、seq、exit、outputs，只验证宿主。用已登录浏览器打开 mcp_get_preview，实测鼠标、键盘、触控、离场和重入。
 - `checkpoints.set` 配置作者策略，`mcp_get_checkpoint_policy` 只读策略。`save` 和 `restore` 仅在本次模拟内生效，不能读取玩家本机存档或证明真实持久化。

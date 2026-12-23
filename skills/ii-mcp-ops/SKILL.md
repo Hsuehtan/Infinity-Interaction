@@ -17,7 +17,7 @@ description: 连接 Infinite Interaction MCP V2，创建或更新作品、上传
 
 ## 互动统一使用 activity
 
-- 使用 `activity.upsert` 创建和整体更新片段。停帧操作用 `version: 1`，计时动作用 `version: 2, kind: "native"`，隔离组件用 `version: 2, kind: "component"`。这些字段描述动作如何执行，按玩法选择，和作品创建时间无关。
+- 使用 `activity.upsert` 创建和整体更新片段。停帧操作用 `version: 1`，计时动作用 `version: 2, kind: "native"`，外部玩法用 `version: 2, kind: "component"`。这些字段描述动作如何执行，按玩法选择，和作品创建时间无关。
 - 为每个片段交接场景和片段 ID、开始和结束秒数、清晰可辨时点、可操作时段、目标、真实命中轮廓、声音与反馈、结果记录、分支和计分。选择的各个选项放在同一个 `select` 里。需要玩家一起完成的多项操作分别放在有共同时间的互动轨上。无操作的镜头直接续播。
 - 参阅[停帧操作](references/mcp-workflow.md#停帧互动-v1)、[计时与组件](references/mcp-workflow.md#计时与组件)、[成就与样式](references/creation-api.md)。第一次装配可照[闸门救援的完整步骤](references/example.md)替换素材与真实 ID。
 - 已有片段以 `mcp_get_scene` 返回的 `activity` 和场景出口为准。只改一个目标优先用 `activity.target.patch`，仅改组件参数或资源用 `component.patch`。禁止把选项重新拆成多个按钮或用其他命令绕开同一套玩法校验。
@@ -27,3 +27,11 @@ description: 连接 Infinite Interaction MCP V2，创建或更新作品、上传
 先做一个完整的“发现线索 → 操作 → 后果”片段。每次变更后分别记录结构校验、各分支模拟、真实合成播放器的点击和可读性。补测拒绝提交、超时、重复输入、返回与重做。涉及本机续玩时核对保存策略，不读取玩家的本机档。只有真实试玩才能确认触控、动效、计时手感和画面遮挡。
 
 交付入口、修订号、覆盖结果、未测环境及恢复办法。区分私有预览、私有工程包、冻结快照与公开发布。只在获得对应授权时外发。
+
+## 每幕的玩法选择
+
+每幕先读 gameplayMode。原生 native 使用停帧或计时互动。外部 external 整幕只挂 SDK 2 Web 玩法，隐藏、禁用、分轨和错时均不能与原生混用。外部实例可以首尾相接。两种场景之间只传已确认的 record 和 field，指定类型与未经过来源时的 empty 值。
+
+先查 capabilities.advanced.components。用 mcp_put_interaction_package 登记 {projectId,package:{manifest,files}}，通过 mcp_get_interaction_package 按 digest 读回。超过 JSON 请求限制时使用能力返回的 transfer 路径，携带原 MCP 授权、Content-Length 和 X-Content-SHA256，以 PUT 发送 ZIP、JSON 或 HTML，单 HTML 可用 X-Complete-Selector 指定 #id。文件传输上限 8 MiB，包内容上限 5 MiB、64 文件。上传不改变修订或玩法。
+
+同一个 mcp_create_edit_proposal 提交 scene.gameplay {sceneId,gameplayMode}、interaction.remove、activity.upsert 与必要连线。显式列出替换影响，保留其他场景。外部实例填 version 2、kind component、mode、manifest、digest、params、resources、inputs、record、exits。playing 要有 timeout。用 component.patch 修改实例参数、资源或外框。模拟 component 填 sceneId、interactionId、digest、seq、exit、outputs，只验证宿主。用已登录浏览器打开 mcp_get_preview，实测鼠标、键盘、触控、离场和重入。

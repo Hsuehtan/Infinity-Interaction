@@ -18,6 +18,7 @@ import {cancelGenerationJob,retryGenerationIngest} from '../generation/actions';
 import {validateProject} from '../../shared/validate-project';
 import {checkPublication,freezeVersion,listVersions} from '../publishing/service';
 import {exportProjectArchive} from '../project-export';
+import {projectArchiveFormat} from '../../shared/project-archive';
 import {putArtifact} from '../storage';
 import {createRuntime,getTimelineDuration} from '../../app/_utils/graphRuntime';
 import {getNodeOutputs,resolveOutputTargetNodeId} from '../../app/_utils/timelineOutputEdges';
@@ -28,7 +29,7 @@ const stableUuid=(value:string)=>{const hex=createHash('sha256').update(value).d
 const iso=(v:Date|string)=>new Date(v).toISOString();
 const web=(path:string)=>`${origin()}${path}`;
 const projectSummary=(row:any)=>({id:row.id,title:row.title,revision:Number(row.revision),ratio:row.document.settings.ratio,language:row.document.settings.language,sceneCount:row.document.graph.nodes.length,assetCount:Number(row.asset_count??0),createdAt:iso(row.created_at),updatedAt:iso(row.updated_at),webUrl:web(`/?project=${row.id}`)});
-const sceneSummary=(node:any)=>{const clips=(node.data.timeline?.tracks??[]).flatMap((t:any)=>t.clips??[]);return{id:node.id,title:node.data.title??'未命名场景',kind:node.type,position:node.position,duration:Number(node.data.timeline?.duration??0),mediaCount:clips.filter((c:any)=>c.type!=='button').length,interactionCount:new Set(clips.filter((c:any)=>c.type==='button').map((c:any)=>c.id)).size};};
+const sceneSummary=(node:any)=>{const clips=(node.data.timeline?.tracks??[]).flatMap((t:any)=>t.clips??[]);return{gameplayMode:node.data.gameplayMode??'native',id:node.id,title:node.data.title??'未命名场景',kind:node.type,position:node.position,duration:Number(node.data.timeline?.duration??0),mediaCount:clips.filter((c:any)=>c.type!=='button').length,interactionCount:new Set(clips.filter((c:any)=>c.type==='button').map((c:any)=>c.id)).size};};
 const assetVersion=(row:any)=>digest({name:row.name,status:row.status,archivedAt:row.archived_at?iso(row.archived_at):null,updatedAt:iso(row.updated_at??row.created_at)});
 const assetSummary=(row:any)=>({id:row.id,name:row.name,type:row.type,status:row.status,origin:row.result_job_id?'generated':'upload',generation:row.result_job_id?{jobId:row.result_job_id,requestId:row.request_id,requestVersion:Number(row.request_version)}:null,duration:row.metadata.duration??null,width:row.metadata.width??null,height:row.metadata.height??null,mime:row.metadata.mime??row.declared_mime??null,hasAudio:row.metadata.hasAudio??null,assetVersion:assetVersion(row),contentHash:row.content_hash??null,webUrl:web(`/?project=${row.project_id}#media`)});
 export const projectSimulationStatus=(runtimeStatus:'running'|'ended',currentNodeType:string|undefined)=>runtimeStatus==='ended'||currentNodeType==='end'?'ended' as const:'playing' as const;
@@ -109,7 +110,7 @@ export async function callMcpTool(actor:McpActor,name:McpToolName,input:any):Pro
      snapshot=dispatch({...step,type:'temporal.input',nodeId:step.sceneId,visit:snapshot.history.length,attempt:snapshot.activity?.attempt??0,clipId:clip.id,eventId:step.eventId??'step-'+index});
    }else if(step.type==='component'){
      requireCondition(a.version===2&&a.kind==='component'&&snapshot.activity?.component,409,'SIMULATION_INVALID_EVENT','需要有效的组件实例');
-     snapshot=dispatch({type:'activity.action',action:'submit',nodeId:step.sceneId,visit:snapshot.history.length,attempt:snapshot.activity.attempt,clipId:clip.id,eventId:step.eventId??'step-'+index,value:{digest:step.digest,seq:step.seq,channel:snapshot.activity.component.channel,outputs:step.outputs,review:step.review}});
+     snapshot=dispatch({type:'activity.action',action:'submit',nodeId:step.sceneId,visit:snapshot.history.length,attempt:snapshot.activity.attempt,clipId:clip.id,eventId:step.eventId??'step-'+index,value:{digest:step.digest,seq:step.seq,channel:snapshot.activity.component.channel,exit:step.exit,outputs:step.outputs,review:step.review}});
    }else snapshot=dispatch({type:'activity.action',nodeId:step.sceneId,visit:snapshot.history.length,attempt:snapshot.activity?.attempt??0,clipId:clip.id,eventId:step.eventId??'step-'+index,action:step.action,targetId:step.targetId,point:step.point,value:step.value});
    const left=snapshot.history.length!==before.history.length||!member(snapshot);
    const session=left?undefined:member(snapshot),record=snapshot.records?.[a.record];
@@ -134,7 +135,26 @@ export async function callMcpTool(actor:McpActor,name:McpToolName,input:any):Pro
     case'mcp_list_versions':return{data:{projectId:input.projectId,...slice(await listVersions(actor,input.projectId),input)}};
     case'mcp_get_version':{await projectRow(actor,input.projectId);const {rows:[row]}=await database().query(`SELECT v.*,b.generation,b.status build_status,b.artifact_hash FROM published_versions v LEFT JOIN publish_builds b ON b.version_id=v.id WHERE v.id=$1 AND v.project_id=$2`,[input.versionId,input.projectId]);requireCondition(row,404,'NOT_FOUND','固定版本不存在。');const version=(await listVersions(actor,input.projectId)).find(v=>v.id===input.versionId)!;const count=Number((await database().query('SELECT count(*) n FROM published_version_assets WHERE version_id=$1',[input.versionId])).rows[0].n);return{data:{projectId:input.projectId,version,snapshotHash:digest(row.snapshot),assetCount:count,build:row.generation?{generation:row.generation,status:row.build_status,errorCode:row.error,canRetry:row.build_status==='failed'}:null,readiness:{ready:version.status==='ready'||version.status==='pending',issues:[]},pollAfterMs:version.status==='building'?5000:null}};}
     case'mcp_create_publication_proposal':{const current=await callMcpTool(actor,'mcp_get_version',{projectId:input.projectId,versionId:input.versionId});requireCondition(current.data.version.buildGeneration===input.expectedBuildGeneration,409,'BUILD_GENERATION_CONFLICT','构建代次已变化。');requireCondition(['pending','failed'].includes(current.data.version.status),409,'BUILD_STATE_CONFLICT','该版本正在构建或已发布。');return{data:await createProposal(actor,name,input.idempotencyKey,'publish_version',input.projectId,null,`发布固定版本 #${current.data.version.number}`,input,{changes:[{kind:'publish',objectType:'version',objectId:input.versionId,description:'以 unlisted 范围公开固定版本'}],dependencies:{snapshotHash:current.data.snapshotHash}})};}
-    case'mcp_export_project':{const result=await idempotentDirect(actor,name,input.idempotencyKey,input,async(client,requestId)=>{const project=await projectRow(actor,input.projectId);assertRevision(project,input.expectedRevision);const bytes=await exportProjectArchive(actor,input.projectId),sha256=createHash('sha256').update(bytes).digest('hex'),exportId=randomUUID(),key=`mcp-exports/${actor.id}/${exportId}.zip`;await putArtifact(key,bytes,AbortSignal.timeout(30_000));await client.query("INSERT INTO mcp_exports(id,request_id,user_id,token_id,project_id,source_revision,storage_key,bytes,sha256,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,now()+interval '24 hours')",[exportId,requestId,actor.id,actor.tokenId,input.projectId,input.expectedRevision,key,bytes.length,sha256]);const expiresAt=new Date(Date.now()+86400000).toISOString();return{exportId,projectId:input.projectId,sourceRevision:input.expectedRevision,format:'openfmv_zip',download:{url:web(`/api/mcp/files/exports/${exportId}`),method:'GET',auth:'mcp_bearer',expiresAt,mime:'application/zip',bytes:bytes.length,sha256,rangeSupported:false},expiresAt,bytes:bytes.length,sha256};});return{data:result};}
+    case'mcp_export_project': {
+      const result=await idempotentDirect(actor,name,input.idempotencyKey,input,async(client,requestId)=>{
+        const bytes=await exportProjectArchive(actor,input.projectId,input.expectedRevision);
+        const sha256=createHash('sha256').update(bytes).digest('hex');
+        const exportId=randomUUID(),key=`mcp-exports/${actor.id}/${exportId}.zip`;
+        await putArtifact(key,bytes,AbortSignal.timeout(30_000));
+        const {rows:[record]}=await client.query(
+          "INSERT INTO mcp_exports(id,request_id,user_id,token_id,project_id,source_revision,storage_key,bytes,sha256,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,now()+interval '24 hours') RETURNING expires_at",
+          [exportId,requestId,actor.id,actor.tokenId,input.projectId,input.expectedRevision,key,bytes.length,sha256],
+        );
+        const expiresAt=new Date(record.expires_at).toISOString();
+        return {
+          exportId,projectId:input.projectId,sourceRevision:input.expectedRevision,format:projectArchiveFormat,
+          download:{url:web(`/api/mcp/files/exports/${exportId}`),method:'GET',auth:'mcp_bearer',expiresAt,mime:'application/zip',bytes:bytes.length,sha256,rangeSupported:false},
+          expiresAt,bytes:bytes.length,sha256,
+        };
+      });
+      requireCondition(result.format===projectArchiveFormat,409,'EXPORT_FORMAT_RETIRED','该请求的备份格式已停用。请使用新的幂等键重新导出。');
+      return {data:result};
+    }
   }
 }
 

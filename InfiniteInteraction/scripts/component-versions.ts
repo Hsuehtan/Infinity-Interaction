@@ -1,3 +1,4 @@
+import { projectArchiveManifest } from '../shared/project-archive';
 import { randomUUID, createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -12,9 +13,9 @@ import { requestBuild } from '../server/publishing/build-requests';
 import { claimPublishBuild, runPublishBuild } from '../server/publishing/worker';
 import { offlineArchive } from '../server/publishing/offline';
 const root = '../tasks/requirements/REQ-028-custom-interactions/evidence/';
-const path = 'project.openfmv.json';
+const path = projectArchiveManifest;
 const hash = (x: Uint8Array) => createHash('sha256').update(x).digest('hex');
-const unpack = (n: string) => unzipSync(readFileSync(root + n + '/project.zip'));
+const unpack = (n: string) => unzipSync(readFileSync(root + n + '/project.backup.zip'));
 async function main() {
   const actor = await provisionUser('cc28-' + randomUUID().slice(0, 12), randomUUID());
   const files = unpack('balance'),

@@ -26,6 +26,9 @@ export function nativeOperations(base: OpenFMVGraph, graph: OpenFMVGraph): Opera
   const operations: Operation[] = [];
   for (const node of graph.nodes) {
     const old = base.nodes.find(item => item.id === node.id)!;
+    if ((node.data.gameplayMode ?? 'native') !== (old.data.gameplayMode ?? 'native')) {
+      operations.push({type:'scene.gameplay',id:node.id,gameplayMode:node.data.gameplayMode??'native'});
+    }
     if (JSON.stringify(old.data.timeline) !== JSON.stringify(node.data.timeline)) {
       if (!node.data.timeline) throw new Error('场景时间线缺失，请保留恢复副本后重新载入。');
       operations.push({ type: 'timeline.replace', id: node.id, timeline: node.data.timeline as unknown as Record<string, unknown> });
@@ -111,7 +114,22 @@ export class CloudSaveController {
 
   async run(operations: Operation[], action: Envelope['action'] = 'edit'): Promise<boolean> {
     const p = this.ports;
+    // A mode switch contains a full replacement timeline prepared in the confirmation dialog.
+    // Never apply that snapshot over edits that arrived while we were draining native saves.
+    const change=operations.find(op=>op.type==='scene.gameplay');
+    const sceneState=()=> {
+      if(!change)return;
+      const graph=p.draft().graph;
+      const node=graph.nodes.find(n=>n.id===change.id);
+      return JSON.stringify([p.base()?.id,node?.data.gameplayMode??'native',node?.data.timeline,
+        graph.edges.filter(e=>e.source===change.id).map(e=>[e.sourceHandle,e.target])]);
+    };
+    const expected=sceneState();
     if (!await this.flush()) { p.error('尚有未完成的保存，请重试或导出恢复数据。'); return false; }
+    if (change && expected!==sceneState()) {
+      p.error('保存期间场景已更改，请重新检查切换内容。');
+      return false;
+    }
     if (this.active || !p.base()) { p.error('正在处理另一项保存，请稍后重试。'); return false; }
     return this.exclusive(async () => {
       p.pending.current = this.request(p.base()!, operations, action);

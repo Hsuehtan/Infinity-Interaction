@@ -48,10 +48,10 @@ async function main() {
   async function run(test) {
     const [key, mode] = test.split('-');
     const folder = dir + '/' + folders[key] + '/' + key;
-    const files = unzipSync(read(folder + '/project.zip')),
+    const files = unzipSync(read(folder + '/project.backup.zip')),
       receipt = JSON.parse(read(folder + '/receipt.json'));
     let snapshot = read(folder + '/snapshot.json');
-    const manifest = JSON.parse(strFromU8(files['project.openfmv.json']));
+    const manifest = JSON.parse(strFromU8(files['project.infinite-interaction.json']));
     if (mode === 'tail') {
       const media = manifest.assets.find((a) => a.name.startsWith('MEET-') && a.path.endsWith('.mp4'));
       files[media.path] = require('node:child_process').execFileSync(

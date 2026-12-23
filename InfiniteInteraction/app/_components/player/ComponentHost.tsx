@@ -23,6 +23,10 @@ export function ComponentHost({
   onPause,
   close,
   readTime,
+  rate,
+  sourceTime,
+  fit,
+  onSeek,
   dispatch,
 }: {
   snapshot: RuntimeSnapshot;
@@ -34,6 +38,10 @@ export function ComponentHost({
   onPause: (pause: boolean) => void;
   close: () => void;
   readTime: () => number;
+  rate: number;
+  sourceTime: number;
+  fit?: string;
+  onSeek: (time: number) => Promise<number>;
   dispatch: (e: RuntimeEvent) => void;
 }) {
   const draft = snapshot.activity!,
@@ -111,13 +119,17 @@ export function ComponentHost({
       snapshot.achievementSystem?.assetUrls?.[r.assetId] ?? '',
     ]),
   );
-  const rect = clip.rect;
+  const web = a.manifest.sdkMajor === 2;
+  const [held, hold] = useState(false);
+  const rect =
+    web && a.manifest.presentation === 'fullscreen' ? { x: 0, y: 0, width: 1, height: 1 } : clip.rect;
   const missingReview =
     draft.review && a.manifest.review && (!previous?.reviewData || previous.digest !== a.digest);
   return (
     <div
-      className="absolute z-30 bg-slate-950 text-white"
+      className={'absolute z-30 text-white ' + (web ? '' : 'bg-slate-950')}
       style={{
+        ...(web ? { transform: 'rotate(' + (clip.rotation ?? 0) + 'deg)', opacity: clip.opacity ?? 1 } : {}),
         zIndex: 30 + (a.layer ?? 0),
         left: rect.x * 100 + '%',
         top: rect.y * 100 + '%',
@@ -148,20 +160,46 @@ export function ComponentHost({
           inputs={inputs}
           resources={resources}
           paused={paused}
-          mediaTime={a.mode === 'playing' ? snapshot.timelineTime : undefined}
+          mediaTime={web || a.mode === 'playing' ? snapshot.timelineTime : undefined}
+          startTime={clip.startTime}
+          duration={clip.duration}
+          sourceTime={sourceTime}
+          rate={rate}
+          fit={fit}
+          mediaPaused={paused || held || a.mode === 'paused'}
+          onMedia={async (action, time) => {
+            if (
+              paused ||
+              useRuntimeSessionStore.getState().snapshot?.activity?.component?.channel !== channel
+            )
+              throw Error();
+            if (action === 'seek') return onSeek(time!);
+            if (a.mode !== 'playing') throw Error();
+            hold(action === 'pause');
+            onPause(action === 'pause');
+            return readTime();
+          }}
           readOnly={draft.review}
           review={draft.review ? previous?.reviewData : undefined}
           onReadyChange={(value) => {
             setReady(value);
             onReady(value ? channel : '');
           }}
-          onManualPauseChange={onPause}
-          onSubmit={(outputs, review) =>
-            send('submit', { channel, digest: a.digest, seq: 1, outputs, review })
+          onManualPauseChange={(value) => {
+            if (web) hold(value);
+            onPause(value);
+          }}
+          onSubmit={(outputs, review, exit) =>
+            send('submit', { channel, digest: a.digest, seq: 1, outputs, review, ...(web ? { exit } : {}) })
           }
           onCancel={cancel}
           onExit={exit}
         />
+      )}
+      {web && ready && a.cancel && !draft.review && (
+        <button className="absolute bottom-2 left-2 rounded bg-black/70 px-3 py-1" onClick={cancel}>
+          {a.cancel.name}
+        </button>
       )}
       {draft.review && (
         <div className="absolute bottom-1 inset-x-0 flex justify-center gap-3 text-sm">

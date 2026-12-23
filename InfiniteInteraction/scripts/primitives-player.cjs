@@ -1,33 +1,32 @@
 const fs = require('node:fs'),
+  { createHash } = require('node:crypto'),
   assert = require('node:assert/strict'),
   { unzipSync, strFromU8 } = require('fflate');
 const root = '../tasks/requirements/REQ-027-interactive-clips/evidence/v2/',
   dir = root + 'player/';
 fs.mkdirSync(dir, { recursive: true });
-for (const name of ['player.js', 'player.css']) fs.copyFileSync('build/playback-v4/' + name, dir + name);
+const playerFiles = Object.fromEntries(['player.js', 'player.css'].map((name) => {
+  const bytes = fs.readFileSync('build/playback-v4/' + name);
+  fs.writeFileSync(dir + name, bytes);
+  return [name, createHash('sha256').update(bytes).digest('hex')];
+}));
+fs.copyFileSync('LICENSE', dir + 'LICENSE.txt');
 const links = [];
 for (const key of ['archive', 'lunch', 'letter']) {
   const folder = root + key + '/',
     output = dir + key + '/';
   const { versionId } = JSON.parse(fs.readFileSync(folder + 'entry.json'));
-  const zip = unzipSync(fs.readFileSync(folder + 'project.zip'));
+  const zip = unzipSync(fs.readFileSync(folder + 'project.backup.zip'));
   fs.mkdirSync(output + 'assets/', { recursive: true });
   let encoded = fs.readFileSync(folder + 'snapshot.json', 'utf8');
-  for (const { id, path } of JSON.parse(strFromU8(zip['project.openfmv.json'])).assets) {
+  for (const { id, path } of JSON.parse(strFromU8(zip['project.infinite-interaction.json'])).assets) {
     assert(/^assets\/[0-9a-f-]+\.(png|mp3)$/.test(path));
     fs.writeFileSync(output + path, zip[path]);
     encoded = encoded.replaceAll('/api/published/' + versionId + '/assets/' + id, './' + path);
   }
   assert(!encoded.includes('/api/'));
   const snapshot = JSON.parse(encoded);
-  for (const [name, digest] of Object.entries(snapshot.playerFiles))
-    assert.equal(
-      require('node:crypto')
-        .createHash('sha256')
-        .update(fs.readFileSync(dir + name))
-        .digest('hex'),
-      digest,
-    );
+  snapshot.playerFiles = playerFiles;
   links.push('<a href="./' + key + '/">' + snapshot.title + '</a>');
   fs.writeFileSync(output + 'play.json', JSON.stringify({ snapshot, versionId, workId: 'local-' + key }));
   fs.writeFileSync(

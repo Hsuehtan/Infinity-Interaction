@@ -8,6 +8,8 @@ import { provisionUser } from '../server/auth';
 import { database } from '../server/db';
 import { commitProjectImport } from '../server/project-import';
 import { exportProjectArchive } from '../server/project-export';
+import { projectArchiveManifest } from '../shared/project-archive';
+import { normalizeDocument } from '../shared/normalize-interactions';
 import { getProject, executeCommand } from '../server/projects';
 const { chromium } = createRequire(import.meta.url)('playwright-core');
 const dir = '../tasks/requirements/REQ-027-interactive-clips/evidence/v7/chrome/';
@@ -36,7 +38,7 @@ async function main() {
   const password = randomUUID(),
     actor = await provisionUser('v7-' + randomUUID().slice(0, 10), password);
   const copy = unzipSync(bytes);
-  const original = JSON.parse(new TextDecoder().decode(copy['project.openfmv.json']));
+  const original = JSON.parse(new TextDecoder().decode(copy[projectArchiveManifest]));
   const {
     rows: [saved],
   } = await database().query(
@@ -44,7 +46,7 @@ async function main() {
     [source.project, source.revision, row.owner_id],
   );
   assert(saved?.after_document?.graph);
-  const snapshot = saved.after_document;
+  const snapshot = normalizeDocument(saved.after_document);
   original.graphData = snapshot.graph;
   original.metadata = {
     ...snapshot.settings,
@@ -54,7 +56,7 @@ async function main() {
   };
   history.push({ sourceRevision: source.revision, nodes: snapshot.graph.nodes.length });
   console.log('copied graph', source.revision, snapshot.graph.nodes.length);
-  copy['project.openfmv.json'] = strToU8(JSON.stringify(original));
+  copy[projectArchiveManifest] = strToU8(JSON.stringify(original));
   const project = await commitProjectImport(actor, zipSync(copy, { level: 0 }), 'art.zip', randomUUID());
   assert.notEqual(project.id, source.project);
   const gallery = source.ids['new:s-48'],
@@ -139,7 +141,7 @@ async function main() {
       page.getByText(/导出项目备份/).click(),
     ]);
     const archive = readFileSync(await download.path());
-    const manifest = JSON.parse(new TextDecoder().decode(unzipSync(archive)['project.openfmv.json']));
+    const manifest = JSON.parse(new TextDecoder().decode(unzipSync(archive)[projectArchiveManifest]));
     assert.deepEqual(manifest.graphData, project.graph);
     history.push({ exportBytes: archive.length, assetCount: manifest.assets.length });
     await page.goto(site);
@@ -175,106 +177,10 @@ async function main() {
     await page.reload();
     await page.locator('[data-node-timeline-clip-id]').first().click();
     await shot('08-reopen');
-    const path = 'assets/base.png';
-    const old = JSON.parse(
-      readFileSync('../tasks/requirements/REQ-027-interactive-clips/evidence/v6/history.json', 'utf8'),
-    ).history.find((x: any) => x.name === '别名').clips[0];
-    const assetId = randomUUID();
-    const samples = ['timed_click', 'rapid_click', 'region', 'key', 'single'].map((kind, index) => {
-      const single = kind === 'single';
-      const c = {
-        ...old,
-        id: kind,
-        template: single ? undefined : kind === 'key' ? 'timed_click' : kind,
-        mode: single ? undefined : 'qte',
-        qte: single
-          ? undefined
-          : {
-              input: kind === 'key' ? 'space' : 'click',
-              keyLabel: kind === 'key' ? 'K' : 'Click',
-              clickCount: kind === 'rapid_click' ? 3 : 1,
-            },
-        duration: 4,
-        startTime: 0,
-        authorAlias: undefined,
-        label: '测试' + index,
-        pauseOnShow: single,
-        activity: undefined,
-        relatedMediaClipId: undefined,
-        rect: { x: 0.2, y: 0.6, width: 0.55, height: 0.18 },
-      };
-      return {
-        id: kind,
-        type: index ? 'scene' : 'start',
-        position: { x: index * 400, y: 0 },
-        data: {
-          type: index ? 'scene' : 'start',
-          title: kind,
-          timeline: {
-            version: 2,
-            duration: 4,
-            tracks: [
-              {
-                id: 'main',
-                name: '主画面',
-                type: 'media',
-                mediaRole: 'main',
-                clips: [
-                  {
-                    type: 'image',
-                    id: 'back',
-                    assetId,
-                    name: '画面',
-                    enabled: true,
-                    startTime: 0,
-                    duration: 4,
-                    src: '',
-                  },
-                ],
-              },
-              { id: 'events', name: '操作', type: 'interaction', clips: [c] },
-            ],
-          },
-        },
-      };
+    const retiredArchive = zipSync({'project.openfmv.json': strToU8(JSON.stringify(original))});
+    await assert.rejects(commitProjectImport(actor, retiredArchive, 'buttons.zip', randomUUID()), {
+      code: 'UNSUPPORTED_PROJECT_ARCHIVE',
     });
-    const edges = samples.flatMap((n, i) =>
-      i === samples.length - 1
-        ? [{ id: 'last', source: n.id, sourceHandle: 'button:single:click', target: 'end' }]
-        : ['button:' + n.id + ':click', 'button:' + n.id + ':timeout', 'node:default'].map(
-            (sourceHandle, j) => ({ id: 'e' + i + j, source: n.id, sourceHandle, target: samples[i + 1].id }),
-          ),
-    );
-    const fixture = zipSync({
-      [path]: readFileSync('../tasks/requirements/REQ-027-interactive-clips/evidence/v2/source/archive.png'),
-      'project.openfmv.json': strToU8(
-        JSON.stringify({
-          schemaVersion: 1,
-          title: 'V7 旧互动导入',
-          assets: [{ id: assetId, name: '图片', type: 'image', path, relativePath: path }],
-          metadata: { ratio: '9:16', language: 'zh-CN' },
-          graphData: {
-            nodes: [
-              ...samples,
-              { id: 'end', position: { x: 2450, y: 0 }, type: 'end', data: { type: 'end', title: '完成' } },
-            ],
-            edges,
-          },
-        }),
-      ),
-    });
-    const legacy = await commitProjectImport(actor, fixture, 'buttons.zip', randomUUID());
-    history.push({ legacy: legacy.id, clips: samples.flatMap((n) => getClips(legacy, n.id)) });
-    await page.goto(studio(legacy.id, 'timed_click'));
-    await page.reload();
-    await play();
-    for (const [i, node] of samples.entries()) {
-      const target = player.getByRole('button', { name: '测试' + i, exact: true }).first();
-      await target.waitFor({ timeout: 3200 });
-      await shot('09-' + node.id);
-      if (node.id === 'key') await page.keyboard.press('k');
-      else await target.click({ clickCount: i === 1 ? 3 : 1 });
-    }
     assert.equal(
       (await database().query('SELECT revision FROM projects WHERE id=$1', [source.project])).rows[0]
         .revision,

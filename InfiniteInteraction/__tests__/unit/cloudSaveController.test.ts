@@ -40,6 +40,17 @@ function harness(send:(id:string,body:string)=>Promise<CloudProject>, initial=pr
 }
 const duration=(graph:OpenFMVGraph)=>graph.nodes[0].data.timeline!.duration;
 describe('云保存控制器竞态',()=>{
+  it('keeps later timeline edits when a gameplay switch is waiting for a save',async()=>{
+    const backend=server(),started=deferred<void>(),release=deferred<void>();
+    const h=harness(async(_,body)=>{started.resolve();await release.promise;return backend.submit(body);});
+    h.edit(5);
+    const switching=h.controller.run([{type:'scene.gameplay',id:'start',gameplayMode:'external'}]);
+    await started.promise;h.edit(9);release.resolve();
+    expect(await switching).toBe(false);
+    expect(duration(backend.value.graph)).toBe(9);
+    expect(h.errors.at(-1)).toContain('重新检查切换');
+    expect(h.sent).toHaveLength(2);
+  });
   it('serializes edits made while a request is in flight and drains them before leaving',async()=>{
     const backend=server(),started=deferred<void>(),release=deferred<void>();let count=0;
     const h=harness(async(_,body)=>{if(++count===1){started.resolve();await release.promise;}return backend.submit(body);});

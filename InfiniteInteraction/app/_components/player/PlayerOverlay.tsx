@@ -4,6 +4,7 @@ import {SettlementCue,TemporalStage} from './TemporalStage';
 import {ComponentHost} from './ComponentHost';
 import AuthorPreview, { type AuthorTools } from './AuthorPreview';
 import ActivityStage from './ActivityStage';
+import {captureCut, clearCut, releaseOnPaint} from './videoCut';
 
 import AchievementView from '../../infinite/achievements/AchievementView';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -16,7 +17,7 @@ import { usePlayerStore } from '../../_store/usePlayerStore';
 import { OverlayRect, TimelineInteractionClip } from '../../_types';
 import OpenFMVVideo from '../video/OpenFMVVideo';
 import { getRuntimeMediaPlaybackRate, shouldUseRuntimeTimelineIntervalClock } from './timelineClock';
-import { RuntimeEffect, RuntimeEvent } from '../../_utils/graphRuntime';
+import { resolveTimelineClipKeyframes, RuntimeEffect, RuntimeEvent } from '../../_utils/graphRuntime';
 
 const getEffect = <T extends RuntimeEffect['type']>(effects: RuntimeEffect[], type: T) => {
   return effects.find((effect): effect is Extract<RuntimeEffect, { type: T }> => effect.type === type);
@@ -323,36 +324,21 @@ export default function PlayerOverlay({author,aspectRatio,componentBase}:{author
   const timedClips=currentNode?.data.timeline?.tracks.filter(tr=>!tr.hidden&&tr.type==='interaction').flatMap(tr=>tr.clips).filter((c):c is TimelineInteractionClip=>c.type==='button'&&c.activity?.version===2&&c.enabled&&!c.hidden)??[];
   const timedClip=timedClips.find(c=>c.id===snapshot?.activity?.clipId);
   const hasTimed=!!timedClips.length;
-  const shapedScene=timedClips.some(c=>c.activity?.version===2&&c.activity.kind==='native');
-  // Hold one decoded frame across a timed cut until the next video can paint.
-  // The canvas lives only inside this player and is never read back or saved.
+  const externalScene=currentNode?.data.gameplayMode==='external'||timedClips.some(c=>c.activity?.version===2&&c.activity.kind==='component');
+  const shapedScene=externalScene||timedClips.some(c=>c.activity?.version===2&&c.activity.kind==='native');
   const bridge=useRef<HTMLCanvasElement>(null);
+  const detachCut=useRef<(()=>void)|undefined>(undefined);
   const attachPrimary=useCallback((next:HTMLVideoElement|null)=>{
     const old=videoRef.current;
     const canvas=bridge.current;
+    detachCut.current?.();
+    detachCut.current=undefined;
     videoRef.current=next;
     if(!canvas)return;
-    if(!next&&hasTimed&&old&&old.readyState>=2&&old.videoWidth&&old.videoHeight){
-      const scale=Math.min(1,1280/Math.max(old.videoWidth,old.videoHeight));
-      canvas.width=Math.round(old.videoWidth*scale);
-      canvas.height=Math.round(old.videoHeight*scale);
-      const context=canvas.getContext('2d');
-      if(!context)return;
-      try{
-        context.drawImage(old,0,0,canvas.width,canvas.height);
-        canvas.style.objectFit=old.classList.contains('object-cover')?'cover':'contain';
-        canvas.hidden=false;
-      }catch{canvas.hidden=true;}
-    }
-    if(!next||canvas.hidden)return;
-    const retire=()=>{
-      if(videoRef.current!==next)return;
-      canvas.hidden=true;
-      canvas.width=canvas.height=1;
-    };
-    if(next.requestVideoFrameCallback)next.requestVideoFrameCallback(retire);
-    else next.addEventListener('loadeddata',retire,{once:true});
-  },[hasTimed]);
+    if(!next&&old)captureCut(canvas,old);
+    if(next&&!canvas.hidden)detachCut.current=releaseOnPaint(canvas,next);
+  },[]);
+  useLayoutEffect(()=>()=>detachCut.current?.(),[]);
   const speed=snapshot?.practice?0.5:1;
   const hostPaused=!!progress?.open||manualPause||userPause||mediaBlocked||(hasTimed&&isSceneInfoOpen);
   const [componentReady,setComponentReady]=useState(''),[componentPaused,setComponentPaused]=useState(false);
@@ -441,13 +427,18 @@ export default function PlayerOverlay({author,aspectRatio,componentBase}:{author
 
   // A scene with v2 targets uses the decoded media position, including at pointer events.
   // Stills and frozen tails have no decoder clock; accumulate foreground time there.
-  useLayoutEffect(()=>{if(!activeVideoSrc&&bridge.current)bridge.current.hidden=true;setVideoEnded(false);setBuffering(false);},[activeVideoSrc,activeVideoTimelineStart,currentNodeId,snapshot?.history.length]);
+  useLayoutEffect(()=>{if(!activeVideoSrc&&!autoNavigateTargetNodeId&&bridge.current&&!bridge.current.hidden)clearCut(bridge.current);setVideoEnded(false);setBuffering(false);},[activeVideoSrc,activeVideoTimelineStart,currentNodeId,snapshot?.history.length,autoNavigateTargetNodeId]);
   useEffect(()=>{
     if(!hasTimed)return;
-    const interrupt=()=>{pause(true);videoRef.current?.pause();};
+    const interrupt=()=>{
+      // Focusing an isolated gameplay document blurs only the parent window.
+      if (!document.hidden && document.activeElement?.matches('[data-web-gameplay] iframe'))return;
+      pause(true);videoRef.current?.pause();
+    };
     const hidden=()=>{if(document.hidden)interrupt();};
-    window.addEventListener('blur',interrupt);document.addEventListener('visibilitychange',hidden);
-    return ()=>{window.removeEventListener('blur',interrupt);document.removeEventListener('visibilitychange',hidden);};
+    const blur=()=>queueMicrotask(interrupt);
+    window.addEventListener('blur',blur);document.addEventListener('visibilitychange',hidden);
+    return ()=>{window.removeEventListener('blur',blur);document.removeEventListener('visibilitychange',hidden);};
   },[hasTimed]);
   useEffect(()=>{
     const video=videoRef.current;
@@ -509,6 +500,7 @@ export default function PlayerOverlay({author,aspectRatio,componentBase}:{author
 
   if (!isPlaying || !snapshot) return null;
 
+  if(snapshot.gameplayError)return <div className="native-player fixed inset-0 z-[100] grid place-content-center bg-black text-white"><p role="alert">场景内玩法冲突，无法继续播放。请先修复当前场景。</p><button onClick={closePlayer}>安全退出</button></div>;
   const stop=currentNodeId ? author?.stops.get(currentNodeId) : undefined;
   const code=currentNodeId ? author?.codes?.get(currentNodeId) : undefined;
   const infoLabel=author?[code,stop?'待修复':currentNode?.type==='start'?'开始场景':currentNode?.type==='end'?'结局':'场景'].filter(Boolean).join(' · '):sceneInfoType;
@@ -585,8 +577,21 @@ export default function PlayerOverlay({author,aspectRatio,componentBase}:{author
             return <div key={clip.id} className="absolute pointer-events-none" style={{zIndex:15,left:`${clip.rect.x*100}%`,top:`${clip.rect.y*100}%`,width:`${clip.rect.width*100}%`,height:`${clip.rect.height*100}%`,opacity:clip.opacity??1,transform:`rotate(${clip.rotation??0}deg)`}}><AchievementView component={component} system={snapshot.achievementSystem!} state={snapshot.achievements} assetUrl={id=>snapshot.achievementSystem!.assetUrls?.[id]??''}/></div>;
           })}
           {timedClip&&snapshot.activity?.temporal&&<TemporalStage key={'time-'+playthrough+'-'+snapshot.history.length+'-'+timedClip.id+'-'+snapshot.activity.attempt} snapshot={snapshot} clip={timedClip} dispatch={dispatch} video={videoRef} blocked={hostPaused} readTime={mediaTime} alternative={alternative} buffering={buffering} fit={timelineSyncVideoEffect?.fit??visualMediaEffect?.fit}/>}
-          {timedClip?.activity?.version===2&&timedClip.activity.kind==='component'&&component&&<ComponentHost key={component.channel} snapshot={snapshot} clip={timedClip} activity={timedClip.activity} base={componentBase} paused={hostPaused||buffering} onReady={setComponentReady} onPause={setComponentPaused} close={closePlayer} readTime={mediaTime} dispatch={dispatch}/>}
-          <ActivityStage adaptiveSheet={!!progress} key={playthrough+'-'+snapshot.history.length+'-'+snapshot.activity?.clipId} snapshot={snapshot} dispatch={dispatch}/>
+          {timedClip?.activity?.version===2&&timedClip.activity.kind==='component'&&component&&<ComponentHost key={component.channel} snapshot={snapshot} clip={resolveTimelineClipKeyframes(timedClip,timelineTime)} activity={timedClip.activity}
+            rate={speed*activeVideoPlaybackRate} fit={timelineSyncVideoEffect?.fit??visualMediaEffect?.fit} sourceTime={activeVideoFreezeFrameTime??activeVideoSourceStart+Math.max(0,timelineTime-activeVideoTimelineStart)*activeVideoPlaybackRate}
+            onSeek={async time=>{
+              if(hostPaused||buffering||!currentNodeId||useRuntimeSessionStore.getState().snapshot?.activity?.component?.channel!==component.channel)throw Error();
+              const result=dispatchRuntimeEvent({type:'component.seek',time,visit:snapshot.history.length,nodeId:currentNodeId,channel:component.channel});
+              if(!result||result.timelineTime!==time)throw Error();
+              timelineTimeRef.current=time;
+              clock.current={time,wall:isTimelineClockPaused?0:performance.now()};
+              const video=videoRef.current;
+              if(video&&master&&time>=activeVideoTimelineStart&&time<videoEnd){
+                video.currentTime=activeVideoSourceStart+(time-activeVideoTimelineStart)*activeVideoPlaybackRate;
+              }
+              return result.timelineTime;
+            }} base={componentBase} paused={hostPaused||buffering} onReady={setComponentReady} onPause={setComponentPaused} close={closePlayer} readTime={mediaTime} dispatch={dispatch}/>}
+          {!externalScene&&<ActivityStage adaptiveSheet={!!progress} key={playthrough+'-'+snapshot.history.length+'-'+snapshot.activity?.clipId} snapshot={snapshot} dispatch={dispatch}/>}
         </div>
         {audioMediaEffects.map((effect, index) => (
           <RuntimeAudioMediaLayer

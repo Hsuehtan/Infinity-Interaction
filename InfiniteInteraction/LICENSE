@@ -1,3 +1,9 @@
+Third-party source notice
+
+Infinite Interaction incorporates code from OpenFMV, including the
+NodeTimeline v2 editor, media editing commands, scene preview, and shared
+playback runtime. The original copyright and MIT license follow.
+
 MIT License
 
 Copyright (c) 2026 OpenFMV contributors

@@ -1,3 +1,4 @@
+import { projectArchiveManifest } from '../shared/project-archive';
 import { writeMcpAudit } from '../server/mcp/audit';
 import { playbackSnapshot } from '../server/publishing/snapshot';
 import { strict as assert } from 'node:assert';
@@ -22,7 +23,7 @@ async function main() {
     actor = await provisionUser('preview-' + randomUUID().slice(0, 10), password);
   const project = await commitProjectImport(
     actor,
-    readFileSync(dir + 'project.zip'),
+    readFileSync(dir + 'project.backup.zip'),
     'gallery.zip',
     randomUUID(),
   );
@@ -137,7 +138,7 @@ async function main() {
     assert(simulation.passed, JSON.stringify(simulation.issues));
     assert(!JSON.stringify(simulation).includes(marker));
     const unzipped = unzipSync(await exportProjectArchive(actor, project.id));
-    assert(!strFromU8(unzipped['project.openfmv.json']).includes(marker));
+    assert(!strFromU8(unzipped[projectArchiveManifest]).includes(marker));
     const current = await getProject(actor, project.id);
     assert.equal(current.revision, 2);
     const audit: string[] = [];
@@ -208,14 +209,14 @@ async function main() {
     await page.close();
     const expression = await commitProjectImport(
       actor,
-      readFileSync(dir + 'project.zip'),
+      readFileSync(dir + 'project.backup.zip'),
       'expression.zip',
       randomUUID(),
     );
     const id = expression.id;
     const slow = {
       version: 1,
-      preset: 'form',
+      completion: 'submit',
       record: 'words',
       targets: [
         {

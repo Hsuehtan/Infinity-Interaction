@@ -40,6 +40,6 @@ export function createMcpV2Server(actor:McpActor){
 }
 
 descriptions.mcp_get_checkpoint_policy='读取项目本机存档策略和修订号。不能读取玩家存档。';
-descriptions.mcp_put_interaction_package='校验并保存不可变互动组件版本。同版本同内容重试返回相同摘要。';
+descriptions.mcp_put_interaction_package='登记 SDK 2 Web 玩法包，不修改场景。通过 scene.gameplay 切换为 external，并在同批移除原生互动、用 activity.upsert 挂载。';
 descriptions.mcp_list_interaction_packages='分页读取项目互动组件清单和摘要。';
 descriptions.mcp_get_interaction_package='按项目和摘要取回指定版本的互动组件源包。';

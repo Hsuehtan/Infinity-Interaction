@@ -11,7 +11,7 @@ import type {CloudProject} from './model';
 
 type Issue={severity:'warning'|'error';code:string;message:string;location?:string};
 type Relink={assetId:string;name:string;type:'image'|'video'|'audio';location:string};
-type Report={title:string;schemaVersion:number;scenes:number;edges:number;assets:number;sourceName:string;sourceBytes:number;format:'json'|'zip';issues:Issue[];canImport:boolean;relinks:Relink[]};
+type Report={title:string;schemaVersion:number;scenes:number;edges:number;assets:number;sourceName:string;sourceBytes:number;format:'zip';issues:Issue[];canImport:boolean;relinks:Relink[]};
 export default function ImportProjectDialog({open,onOpenChange,onImported}:{open:boolean;onOpenChange:(value:boolean)=>void;onImported:(project:CloudProject)=>Promise<void>}){
   const [file,setFile]=useState<File|null>(null),[report,setReport]=useState<Report|null>(null),[busy,setBusy]=useState(false),[confirmed,setConfirmed]=useState(false);
   const [relinks,setRelinks]=useState<Record<string,File>>({});
@@ -40,15 +40,15 @@ export default function ImportProjectDialog({open,onOpenChange,onImported}:{open
     }catch(error){setFailure(error instanceof Error?error.message:'导入失败，请保留原文件后重试。');}finally{setBusy(false);}
   };
   return <Dialog.Root open={open} onOpenChange={value=>{if(busy)return;onOpenChange(value);if(!value)reset();}}><Dialog.Portal><Dialog.Overlay /><Dialog.Content className="import-dialog project-import">
-    <Dialog.Title>导入 OpenFMV 工程</Dialog.Title>
+    <Dialog.Title>恢复项目备份</Dialog.Title>
     <ol className="project-import-steps" aria-label="导入进度">
       {['选择文件','工程预检','确认导入'].map((title,index)=><li key={title} aria-current={step===index+1?'step':undefined}><b>{index+1}</b>{title}</li>)}
     </ol>
-    <Dialog.Description>支持 .openfmv.json 和 .zip。预检只读取文件，确认后新建项目并备份原文件。</Dialog.Description>
-    <FormField>工程文件<FileInput accept=".json,.zip,.openfmv.json,application/json,application/zip" aria-describedby={failure?'import-failure':undefined} disabled={busy} onChange={event=>reset(event.target.files?.[0]??null)}/></FormField>
+    <Dialog.Description>选择从 Infinite Interaction 导出的项目备份 ZIP。确认后将恢复为新项目。</Dialog.Description>
+    <FormField>项目备份文件<FileInput accept=".zip,application/zip" aria-describedby={failure?'import-failure':undefined} disabled={busy} onChange={event=>reset(event.target.files?.[0]??null)}/></FormField>
     {failure&&<Notice id="import-failure" role="alert"><div ref={errorRef} tabIndex={-1}><strong>{ready?'导入未完成':'预检未通过'}</strong><p>{failure}</p></div></Notice>}
     {report&&<div className="import-report" role="status"><h3>{report.title}</h3><p>{report.format.toUpperCase()} · 格式 v{report.schemaVersion} · {report.scenes} 个场景 · {report.edges} 条连线 · {report.assets} 个素材</p>
-      {report.issues.length?<div className="validation-list">{report.issues.map((issue,index)=><article className={`validation-item ${issue.severity}`} key={`${issue.code}-${index}`}><span>{issue.severity==='error'?'阻断':'提醒'}</span><p>{issue.message}{issue.location&&<small>位置：{issue.location}</small>}</p></article>)}</div>:<p className="import-ok">预检通过，未发现迁移问题。</p>}
+      {report.issues.length?<div className="validation-list">{report.issues.map((issue,index)=><article className={`validation-item ${issue.severity}`} key={`${issue.code}-${index}`}><span>{issue.severity==='error'?'阻断':'提醒'}</span><p>{issue.message}{issue.location&&<small>位置：{issue.location}</small>}</p></article>)}</div>:<p className="import-ok">预检通过，可以恢复。</p>}
       {!!report.relinks.length&&<section className="import-relinks"><h4>缺失素材补齐</h4><p>选择对应文件后重新预检。补齐文件只会写入新项目。</p>{report.relinks.map(item=><FormField key={item.assetId}>{item.name}（{item.type}）<FileInput accept={`${item.type}/*`} disabled={busy} onChange={event=>{const replacement=event.target.files?.[0];setRelinks(current=>{
         const next = {...current};
         if(replacement)next[item.assetId]=replacement;

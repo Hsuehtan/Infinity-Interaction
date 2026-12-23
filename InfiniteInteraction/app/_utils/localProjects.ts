@@ -453,24 +453,6 @@ export const removeAssetFromLocalProject = async (projectId: string | null | und
   });
 };
 
-export const registerLocalProject = (project: OpenFMVProject): OpenFMVProject => {
-  const normalizedProject = { ...project, graphData: ensureGraphData(project.graphData) };
-  const projects = listLocalProjects();
-  const existingIndex = projects.findIndex((item) => item.id === normalizedProject.id);
-  const nextProjects = existingIndex >= 0
-    ? projects.map((item) => (item.id === normalizedProject.id ? normalizedProject : item))
-    : [normalizedProject, ...projects];
-  writeRawProjects(nextProjects);
-  return resolveLocalProjectForEditor(normalizedProject);
-};
-
-export const openLocalProject = async (): Promise<OpenFMVProject | null> => {
-  if (typeof window === 'undefined' || !window.openfmv?.openProject) return null;
-  const project = await window.openfmv.openProject();
-  if (!project) return null;
-  return registerLocalProject(project);
-};
-
 export const deleteLocalProject = (id: string) => {
   writeRawProjects(listLocalProjects().filter((project) => project.id !== id));
 };
@@ -478,31 +460,6 @@ export const deleteLocalProject = (id: string) => {
 export const createAndSaveLocalProject = async (title: string) => {
   const project = createLocalProject(title.trim() || 'Untitled Project');
   return saveLocalProject(project);
-};
-
-export const exportProjectJson = (project: OpenFMVProject) => {
-  const exportableProject: OpenFMVProject = {
-    schemaVersion: project.schemaVersion,
-    id: project.id,
-    title: project.title,
-    graphData: ensureGraphData(project.graphData),
-    assets: project.assets || [],
-    metadata: { ...project.metadata },
-    createdAt: project.createdAt,
-    updatedAt: project.updatedAt,
-  };
-  const blob = new Blob([JSON.stringify(exportableProject, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  const fileName = `${project.title.replace(/[\\/:*?"<>|]+/g, '-') || 'OpenFMVProject'}.openfmv.json`;
-  link.href = url;
-  link.download = fileName;
-  link.style.display = 'none';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
-  return fileName;
 };
 
 export const importAssetFromFile = async (file: File): Promise<OpenFMVAsset> => {

@@ -1,3 +1,4 @@
+import { restoreGameplayModes } from './gameplay';
 import { hitConflict } from './hit.mjs';
 import type { OpenFMVGraph, TimelineInteractionClip as Clip } from '../app/_types';
 import type { CheckpointPolicy } from './checkpoint-policy';
@@ -306,6 +307,7 @@ export function normalizeDocument<T extends Doc>(input: T, mapped?: (nodeId:stri
     }
     return false;
   });
+  restoreGameplayModes(graph.nodes);
   return out;
 }
 export function normalizeInteractions<T extends OpenFMVGraph>(graph: T): T {

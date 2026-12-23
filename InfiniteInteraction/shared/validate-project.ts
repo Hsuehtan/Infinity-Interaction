@@ -1,3 +1,4 @@
+import { gameplayIssues } from './gameplay';
 import {interactionGroups} from './parallel.mjs';
 
 import {missingResources} from './component';
@@ -20,7 +21,7 @@ export function reachableNodeIds(graph: OpenFMVGraph, entryNodeId?: string | nul
   return reachable;
 }
 export function validateProject(graph: OpenFMVGraph, assets: OpenFMVAsset[], entryNodeId?:string|null, achievementSystem?:AchievementSystem): ProjectIssue[] {
-  const issues:ProjectIssue[] = [];
+  const issues:ProjectIssue[] = gameplayIssues(graph.nodes);
   const system=achievementSystem??emptyAchievements();
   const parsedSystem=achievementSystemSchema.safeParse({version:system.version,definitions:system.definitions,components:system.components});
   if(!parsedSystem.success)return parsedSystem.error.issues.map(issue=>({code:'ACHIEVEMENT_SCHEMA',severity:'error' as const,message:`成就配置 ${issue.path.join('.')}: ${issue.message}`}));

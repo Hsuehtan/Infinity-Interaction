@@ -1,0 +1,22 @@
+{
+  "manifest": {
+    "packageKey": "web-starter",
+    "packageVersion": "1.0.0",
+    "sdkMajor": 2,
+    "entry": "index.html",
+    "presentation": "overlay",
+    "capabilities": ["layout", "media.time"],
+    "modes": ["paused", "playing"],
+    "input": ["pointer", "keyboard", "step"],
+    "params": {},
+    "resources": {},
+    "outputs": { "status": { "type": "enum", "values": ["done"] } },
+    "exits": ["done"]
+  },
+  "files": [
+    {
+      "path": "index.html",
+      "content": "<!doctype html><html lang=zh-CN><meta charset=utf-8><style>button{position:fixed;bottom:8%;left:36%;width:28%;padding:1em;background:#173648;color:white;border-radius:12px}button:focus-visible{outline:4px solid orange}</style><button id=finish disabled>完成</button><script>ii.ready.then(()=>{const b=document.getElementById('finish');b.disabled=false;b.onclick=()=>ii.submit({exit:'done',outputs:{status:'done'}})})</script></html>"
+    }
+  ]
+}

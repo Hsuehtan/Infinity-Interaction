@@ -30,7 +30,7 @@ export function playbackSnapshot(document:ProjectDocument,versionId:string):Play
         return {...common,type:clip.type,assetId:clip.assetId,src:mediaUrl(clip.assetId!),sourceStart:clip.sourceStart,sourceDuration:clip.sourceDuration,muted:clip.muted,volume:clip.volume,playbackRate:clip.playbackRate,preservePitch:clip.preservePitch,freezeFrameTime:clip.freezeFrameTime,fit:clip.fit,rect:clip.rect,sourceAudioEnabled:clip.sourceAudioEnabled};
       }),
     }));
-    return {id:node.id,type:node.type,position:{x:0,y:0},data:{type:node.type!,title:node.data.title??'',timeline:{version:2,duration:normalized.duration,tracks,bookmarks:[]}}};
+    return {id:node.id,type:node.type,position:{x:0,y:0},data:{...(node.data.gameplayMode ? {gameplayMode:node.data.gameplayMode}:{}),type:node.type!,title:node.data.title??'',timeline:{version:2,duration:normalized.duration,tracks,bookmarks:[]}}};
   });
   const edges=document.graph.edges.filter(edge=>reachable.has(edge.source)&&reachable.has(edge.target)).map(edge=>({id:edge.id,source:edge.source,sourceHandle:edge.sourceHandle,target:edge.target}));
   const system=document.achievements??emptyAchievements(),componentIds=new Set(nodes.flatMap(n=>n.data.timeline?.tracks.flatMap(t=>t.clips.flatMap(c=>c.type==='achievement'?[c.componentId]:[]))??[]));

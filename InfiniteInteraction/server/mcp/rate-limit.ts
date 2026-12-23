@@ -4,7 +4,7 @@ import {AppError,requireCondition} from '../errors';
 
 type Bucket='read'|'write'|'media';
 const writeTools=new Set([
-  'mcp_create_upload','mcp_create_project_proposal','mcp_create_edit_proposal','mcp_create_asset_proposal','mcp_create_history_proposal',
+  'mcp_put_interaction_package','mcp_create_upload','mcp_create_project_proposal','mcp_create_edit_proposal','mcp_create_asset_proposal','mcp_create_history_proposal',
   'mcp_apply_proposal','mcp_cancel_proposal','mcp_prepare_generation','mcp_revise_generation','mcp_cancel_generation',
   'mcp_retry_generation_ingest','mcp_freeze_version','mcp_create_publication_proposal','mcp_export_project',
 ]);

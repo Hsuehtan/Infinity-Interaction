@@ -1,4 +1,5 @@
 // AC-36. Import one background only. All interactions and edits go through the workbench.
+import { projectArchiveFormat, projectArchiveManifest, projectArchiveVersion } from '../shared/project-archive';
 import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -20,9 +21,10 @@ async function main() {
     title = '长按声筒 · 听辨信号';
   const bytes = zipSync({
     [path]: readFileSync(dir + '../../v2/source/archive.png'),
-    'project.openfmv.json': strToU8(
+    [projectArchiveManifest]: strToU8(
       JSON.stringify({
-        schemaVersion: 1,
+        format: projectArchiveFormat,
+        schemaVersion: projectArchiveVersion,
         title,
         assets: [{ id: assetId, type: 'image', name: '暗场', path, relativePath: path }],
         metadata: { ratio: '9:16', language: 'zh-CN' },

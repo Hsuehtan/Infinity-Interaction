@@ -1,4 +1,5 @@
 // Drive identical scene-local actions through MCP, imported private preview and local publication.
+import { projectArchiveManifest } from '../shared/project-archive';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { strict as assert } from 'node:assert';
@@ -69,7 +70,7 @@ async function main() {
       const receipt = JSON.parse(readFileSync(dir + 'receipt.json', 'utf8'));
       const project = await commitProjectImport(
         actor,
-        readFileSync(dir + 'project.zip'),
+        readFileSync(dir + 'project.backup.zip'),
         'matrix.zip',
         randomUUID(),
       );
@@ -160,7 +161,7 @@ async function main() {
       assert.equal((await getProject(actor, project.id)).revision, 0);
       const archive = await exportProjectArchive(actor, project.id);
       const { unzipSync } = await import('fflate');
-      assert(!Buffer.from(unzipSync(archive)['project.openfmv.json']).includes(marker));
+      assert(!Buffer.from(unzipSync(archive)[projectArchiveManifest]).includes(marker));
       rows.push({
         key,
         projectId: project.id,

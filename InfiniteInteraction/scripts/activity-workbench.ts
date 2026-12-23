@@ -17,7 +17,7 @@ const dir = '../tasks/requirements/REQ-027-interactive-clips/evidence/IC12/horn/
 async function main() {
   const password = randomUUID(),
     actor = await provisionUser('ic27-' + randomUUID().slice(0, 12), password);
-  const source = readFileSync(dir + 'project.zip');
+  const source = readFileSync(dir + 'project.backup.zip');
   const project = await commitProjectImport(actor, source, 'horn.zip', randomUUID());
   const original = project.graph.nodes.find((n) => n.id === 'desk')!.data.timeline!;
   const originalClip = original.tracks.flatMap((t) => t.clips).find((c) => c.type === 'button')!;

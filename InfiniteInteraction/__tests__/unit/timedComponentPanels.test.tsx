@@ -16,8 +16,11 @@ function custom() {
   const m: ComponentManifest = {
     packageKey: 'gate',
     packageVersion: '1.0.0',
-    sdkMajor: 1,
-    entry: 'gate.js',
+    sdkMajor: 2,
+    entry: 'index.html',
+    presentation: 'region',
+    capabilities: [],
+    exits: ['done', 'other'],
     modes: ['paused', 'playing'],
     input: ['pointer', 'keyboard', 'step'],
     params: { steps: { type: 'integer', label: '步数上限', min: 1, max: 10, default: 5 } },
@@ -180,20 +183,36 @@ it('component completion only edits declared parameters and supported modes', ()
   expect(read()).toMatchObject({ mode: 'playing', timeout: { resume: true } });
 });
 
+it('a retained SDK 1 reference is read-only and offers no new conditional creation', () => {
+  const clip = custom();
+  const m = { ...clip.activity.manifest };
+  delete m.presentation;
+  delete m.capabilities;
+  delete m.exits;
+  const legacy = {
+    ...clip,
+    activity: componentInstance({ ...m, entry: 'gate.js', sdkMajor: 1 }, 'a'.repeat(64), 'record'),
+  };
+  const { read } = show(legacy, 'rules');
+  expect(host.textContent).toContain('仅可查看');
+  expect(host.querySelector('input,select,button')).toBeNull();
+  expect(read()).toEqual(legacy.activity);
+});
+
 it('component routes can switch directly from resume to a scene and back, without duplicate conditions', () => {
   const clip = custom();
   const { read, connect } = show(clip, 'rules');
   expect(host.textContent).not.toMatch(/画面层级|组件版本|常驻退出|步数上限/);
   choose('去向', 'finish');
-  expect(read()).toMatchObject({ exits: [{ resume: false }] });
+  expect(read()).toMatchObject({ exits: [{ resume: false }, { resume: true }] });
   choose('去向', 'resume');
   expect(connect.mock.calls).toEqual([
     ['activity:' + clip.id + ':done', 'finish'],
     ['activity:' + clip.id + ':done', null],
   ]);
-  button('＋ 条件出口');
-  button('＋ 条件出口');
-  expect(read().exits.map((r) => r.when?.equals)).toEqual([true, false, undefined]);
+  expect(read().exits.map((r) => r.id)).toEqual(['done', 'other']);
+  expect(read().exits[1].resume).toBe(true);
+  expect(host.textContent).toContain('结果 · other');
   expect(host.textContent).not.toContain('＋ 条件出口');
 });
 

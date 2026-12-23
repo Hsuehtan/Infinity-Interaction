@@ -1,30 +1,41 @@
-# II 互动组件 SDK 1.0.0
+# Infinite Interaction · Web 玩法 SDK 2
 
-解压后用 Node.js 22 或以上版本操作，不用安装依赖。当前隔离验收面向桌面 Google Chrome 159 及 Chromium 151 测试版。将生成的预览文件保存在本地，在 Chrome 打开，点击开始预览。开发预览不连接业务系统，不模拟剧情或发放成就。浏览器未开放所需能力时保留源码，禁止运行。
+使用 Node.js 22+。SDK ZIP 解压后可断网使用，工具仅打包已有静态文件，不安装依赖，也不执行作者脚本。作者点击「开始预览」后才在隔离网页中运行。
 
 ```sh
-node ii.cjs init demo
-node ii.cjs check demo
-node ii.cjs preview demo first.html
-node ii.cjs pack demo first.json
-node ii.cjs unpack copy first.json
-node ii.cjs preview copy second.html
+node ii.cjs init my-game web
+node ii.cjs check my-game
+node ii.cjs preview my-game preview.html
+node ii.cjs pack my-game my-game.zip
+node ii.cjs pack my-game my-game.json
+node ii.cjs unpack restored my-game.zip
 ```
 
-命令不覆盖原目录或文件。init 后再加 channel 或 balance 可生成完整版引水渠或展台。改动 main.js、view.html、view.css、view.svg 或 manifest.json 后，先 check，再生成新文件。已发布的版本不得复用版本号上传不同内容。pack 输出的 JSON 供项目入库。只打包清单声明的本地文件。assets 中的图片和音频仅用于预览，以槽位名为文件名，扩展名支持 png、jpeg、webp、mpeg、wav，单个本地预览素材不超过 20 MiB。在项目内需另行授权绑定素材。预览页面可在本地临时改参，应用后重新实例化。
+输出文件和目录必须尚不存在，放在源码目录之外。浏览器打开 preview.html，选择本地视频、调整参数并开始预览。视频不进入包。预览素材可放在 preview-assets/，图片槽使用槽名.png、.jpeg、.webp，声音槽使用 .mpeg 或 .wav。正式工程在编辑器绑定当前项目素材。
 
-## 编写与调试
+- web 示例提供最小完成按钮。静态单页也可在工作台直接上传 HTML，并把 #finish 绑定给 done 等具名结果。绑定元素需唯一，按钮只提交空输出。
+- search 示例用表单、输入法和滚动列表查找记录，搜索词只在页面内保存。修改 keyword 参数可更换关键词。
+- route 示例用 Canvas 检查路线是否经过指定点，viaY 参数控制位置，map 图片槽提供背景。可选择键盘按钮代替绘制。
 
-查看 ii.d.ts。唯一入口是 function update(e) {}，状态存放在顶层变量中。顶部声明只负责初始化，不调用 sdk。modules 数组中的辅助函数按清单顺序参与解析。不执行安装命令、模块加载或动态代码。每次输入同步处理后一次性绘制，建议每次先 clear、重画、再声明按钮。发生错误时检查报出的文件名和行号，编译错误可附从 0 开始的列号。运行记录不包含玩家输入原文。
+## 包与宿主
 
-- mount 首次构造，含宽高和 reducedMotion。params 为本实例参数，inputs 为已经过授权的简单值。review 是可选的本局回显数组，readOnly 时只画结果。重试、重做和恢复都新建执行单元，再次从 mount 开始。首次准备完成前禁止收取玩家输入。
-- 画面用归一化坐标。圆半径以短边为单位，字号 12 至 48、线宽 0.5 至 24 用 CSS 像素。颜色仅接受三位或六位十六进制。图片和音效只接收槽位名。svg 绘制已声明的图形。HTML 限无属性的 span、strong、p 标签，最多四条，每条 120 字；CSS 限按这三个标签声明 color、font-size 14 至 24px、font-weight 400 至 800。SVG 限 viewBox="0 0 100 100" 和不带嵌套的自闭合 circle、polygon、rect，属性仅含必要的形状数据和 fill。示例见 starter。所有视图均被重新构造。
-- 指针支持 down、move、up、cancel。按住 150 毫秒后有 hold 和 duration。方向键、空格、退格与回车产生 key。请用可聚焦的 button 注册替代操作，收到 action 后看 id。例子中引水渠可以方向键定位、回车逐点；展台用空格切换配重，左右整格，上下微调。键盘焦点在画面时生效，Tab 可转到按钮。
-- frame 请求下一帧。time 为本段活动秒数。只有协商 playing 的正式播放器提供 tick 和 mediaTime，开发预览默认停帧。暂停与隐藏时冻结，恢复后收到 resume。进入后台或移出输入前请处理 cancel。离场或出错时宿主强制释放，无需销毁回执。
-- draft 通知宿主已声明的临时输出差异，离场即丢弃。submit 只提交 outputs 声明的全部字段及可选回看数组，禁止指定剧情、成就或宿主动作；拒绝后收到 reject，保留当前变量。cancel 请求取消本次尝试。退出与重试由宿主提供。图形、提示、声音和按钮只影响当前组件。
-- 受限 JavaScript 支持普通函数、let/const、数值、字符串、布尔、数组、对象、if、for、while、return、条件与算术逻辑运算。支持 length、push、pop，以及 Math.PI、min、max、round、abs、sqrt、hypot、sin、cos、tan、atan2、floor、ceil、pow、sign、trunc。禁用网络、存储、DOM、设备、动态执行、对象原型、模板字符串、异步和闭包。不要依赖宽松类型转换。
-- 包最多 64 个文件、5 MiB。解析最多 50000 个节点，深度 90。每步 150000 个解释器计量单位、40 层函数调用、512 条操作指令、最多 12 个操作按钮。消息每批 32 KiB、回看数据 16 KiB。单信道最多每秒 60 批。程序超过预算立即中止。资源准备上限 15 秒，启动 5 秒，运行时每个请求前台 2 秒。受限解释器由独立 Worker 执行，宿主随时可以终止。
+目录根包含 manifest.json、index.html 与入口引用的本地资源。见 examples 下三个完整样例。打包生成 ZIP 供编辑器导入，JSON 可用于 mcp_put_interaction_package。相同 packageKey 与 packageVersion 不允许不同摘要。改动源码需递增版本。安装到项目后选择「外部玩法」并添加实例，将每个结果接到续播或场景。切换会影响本幕全部互动，先核对引用。离线试玩实际确认，不把 MCP 模拟当成页面通过。
 
-## 授权
+每个包最多 64 个文件，清单和编码后源码合计不超过 5 MiB，资源展开最多 16 MiB。文件名和目录使用英文字母、数字、下划线和连字符。支持 js、css、html、json、静态 svg、png、jpg、jpeg、webp、gif、woff、woff2、ttf、otf、mp3、wav。二进制在 JSON 中使用标准 Base64。入口用相对路径链接 CSS、普通 JS 和图片。CSS 内 url 使用样式文件相对路径。请预先合并 JS 依赖和 CSS 导入。网络、外部导航、表单跳转、脚本安装、事件属性、动态脚本和宿主访问不可用。用 addEventListener 注册事件，表单提交调用 preventDefault。请避免长循环和繁重同步任务。
 
-组件示例与附带地图、配重图为本次制作。依赖许可证见 NOTICE 和 licenses。分发归档包含固定版本的解释器与本地预览工具。
+manifest 必填 packageKey、packageVersion、sdkMajor 2、entry index.html、presentation（overlay、region、fullscreen）、modes（paused 或 playing 的数组）、capabilities、input（pointer、keyboard、step 三项）、params、resources、outputs、exits。inputs 和 bindings 可选。每类最多 32 个槽。结果唯一，不可用系统名 timeout、escape、cancel。实例含超时等系统出口合计最多 12 个。输入输出取 boolean、enum（values）、number（min、max）或 text（maxLength 不超过 120）。不要把私人输入作为结果或回看数据。
+
+```js
+const { params, inputs, resources, layout, time, readOnly } = await ii.ready;
+const off = ii.on('layout', box => resize(box.width, box.height));
+ii.on('dispose', off);
+if (!readOnly) {
+  await ii.submit({ exit: 'done', outputs: { status: 'done' } });
+}
+```
+
+示例放在异步函数内运行。完整声明见 ii.d.ts。resources 是当前实例获准的 data URL，inputs 是显式映射的前幕结果或缺省值。layout 以像素提供画面、区域、安全边距和缩放信息。time 以秒区分场景、片段和源文件。按需声明 layout、media.time、media.pause、media.resume、media.seek。调用 ii.media.seek 使用片段区间内的场景绝对秒数，返回实际位置，未授权或越界会拒绝。监听 pause、resume、dispose 控制计时及释放资源。只读回看不重复提交。宿主决定转场、存档和计分。
+
+画面就绪后，layout.media 提供原画在玩法区域内的有效尺寸与偏移。以原片像素 (u, v) 定位时，页面位置为 (x + u × scaleX, y + v × scaleY)。裁剪可能使 x 或 y 为负。没有底图时此字段为空。画面旋转的场景请结合静态预览校对。
+
+单次实例绑定的图片与音频原始文件合计最多 24 MiB，消息每秒最多 60 条（含心跳），每条最多 32 KiB。加载限时 15 秒，就绪后 4 秒未收到心跳则停止。脚本长循环使用协作式检查，建议拆分超过 1 秒的同步操作。

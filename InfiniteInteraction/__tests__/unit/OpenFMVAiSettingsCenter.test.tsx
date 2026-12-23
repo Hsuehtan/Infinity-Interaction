@@ -44,7 +44,6 @@ describe('OpenFMVAiSettingsCenter', () => {
   beforeEach(() => {
     savedConfig = getDefaultOpenFMVAiConfig();
     const bridge: OpenFMVBridge = {
-      openProject: vi.fn(async () => null),
       saveProject: vi.fn(async (project) => project),
       importAsset: vi.fn(async (filePath) => ({
         id: 'asset-1',

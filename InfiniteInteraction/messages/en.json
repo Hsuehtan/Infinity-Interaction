@@ -19,13 +19,13 @@
     "saveFailed": "Save failed",
     "language": "Language",
     "interfaceLanguage": "Interface language",
-    "languageDescription": "Choose the OpenFMV interface language. The preference is saved locally.",
+    "languageDescription": "Choose the interface language. The preference is saved locally.",
     "coreEngine": "Core engine",
     "localCli": "Local CLI",
     "availableCli": "Available CLI",
     "missingCli": "Missing CLI",
     "aiDescription": "Local CLIs generate stories, branches, and shot prompts.",
-    "coreEngineDescription": "Choose the local CLI OpenFMV uses to generate stories, branches, and shot prompts. This scans PATH, reads versions, and saves the default model for each CLI.",
+    "coreEngineDescription": "Choose a local CLI for story, branch, and shot prompts. The editor checks PATH for installed tools and versions and saves the default model for each CLI.",
     "rescan": "Rescan",
     "availableGroup": "Available ({count})",
     "missingGroup": "Missing ({count})",
@@ -46,7 +46,7 @@
     "autoSaved": "Auto-saved",
     "saveLocalFailed": "Failed to save local project",
     "saveAsFailed": "Failed to save project as",
-    "desktopExportRequired": "Exporting a Web playable package requires the OpenFMV desktop app",
+    "desktopExportRequired": "This Web playable package must be exported from the desktop app.",
     "desktopExportRequiredDetail": "Exporting a Web playable package requires desktop filesystem access. The web debug page cannot copy local assets into an export folder.",
     "exporting": "Exporting Web package...",
     "exportComplete": "Web playable package export complete",
@@ -181,7 +181,7 @@
       }
     },
     "loading": {
-      "start": "Starting OpenFMV editor...",
+      "start": "Starting the editor…",
       "loadStoryEngine": "Loading story engine...",
       "organizeCanvas": "Organizing node canvas...",
       "calibrateConnections": "Calibrating connections...",
@@ -684,9 +684,9 @@
   },
   "legal": {
     "privacy": {
-      "eyebrow": "OpenFMV local editor",
+      "eyebrow": "Privacy",
       "title": "Privacy",
-      "description": "OpenFMV is currently a local-first desktop app with no accounts, cloud sync, or hosted backend.",
+      "description": "This notice covers the local editor.",
       "localData": {
         "title": "Local data",
         "body": "Projects, settings, and asset indexes are saved on your device by default."
@@ -705,12 +705,12 @@
       }
     },
     "terms": {
-      "eyebrow": "OpenFMV local editor",
+      "eyebrow": "Terms of use",
       "title": "Terms",
       "description": "These terms describe the current local version's operating boundaries.",
       "localFirst": {
         "title": "Local first",
-        "body": "OpenFMV is built for local creative workflows and does not include accounts or cloud sync."
+        "body": "Use the local editor to create interactive works on this device."
       },
       "content": {
         "title": "Creative content",
@@ -727,7 +727,7 @@
     }
   },
   "debug": {
-    "eyebrow": "OpenFMV AI Debug",
+    "eyebrow": "AI Debug",
     "title": "AI Debug",
     "description": "Inspect local AI CLI paths, versions, and probe output.",
     "platform": "Platform",

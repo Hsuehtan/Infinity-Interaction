@@ -210,7 +210,7 @@ export function sceneCards(graph: OpenFMVGraph, view: StoryView) {
     });
     return {
       id: node.id, type: node.data.type, title: nodeTitle(node), number: code.get(node.id)!,
-      context: context(node), locked:locked.has(node.id), media, large, duration: timeline.duration, rows,
+      gameplayMode:node.data.gameplayMode??"native",context: context(node), locked:locked.has(node.id), media, large, duration: timeline.duration, rows,
       ...node.position, width: CARD_WIDTH, height: 76 + rows.length * 33 + (large ? 148 : 0),
     };
   });

@@ -5,8 +5,8 @@ const fs = require('node:fs'),
 const base = '../tasks/requirements/REQ-027-interactive-clips/evidence/';
 const dir = base + 'v2/source/';
 fs.mkdirSync(dir, { recursive: true });
-const old = unzipSync(fs.readFileSync(base + 'IC12/horn/project.zip'));
-const doc = JSON.parse(Buffer.from(old['project.openfmv.json']));
+const old = unzipSync(fs.readFileSync(base + 'IC12/horn/project.backup.zip'));
+const doc = JSON.parse(Buffer.from(old['project.infinite-interaction.json']));
 const media = (name) => Buffer.from(old[doc.assets.find((a) => a.name === name).path]);
 const fill = (x, y, w, h, color, r = 0) =>
   '<rect x="' +

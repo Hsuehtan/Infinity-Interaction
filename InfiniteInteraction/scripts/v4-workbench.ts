@@ -1,4 +1,5 @@
 // AC-39–42. Import one background only. All interactions and edits go through the workbench.
+import { projectArchiveFormat, projectArchiveManifest, projectArchiveVersion } from '../shared/project-archive';
 import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -20,9 +21,10 @@ async function main() {
     title = '档案室 · 同屏操作';
   const bytes = zipSync({
     [path]: readFileSync('../tasks/requirements/REQ-027-interactive-clips/evidence/v2/source/archive.png'),
-    'project.openfmv.json': strToU8(
+    [projectArchiveManifest]: strToU8(
       JSON.stringify({
-        schemaVersion: 1,
+        format: projectArchiveFormat,
+        schemaVersion: projectArchiveVersion,
         title,
         assets: [
           {

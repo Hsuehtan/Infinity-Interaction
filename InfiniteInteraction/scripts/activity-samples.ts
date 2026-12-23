@@ -1,3 +1,4 @@
+import { projectArchiveFormat, projectArchiveManifest, projectArchiveVersion } from '../shared/project-archive';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { randomUUID, createHash } from 'node:crypto';
 import { join, extname } from 'node:path';
@@ -187,9 +188,10 @@ class Sample {
         type: path.endsWith('mp4') ? 'video' : path.endsWith('mp3') ? 'audio' : 'image',
       };
     });
-    entries['project.openfmv.json'] = strToU8(
+    entries[projectArchiveManifest] = strToU8(
       JSON.stringify({
-        schemaVersion: 1,
+        format: projectArchiveFormat,
+        schemaVersion: projectArchiveVersion,
         title: 'IC · ' + this.title,
         assets,
         graphData: this.graph,
@@ -836,7 +838,7 @@ async function run() {
     };
     assert.deepEqual(canonical(project, project.assets), canonical(copy, copy.assets));
     const files = unzipSync(archive);
-    const manifest = JSON.parse(strFromU8(files['project.openfmv.json']));
+    const manifest = JSON.parse(strFromU8(files[projectArchiveManifest]));
     const fingerprints = manifest.assets.map((a: any) => ({
       id: a.id,
       name: a.name,
@@ -853,7 +855,7 @@ async function run() {
       warnings: check.issues,
       roundTrip: true,
     };
-    writeFileSync(join(folder, 'project.zip'), archive);
+    writeFileSync(join(folder, 'project.backup.zip'), archive);
     writeFileSync(join(folder, 'snapshot.json'), JSON.stringify(snapshot));
     writeFileSync(join(folder, 'receipt.json'), JSON.stringify(record, null, 2));
     console.log(key, project.id, version.id, project.assets.length, check.issues.length);

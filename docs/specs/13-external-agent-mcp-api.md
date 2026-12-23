@@ -502,7 +502,7 @@ build.status使用现有构建服务枚举，version.status与build.status不互
 
 ### 10.5 mcp_export_project
 
-输入 `{idempotencyKey,projectId,expectedRevision}`；输出 `{exportId,projectId,sourceRevision,format:"openfmv_zip",download:FileAccess,expiresAt,bytes,sha256}`。
+输入 `{idempotencyKey,projectId,expectedRevision}`；输出 `{exportId,projectId,sourceRevision,format:"infinite_interaction_zip",download:FileAccess,expiresAt,bytes,sha256}`。下载内容为原生工程备份，可从项目首页恢复。
 
 冻结文档和ready素材清单后复用现有导出格式，现有50 MiB上限及不支持格式继续有效，不能暗示无限导出。文档引用了未就绪/缺失素材时阻止导出；未引用的待处理素材不入包并列入warnings，不能声称这些文件已备份。临时产物建议24小时有效、下载需MCP Bearer、归属检查且禁止公共缓存；不包含凭据、提案批准或账户信息。
 

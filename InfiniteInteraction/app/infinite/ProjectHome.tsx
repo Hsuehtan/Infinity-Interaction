@@ -63,7 +63,7 @@ export default function ProjectHome({projects,actorId,onCreate,onImport,onOpen}:
           <Input aria-label="搜索项目" placeholder="搜索项目" value={query} onChange={e=>setQuery(e.target.value)}/>
           {query && <Button variant="ghost" size="icon" aria-label="清空搜索" onClick={()=>setQuery('')}><X size={16}/></Button>}
         </div>}
-        <Button onClick={onImport}><Import size={16} aria-hidden="true"/>导入旧工程</Button>
+        <Button onClick={onImport}><Import size={16} aria-hidden="true"/>恢复项目备份</Button>
         <Button variant="primary" className="primary" onClick={onCreate}><Plus size={16} aria-hidden="true"/>新建项目</Button>
       </Toolbar>
     </PageHeader>
@@ -87,6 +87,6 @@ export default function ProjectHome({projects,actorId,onCreate,onImport,onOpen}:
       </Button>
     )}</div> : filter
       ? <EmptyState className="empty-state"><Search size={30}/><h2>没有匹配的项目</h2><Button onClick={()=>setQuery('')}>显示全部项目</Button></EmptyState>
-      : <EmptyState className="empty-state"><Film size={40}/><h2>让故事有不同的走向</h2><p>创建空白项目，或导入已有 OpenFMV 工程。</p></EmptyState>}
+      : <EmptyState className="empty-state"><Film size={40}/><h2>让故事有不同的走向</h2><p>创建空白项目，或从备份恢复。</p></EmptyState>}
   </section>;
 }

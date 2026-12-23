@@ -157,7 +157,7 @@ export function activitySources(nodes: AppNode[]): Source[] {
   return nodes.flatMap(
     (n) =>
       n.data.timeline?.tracks.flatMap((track) =>
-        track.clips.flatMap((c) =>
+        track.clips.flatMap<Source>((c) =>
           c.type === 'button' && c.activity?.version === 1
             ? c.activity.targets
                 .filter((t) => t.kind !== 'display')
@@ -171,7 +171,9 @@ export function activitySources(nodes: AppNode[]): Source[] {
                     ...(assetId ? { assetId } : {}),
                   })),
                 }))
-            : [],
+            : c.type==='button'&&c.activity?.version===2&&c.activity.kind==='component'&&!c.activity.reviewOf
+              ? Object.keys(c.activity.manifest.outputs).map(field=>({name:n.data.title+' / '+(c.authorAlias||c.label)+' / '+field,record:c.activity!.record,field}))
+              : [],
         ),
       ) ?? [],
   );
@@ -1611,6 +1613,10 @@ export function ActivityEditor(props: Parameters<typeof PausedEditor>[0]) {
       .flatMap((t) => t.clips)
       .find((c) => c.id !== props.clip.id && c.type === 'button' && c.activity?.escape)?.id,
   );
+  if (a.version === 2 && a.kind === 'component' && a.manifest.sdkMajor === 1) {
+    return <section className="ic-editor"><h3>{a.manifest.packageKey} · {a.manifest.packageVersion}</h3>
+      <p role="alert">旧版玩法尚未转换，仅可查看。请取回源码更新为 SDK 2 后再替换。</p></section>;
+  }
   if (a.version === 2 && a.kind === 'native')
     return <TemporalEditor {...props} onChange={onChange} escapeOwner={escapeOwner} activity={a} />;
   if (a.version === 2)

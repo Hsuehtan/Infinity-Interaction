@@ -100,7 +100,7 @@ export default function PublishedPlayer({
             练习（不存档、不计成绩）
           </button>
         )}
-        <small>由 Infinite Interaction 制作 · 基于 OpenFMV</small>
+        <small>由 Infinite Interaction 制作</small>
       </section>
       {overlay}
     </main>

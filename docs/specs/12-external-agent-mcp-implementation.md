@@ -131,7 +131,7 @@ bearer_token_env_var = "INFINITE_INTERACTION_MCP_TOKEN"
 | [generation actions](../../InfiniteInteraction/server/generation/actions.ts) / [adopt](../../InfiniteInteraction/server/generation/adopt.ts) | 状态限定取消、入库重试、采用/短片策略 | 可用操作投影、稳定采用身份与提案回执 |
 | [validate](../../InfiniteInteraction/shared/validate-project.ts) / [runtime](../../InfiniteInteraction/shared/runtimeCore.mjs) | 结构校验、共享播放与出口 | 有界模拟、未覆盖说明、互动复核命令 |
 | [publishing](../../InfiniteInteraction/server/publishing/service.ts) / [build requests](../../InfiniteInteraction/server/publishing/build-requests.ts) | 快照、真实文件检查、构建 generation/幂等 | 发布提案绑定固定版本/分享范围，确认后复用排队 |
-| [export](../../InfiniteInteraction/server/project-export.ts) | OpenFMV 私有工程包、现有 50 MiB 上限 | revision 固定清单、私有产物读取，不扩大格式 |
+| [export](../../InfiniteInteraction/server/project-export.ts) | Infinite Interaction 私有工程备份，50 MiB 上限 | 校验 revision 并返回私有下载描述 |
 
 不能把服务存在理解为只需注册工具。确认、项目命令和发布服务各自开启事务，需要保留原入口并抽出共享事务函数；抽帧、审阅、模拟适配和 Bearer 文件通道是实际新增工作。
 
@@ -206,7 +206,7 @@ Agent 可读取复核项、查看素材、修正配置，再提交独立 `intera
 
 发布：预检 → 冻结私有版本 → 读取版本 → publication 提案 → 确认分享范围 → apply 排构建 → 查询 ready URL。失败重试使用相同 versionId、当前 buildGeneration 和新确认，不重新冻结不同草稿。unlisted 是持链接者可访问，不是私有。
 
-导出沿用现有 OpenFMV ZIP 格式及大小限制，先固定 revision、文档与素材清单再生成，不能拼接不同版本。返回私有下载描述，不带长期凭证，不称为视频成片或已发布游戏。
+导出生成 Infinite Interaction 原生工程备份 ZIP，校验指定 revision 后导出该修订的项目文档和素材。返回私有下载描述，可在项目首页恢复。
 
 ## 9. 数据与代码改造规模
 

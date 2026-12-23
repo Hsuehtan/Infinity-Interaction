@@ -56,7 +56,7 @@ export async function withAdvancedSupport<T>(
             maxPoints: z.number().optional(),
           })
           .optional(),
-        components: z.object({ sdkMajor: z.literal(1), modes: z.array(z.string()) }).optional(),
+        components: z.object({ sdkMajor: z.literal(2), modes: z.array(z.string()) }).optional(),
         checkpoints: z.object({ version: z.literal(1), storage: z.literal('local') }).optional(),
       }),
     })

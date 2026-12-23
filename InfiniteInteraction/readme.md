@@ -60,10 +60,10 @@ dev/build 不同时运行，两者共用 `.next`。原生来源的本机文件/C
 
 ## 数据与复用
 
-PostgreSQL 是项目真源；浏览器仅保存编辑会话偏好。媒体进入私有 S3，读取经过权限校验并支持 Range。开发使用 Garage v2.3.0 独立单节点容器和持久卷，仅映射本机 53900 端口，不能直接作为生产部署。新应用独立复制 OpenFMV 的 NodeTimeline v2、媒体编辑命令、节点预览与共享播放器，不引用原目录的运行时或可写依赖。MIT 原始许可证见 LICENSE。
+PostgreSQL 是项目真源；浏览器仅保存编辑会话偏好。媒体进入私有 S3，读取经过权限校验并支持 Range。开发使用 Garage v2.3.0 独立单节点容器和持久卷，仅映射本机 53900 端口，不能直接作为生产部署。代码来源及版权声明见[应用许可证](LICENSE)。
 
 媒体默认限制为单文件 100 MiB、音视频 600 秒（MEDIA_MAX_BYTES / MEDIA_MAX_SECONDS）。服务端检查真实格式、编码、尺寸、时长并完整解码。支持 H.264 MP4、VP8/VP9 WebM、PNG/JPEG/WebP 及受支持编码的 MP3/WAV/M4A/Ogg。FFPROBE_PATH / FFMPEG_PATH 可指定部署维护的二进制。当前有大小、超时、线程、协议和单次内存分配限制；生产仍须配置进程级 CPU/内存/磁盘隔离与对象清理。测试素材位于 __tests__/fixtures/media，均在本地合成。
 
 数据库迁移位于 db/migrations，版本校验和保存于 schema_migrations。项目保存通过 commands 表记录的事务执行。原目录保护门禁已于 2026-10-07 退役；`npm run verify:protected` 仅报告 retired，不扫描目录、不代表完整性检查通过。旧 protected-folders.json 随 P2 资料收入归档，不再是当前门禁输入。
 
-用户已授权删除 `__tests__/integration/projectImport.test.ts` 中依赖 OpenFMV 雨夜来电 ZIP 的单条测试及专用 import；另外四条导入测试原文保留，不迁移样本、不新增夹具。旧测试版本收入归档 meta/changes，旧样本收入 payload/OpenFMV。废弃的 Electron main 声明也已移除；正式 Web 启动脚本、MIT 许可证及来源声明不变。
+项目设置可下载工程备份。首页的「恢复项目备份」接受当前版本导出的 Infinite Interaction ZIP，预检后恢复成一个新项目。作品发布下载的离线试玩包含播放器和素材。

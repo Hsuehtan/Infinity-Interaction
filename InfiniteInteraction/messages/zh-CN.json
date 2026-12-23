@@ -19,13 +19,13 @@
     "saveFailed": "保存失败",
     "language": "语言",
     "interfaceLanguage": "界面语言",
-    "languageDescription": "选择 OpenFMV 的界面语言。语言偏好会保存在本地。",
+    "languageDescription": "选择界面语言。语言偏好会保存在本地。",
     "coreEngine": "核心引擎",
     "localCli": "本地 CLI",
     "availableCli": "可用 CLI",
     "missingCli": "缺失 CLI",
     "aiDescription": "本地 CLI 用于生成故事、分支和镜头提示词。",
-    "coreEngineDescription": "选择 OpenFMV 用于生成故事、分支和镜头提示词的本地 CLI。这里会扫描 PATH、读取版本，并保存每个 CLI 的默认模型。",
+    "coreEngineDescription": "选择用于生成故事、分支和镜头提示词的本地 CLI。应用会检测 PATH 中的 CLI 及其版本，并保存每个 CLI 的默认模型。",
     "rescan": "重新扫描",
     "availableGroup": "可用 ({count})",
     "missingGroup": "缺失 ({count})",
@@ -46,7 +46,7 @@
     "autoSaved": "已自动保存",
     "saveLocalFailed": "保存本地项目失败",
     "saveAsFailed": "另存本地项目失败",
-    "desktopExportRequired": "导出 Web 可玩包需要在 OpenFMV 桌面端中使用",
+    "desktopExportRequired": "此 Web 可玩包需要在桌面端导出",
     "desktopExportRequiredDetail": "导出 Web 可玩包需要桌面端文件系统权限。Web 调试页不能把本地素材复制到导出目录。",
     "exporting": "正在导出 Web 包...",
     "exportComplete": "Web 可玩包导出完成",
@@ -181,7 +181,7 @@
       }
     },
     "loading": {
-      "start": "启动 OpenFMV 编辑器...",
+      "start": "正在启动编辑器…",
       "loadStoryEngine": "装载剧情引擎...",
       "organizeCanvas": "整理节点画布...",
       "calibrateConnections": "校准交互连线...",
@@ -684,9 +684,9 @@
   },
   "legal": {
     "privacy": {
-      "eyebrow": "OpenFMV 本地编辑器",
+      "eyebrow": "隐私",
       "title": "隐私",
-      "description": "OpenFMV 当前是本地优先桌面应用，不提供账号、云同步或托管后端。",
+      "description": "此说明适用于本地编辑器。",
       "localData": {
         "title": "本地数据",
         "body": "项目、设置和素材索引默认保存在你的设备上。"
@@ -705,12 +705,12 @@
       }
     },
     "terms": {
-      "eyebrow": "OpenFMV 本地编辑器",
+      "eyebrow": "使用条款",
       "title": "使用条款",
       "description": "这些条款说明当前本地版本的使用边界。",
       "localFirst": {
         "title": "本地优先",
-        "body": "OpenFMV 面向本地创作工作流，不包含账号或云端同步。"
+        "body": "本地编辑器用于在此设备上创作互动作品。"
       },
       "content": {
         "title": "创作内容",
@@ -727,7 +727,7 @@
     }
   },
   "debug": {
-    "eyebrow": "OpenFMV AI 调试",
+    "eyebrow": "AI 调试",
     "title": "AI 调试",
     "description": "检查本地 AI CLI 的路径、版本和探测输出。",
     "platform": "平台",

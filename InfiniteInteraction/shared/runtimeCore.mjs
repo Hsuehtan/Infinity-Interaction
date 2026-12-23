@@ -381,6 +381,7 @@ export function getRuntimeSnapshot(program, state) {
   const node = state.status === 'running' ? getNodeById(program.graph.nodes, state.currentNodeId) : null;
   const timelineTime = clampRuntimeTimelineTime(state.timelineTime, getTimelineDuration(node));
   return {
+    ...(state.gameplayError?{gameplayError:state.gameplayError}:{}),
     ...(state.practice?{practice:true}:{}),
     ...(state.passed?{passed:state.passed}:{}),
     status: state.status,

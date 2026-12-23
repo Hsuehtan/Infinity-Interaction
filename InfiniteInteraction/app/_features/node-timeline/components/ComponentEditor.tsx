@@ -5,13 +5,182 @@ import type { TimelineInteractionClip, AppEdge, AppNode, OpenFMVAsset } from '..
 import { useProjectSessionStore } from '../../project-session/store';
 import { makeActivity } from '../activity-factory';
 import {
+  accepts,
   componentInstance,
   componentActivitySchema,
   type ComponentActivity,
   type ComponentManifest,
   type ComponentPackage,
 } from '@/shared/component';
-import { activityRoutes } from '@/shared/activity';
+import { activityRoutes, activityReferences, nativeOutput } from '@/shared/activity';
+import { componentPackageSchema } from '@/shared/component';
+import { canonical, packageText } from '@/shared/component-digest';
+import * as Dialog from '@/app/_components/ui/dialog';
+import { ComponentStage } from '@/app/_components/player/ComponentStage';
+
+type Output = ComponentManifest['outputs'][string];
+function matchesInput(input: Output, output: Output | undefined) {
+  if (!output || input.type !== output.type) return false;
+  if (input.type === 'text' && output.type === 'text') return output.maxLength <= input.maxLength;
+  if (input.type === 'number' && output.type === 'number')
+    return output.min >= input.min && output.max <= input.max;
+  if (input.type === 'enum' && output.type === 'enum')
+    return output.values.every((v) => input.values.includes(v));
+  return true;
+}
+
+function Trial({
+  base,
+  entry,
+  assets,
+  close,
+}: {
+  base: string;
+  entry: Entry;
+  assets: OpenFMVAsset[];
+  close: () => void;
+}) {
+  const m = entry.manifest;
+  const [values, setValues] = useState(() => componentInstance(m, entry.digest, 'test').params);
+  const [selected, select] = useState<Record<string, string>>({});
+  const [running, run] = useState(!Object.keys(m.params).length && !Object.keys(m.resources).length);
+  const resources: Record<string, string> = {};
+  const missing: string[] = [];
+  for (const [key, r] of Object.entries(m.resources)) {
+    const asset = assets.find((x) => x.type === r.type && x.id === selected[key]);
+    if (asset)
+      resources[key] =
+        base.replace(/\/components$/, '') + '/assets/' + encodeURIComponent(asset.id) + '/content';
+    else if (r.required || selected[key]) missing.push(r.label ?? key);
+  }
+  const invalid = Object.entries(m.params).find(
+    ([k, p]) =>
+      p.type !== 'label' &&
+      (typeof values[k] !== 'number' ||
+        !Number.isFinite(values[k]) ||
+        Number(values[k]) < p.min ||
+        Number(values[k]) > p.max ||
+        (p.type === 'integer' && !Number.isInteger(values[k]))),
+  );
+  const problem = missing.length
+    ? '请选择本项目素材：' + missing.join('、')
+    : invalid
+      ? '请检查参数：' + (invalid[1].label ?? invalid[0])
+      : '';
+  const [channel] = useState(() => crypto.randomUUID());
+  const [pkg, setPkg] = useState<ComponentPackage>();
+  const [result, report] = useState('');
+  useEffect(() => {
+    if (!running || problem) return;
+    const abort = new AbortController();
+    async function load() {
+      const response = await fetch(base + '/' + entry.digest + '?run=1', {
+        signal: AbortSignal.any([abort.signal, AbortSignal.timeout(12000)]),
+        redirect: 'error',
+        credentials: 'same-origin',
+      });
+      if (!response.ok) throw Error();
+      const data = componentPackageSchema.parse(await response.json());
+      const digest = Array.from(
+        new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(packageText(data)))),
+        (b) => b.toString(16).padStart(2, '0'),
+      ).join('');
+      if (
+        digest !== entry.digest ||
+        canonical(data.manifest) !== canonical(entry.manifest) ||
+        data.manifest.sdkMajor !== 2
+      )
+        throw Error();
+      if (!abort.signal.aborted) setPkg(data);
+    }
+    load().catch(() => {
+      if (!abort.signal.aborted) report('无法载入或校验该版本，请重试。');
+    });
+    return () => abort.abort();
+  }, [base, entry.digest, entry.manifest, running, problem]);
+  return (
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay />
+        <Dialog.Content style={{ width: 'min(920px,96vw)', maxHeight: '92dvh', overflowY: 'auto' }}>
+          <Dialog.Title>独立试玩 · {title(entry.manifest)}</Dialog.Title>
+          <Dialog.Description>只使用本次选择的素材与参数，不读取剧情记录，不保存到作品。</Dialog.Description>
+          {!running || problem ? (
+            <div className="ic-editor">
+              {Object.entries(m.params).map(([k, p]) => (
+                <label key={k}>
+                  {p.label ?? k}
+                  <input
+                    type={p.type === 'label' ? 'text' : 'number'}
+                    maxLength={500}
+                    {...(p.type === 'label'
+                      ? {}
+                      : { min: p.min, max: p.max, step: p.type === 'integer' ? 1 : 'any' })}
+                    defaultValue={values[k]}
+                    onChange={(e) =>
+                      setValues({
+                        ...values,
+                        [k]: p.type === 'label' ? e.target.value : e.target.valueAsNumber,
+                      })
+                    }
+                  />
+                </label>
+              ))}
+              {Object.entries(m.resources).map(([k, r]) => (
+                <label key={k}>
+                  {r.label ?? k} · {r.type === 'image' ? '图片' : '音频'}
+                  {r.required ? '（必需）' : ''}
+                  <select
+                    value={selected[k] ?? ''}
+                    onChange={(e) => select({ ...selected, [k]: e.target.value })}
+                  >
+                    <option value="">未绑定</option>
+                    {assets
+                      .filter((x) => x.type === r.type)
+                      .map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.name}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              ))}
+              {problem && <p role="alert">{problem}</p>}
+              <button type="button" disabled={!!problem} onClick={() => run(true)}>
+                开始试玩
+              </button>
+            </div>
+          ) : result ? (
+            <p role="status">{result}</p>
+          ) : pkg ? (
+            <div className="relative aspect-video overflow-hidden bg-black">
+              <ComponentStage
+                channel={channel}
+                pkg={pkg}
+                params={values}
+                resources={resources}
+                inputs={{}}
+                onSubmit={(_, __, exit) => report('试玩结果 · ' + exit)}
+                onExit={close}
+                onCancel={close}
+              />
+            </div>
+          ) : (
+            <p>正在校验玩法包…</p>
+          )}
+          <button type="button" onClick={close}>
+            关闭试玩
+          </button>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
 type Entry = { digest: string; manifest: ComponentManifest };
 type Props = { clip: TimelineInteractionClip; onChange: (clip: TimelineInteractionClip) => void };
 const titles: Record<string, string> = {
@@ -63,10 +232,12 @@ function useLibrary(enabled = true) {
   return { base, items, error, fail };
 }
 export function ComponentLibrary({
+  assets = [],
   time,
   duration,
   add,
 }: {
+  assets?: OpenFMVAsset[];
   time: number;
   duration: number;
   add: (clip: TimelineInteractionClip) => void;
@@ -74,12 +245,31 @@ export function ComponentLibrary({
   const { base, items, error, fail } = useLibrary();
   const [source, show] = useState<ComponentPackage>(),
     [busy, setBusy] = useState(false);
-  async function upload(read: () => Promise<unknown>) {
+  const [trial, setTrial] = useState<Entry>();
+  const [file, selectFile] = useState<File>();
+  const [packageKey, setKey] = useState('');
+  const [version, setVersion] = useState('1.0.0');
+  const [selector, bind] = useState('');
+  const [exit, setExit] = useState('done');
+  const [notice, report] = useState('');
+  const html = file && /\.html?$/i.test(file.name);
+  async function upload() {
+    if (!file || busy) return;
     try {
       setBusy(true);
       fail('');
-      await request(base, await read());
+      report('');
+      const { readWebFile } = await import('@/shared/web-package');
+      const pkg = await readWebFile(file, {
+        packageKey: packageKey.trim(),
+        packageVersion: version.trim(),
+        selector,
+        exit,
+      });
+      await request(base, pkg);
       window.dispatchEvent(new Event('ii-package'));
+      report(pkg.manifest.packageKey + ' 已入库，选择「插入播放头」开始使用。');
+      selectFile(undefined);
     } catch (e) {
       fail(e instanceof Error ? e.message : '导入失败');
     } finally {
@@ -91,7 +281,10 @@ export function ComponentLibrary({
     const a = componentInstance(m, digest, crypto.randomUUID());
     add({
       ...clip,
-      rect: { x: 0, y: 0, width: 1, height: 1 },
+      rect:
+        m.presentation === 'region'
+          ? { x: 0.25, y: 0.25, width: 0.5, height: 0.5 }
+          : { x: 0, y: 0, width: 1, height: 1 },
       label: title(m),
       name: title(m),
       pauseOnShow: a.mode === 'paused',
@@ -100,49 +293,92 @@ export function ComponentLibrary({
   }
   if (!base) return null;
   return (
-    <details className="ic-editor rounded-lg border border-white/15 p-2">
-      <summary>自定义组件 · {items.length}</summary>
-      <p>导入 SDK 导出的 JSON 包，选中时只显示静态区域。</p>
+    <section className="ic-editor scene-web-library">
+      <h3>Web 玩法包</h3>
+      <p>导入 HTML 或 SDK 2 包。只在试玩时运行网页。</p>
       <label>
-        导入组件
+        选择文件
         <input
           disabled={busy}
           type="file"
-          accept=".json"
+          accept=".html,.htm,.zip,.json"
           onChange={(e) => {
-            const file = e.target.files?.[0];
+            const picked = e.target.files?.[0];
+            if (!picked) return;
             e.target.value = '';
-            if (file)
-              void upload(async () => {
-                if (file.size > 32 * 1024 * 1024) throw Error('包文件过大');
-                return JSON.parse(await file.text());
-              });
+            selectFile(picked);
+            fail('');
+            report('');
+            setKey(
+              picked.name
+                .replace(/\.[^.]+$/, '')
+                .replace(/[^A-Za-z0-9_-]/g, '')
+                .slice(0, 90) || 'web-' + crypto.randomUUID().slice(0, 8),
+            );
+            setVersion('1.0.0');
+            bind('');
+            setExit('done');
           }}
         />
       </label>
-      <button
-        disabled={busy}
-        onClick={() =>
-          upload(async () => (await import('../../../../component-sdk/examples/channel.json')).default)
-        }
-      >
-        复制引水渠示例
-      </button>
-      <button
-        disabled={busy}
-        onClick={() =>
-          upload(async () => (await import('../../../../component-sdk/examples/balance.json')).default)
-        }
-      >
-        复制配重示例
-      </button>
+      {file && (
+        <>
+          <strong>{file.name}</strong>
+          {html && (
+            <>
+              <label>
+                包标识
+                <input value={packageKey} onChange={(e) => setKey(e.target.value)} />
+              </label>
+              <label>
+                版本
+                <input value={version} onChange={(e) => setVersion(e.target.value)} />
+              </label>
+              <label>
+                完成按钮 ID
+                <input placeholder="#finish" value={selector} onChange={(e) => bind(e.target.value)} />
+              </label>
+              <p>网页自行调用 ii.submit 时可留空。</p>
+              <label>
+                结果名称
+                <input value={exit} onChange={(e) => setExit(e.target.value)} />
+              </label>
+            </>
+          )}
+          <button disabled={busy} onClick={() => void upload()}>
+            {busy ? '检查中…' : '检查并导入'}
+          </button>
+          <button disabled={busy} onClick={() => selectFile(undefined)}>
+            取消
+          </button>
+        </>
+      )}
+      {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
+      {trial && (
+        <Trial
+          key={base + trial.digest}
+          assets={assets}
+          base={base}
+          entry={trial}
+          close={() => setTrial(undefined)}
+        />
+      )}
       {items.map((e) => (
         <details key={e.digest} open>
           <summary>
             {title(e.manifest)} · {e.manifest.packageVersion}
           </summary>
-          <button onClick={() => insert(e)}>插入播放头</button>
+          {e.manifest.sdkMajor === 2 && (
+            <button type="button" onClick={() => setTrial(e)}>
+              独立试玩
+            </button>
+          )}
+          {e.manifest.sdkMajor === 2 ? (
+            <button onClick={() => insert(e)}>插入播放头</button>
+          ) : (
+            <p>旧版包仅供取回源码，请更新为 SDK 2。</p>
+          )}
           <button
             onClick={() =>
               request(base + '/' + e.digest)
@@ -169,16 +405,28 @@ export function ComponentLibrary({
             )}
         </details>
       ))}
-    </details>
+    </section>
   );
 }
 export function ComponentArea({ clip, onChange }: Props) {
   const anchor = useRef<{ x: number; y: number; resize: boolean } | null>(null),
     [preview, move] = useState<typeof clip.rect>();
+  const a = clip.activity;
+  if (a?.version === 2 && a.kind === 'component' && a.manifest.sdkMajor === 1)
+    return (
+      <span className="pointer-events-none absolute inset-x-0 top-0 text-white">旧版玩法 · 仅供查看</span>
+    );
+  const fullscreen = a?.version === 2 && a.kind === 'component' && a.manifest.presentation === 'fullscreen';
+  if (fullscreen)
+    return (
+      <div className="pointer-events-none absolute inset-0 border border-white/40 p-2 text-sm text-white">
+        <span className="rounded bg-black/60 p-1">{clip.label} · 独立全画幅</span>
+      </div>
+    );
   const r = preview ?? clip.rect;
   return (
     <button
-      className="ic-zone"
+      className="ic-zone touch-none"
       style={{
         left: r.x * 100 + '%',
         top: r.y * 100 + '%',
@@ -193,8 +441,9 @@ export function ComponentArea({ clip, onChange }: Props) {
       onPointerMove={(e) => {
         const start = anchor.current;
         if (!start) return;
-        const box = e.currentTarget.parentElement!.getBoundingClientRect(),
-          { x, y, width, height } = clip.rect;
+        const box = e.currentTarget.offsetParent?.getBoundingClientRect();
+        if (!box?.width || !box.height) return;
+        const { x, y, width, height } = clip.rect;
         const dx = (e.clientX - start.x) / box.width,
           dy = (e.clientY - start.y) / box.height;
         move(
@@ -227,6 +476,60 @@ export function ComponentArea({ clip, onChange }: Props) {
     </button>
   );
 }
+export function versionPlan(
+  a: ComponentActivity,
+  entry: Entry,
+  edges: AppEdge[],
+  nodeId: string,
+  clipId: string,
+) {
+  const { manifest: m, digest } = entry;
+  const next = componentInstance(m, digest, a.record);
+  const changes: string[] = [],
+    blocked: string[] = [];
+  const connected = (id: string) =>
+    edges.some((e) => e.source === nodeId && e.sourceHandle === 'activity:' + clipId + ':' + id);
+  const exits = next.exits.map((r) => a.exits.find((old) => old.id === r.id) ?? r);
+  for (const old of a.exits)
+    if (!exits.some((e) => e.id === old.id)) {
+      if (connected(old.id)) blocked.push('请先解除「' + old.name + '」的场景连线');
+      else changes.push('移除未接线结果「' + old.name + '」');
+    }
+  const mode = m.modes.includes(a.mode) ? a.mode : next.mode;
+  if (mode !== a.mode) {
+    if (a.timeout && connected(a.timeout.id)) blocked.push('请先解除超时连线');
+    changes.push(mode === 'paused' ? '改为停帧并移除超时设置' : '改为持续播放，超时后续播');
+  }
+  for (const [k, v] of Object.entries(a.params)) {
+    const p = m.params[k];
+    if (!p) changes.push('移除参数 ' + k);
+    else if (
+      p.type === 'label'
+        ? typeof v === 'string'
+        : typeof v === 'number' && v >= p.min && v <= p.max && (p.type !== 'integer' || Number.isInteger(v))
+    )
+      next.params[k] = v;
+    else changes.push('参数 ' + k + ' 恢复为 ' + p.default);
+  }
+  for (const [k, v] of Object.entries(a.resources)) {
+    if (m.resources[k]?.type === a.manifest.resources[k]?.type) next.resources[k] = v;
+    else changes.push('解除素材绑定 ' + k);
+  }
+  for (const [k, r] of Object.entries(m.resources))
+    if (r.required && !next.resources[k]) changes.push('需重新选择素材 ' + (r.label ?? k));
+  for (const [k, v] of Object.entries(a.inputs)) {
+    const input = m.inputs?.[k];
+    if (input && input.type === a.manifest.inputs?.[k]?.type && accepts(input, v.empty)) next.inputs[k] = v;
+    else blocked.push('请先解除或调整结果引用 ' + k);
+  }
+  if (a.reviewOf) blocked.push('请先解除回看绑定');
+  return {
+    changes,
+    blocked,
+    fields: { ...next, mode, exits, timeout: mode === 'playing' ? (a.timeout ?? next.timeout) : undefined },
+  };
+}
+
 type Route = ComponentActivity['exits'][number];
 export function ComponentEditor({
   panel,
@@ -247,12 +550,15 @@ export function ComponentEditor({
   nodes: AppNode[];
   edges: AppEdge[];
   nodeId: string;
-  sceneCodes?: Map<string,string>;
+  sceneCodes?: Map<string, string>;
   assets: OpenFMVAsset[];
   connect: (id: string, target: string | null) => void;
 }) {
   const { base, items, error, fail } = useLibrary(!panel);
-  const [upgrade, compare] = useState<{ entry: Entry; files: string[] }>();
+  const [upgrade, compare] = useState<{ entry: Entry; files: string[]; from: string }>();
+  const diffId = useRef(0);
+  const plan =
+    upgrade && upgrade.from === a.digest ? versionPlan(a, upgrade.entry, edges, nodeId, clip.id) : undefined;
   const m = a.manifest;
   const records = nodes.flatMap(
     (n) =>
@@ -285,25 +591,54 @@ export function ComponentEditor({
       }
       return false;
     }
+    if (fields.inputs || fields.manifest || fields.reviewOf) {
+      const next = nodes.map((n) =>
+        n.id === nodeId && n.data.timeline
+          ? {
+              ...n,
+              data: {
+                ...n.data,
+                timeline: {
+                  ...n.data.timeline,
+                  tracks: n.data.timeline.tracks.map((t) => ({
+                    ...t,
+                    clips: t.clips.map((c) =>
+                      c.type === 'button' && c.id === clip.id ? { ...c, activity: result.data } : c,
+                    ),
+                  })),
+                },
+              },
+            }
+          : n,
+      );
+      const old = activityReferences(nodes);
+      const issue = activityReferences(next).find(
+        (i) =>
+          !old.some(
+            (prev) => prev.nodeId === i.nodeId && prev.clipId === i.clipId && prev.message === i.message,
+          ),
+      );
+      if (issue) {
+        fail(issue.message);
+        return false;
+      }
+    }
     fail('');
     if (JSON.stringify(result.data) !== JSON.stringify(a))
       onChange({ ...clip, activity: result.data, pauseOnShow: result.data.mode === 'paused' });
     return true;
   }
   function change(r: Route, v: Partial<Route>) {
-    if (
-      v.when &&
-      a.exits.some((x) => x !== r && x.when?.field === v.when?.field && x.when?.equals === v.when?.equals)
-    ) {
-      fail('这个结果已有去向，请选择其他值。');
-      return false;
-    }
     if (r === a.cancel) return patch({ cancel: { ...r, ...v } });
     if (r === a.escape) return patch({ escape: { ...r, ...v } });
     if (r === a.timeout) return patch({ timeout: { ...r, ...v } });
     return patch({ exits: a.exits.map((x) => (x === r ? { ...r, ...v } : x)) });
   }
   async function diff(entry: Entry) {
+    const sequence = ++diffId.current;
+    compare(undefined);
+    fail('');
+    if (entry.digest === a.digest) return;
     const [old, next]: ComponentPackage[] = await Promise.all(
       [a.digest, entry.digest].map((k) => request(base + '/' + k)),
     );
@@ -311,9 +646,9 @@ export function ComponentEditor({
       (path) =>
         old.files.find((f) => f.path === path)?.content !== next.files.find((f) => f.path === path)?.content,
     );
-    compare({ entry, files });
+    if (sequence === diffId.current) compare({ entry, files, from: a.digest });
   }
-  const keys = Object.keys(m.outputs);
+
   const modeField = (
     <label>
       播放方式
@@ -376,22 +711,6 @@ export function ComponentEditor({
   const visibleRoutes = activityRoutes(a).filter(
     (r) => !panel || leaving === (r === a.cancel || r === a.escape),
   );
-  const available = (field: string) => {
-    const spec = m.outputs[field];
-    const used = new Set(a.exits.filter((r) => r.when?.field === field).map((r) => r.when?.equals));
-    const candidates =
-      spec.type === 'enum'
-        ? spec.values
-        : spec.type === 'boolean'
-          ? [true, false]
-          : Array.from(
-              { length: used.size + 1 },
-              (_, i) => spec.min + ((spec.max - spec.min) * i) / Math.max(1, used.size),
-            );
-    const equals = candidates.find((value) => !used.has(value));
-    return equals === undefined ? undefined : { field, equals };
-  };
-  const nextCondition = keys.map(available).find(Boolean);
   const routeControls = (
     <>
       {visibleRoutes.map((r) => {
@@ -405,70 +724,12 @@ export function ComponentEditor({
                   ? '取消'
                   : r === a.escape
                     ? '常驻退出'
-                    : r.when
-                      ? '条件出口'
-                      : '其他结果'}
+                    : '结果 · ' + r.id}
             </summary>
             <label>
               名称
               <input key={r.name} defaultValue={r.name} onBlur={(e) => change(r, { name: e.target.value })} />
             </label>
-            {r.when && (
-              <>
-                <select
-                  aria-label="判定字段"
-                  value={r.when.field}
-                  onChange={(e) => change(r, { when: available(e.target.value) })}
-                >
-                  {keys.map((k) => (
-                    <option key={k} disabled={k !== r.when?.field && !available(k)}>
-                      {k}
-                    </option>
-                  ))}
-                </select>
-                {m.outputs[r.when.field].type === 'number' ? (
-                  <input
-                    type="number"
-                    aria-label="结果值"
-                    key={r.when.field}
-                    step="any"
-                    defaultValue={Number(r.when.equals)}
-                    onBlur={(e) => change(r, { when: { ...r.when!, equals: e.target.valueAsNumber } })}
-                  />
-                ) : (
-                  <select
-                    aria-label="结果值"
-                    value={String(r.when.equals)}
-                    onChange={(e) =>
-                      change(r, {
-                        when: {
-                          ...r.when!,
-                          equals:
-                            m.outputs[r.when!.field].type === 'boolean'
-                              ? e.target.value === 'true'
-                              : e.target.value,
-                        },
-                      })
-                    }
-                  >
-                    {(m.outputs[r.when.field].type === 'enum'
-                      ? (m.outputs[r.when.field] as { values: string[] }).values
-                      : ['true', 'false']
-                    ).map((v) => (
-                      <option
-                        key={v}
-                        disabled={a.exits.some(
-                          (x) => x !== r && x.when?.field === r.when?.field && String(x.when?.equals) === v,
-                        )}
-                      >
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <button onClick={() => patch({ exits: a.exits.filter((x) => x !== r) })}>移除条件</button>
-              </>
-            )}
             <select
               aria-label="去向"
               value={
@@ -485,29 +746,14 @@ export function ComponentEditor({
               {r !== a.escape && <option value="resume">原片续播</option>}
               <option value="">待连接</option>
               {nodes.map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {sceneDestination(nodes,n.id,nodeId,sceneCodes)}
-                  </option>
-                ))}
+                <option key={n.id} value={n.id}>
+                  {sceneDestination(nodes, n.id, nodeId, sceneCodes)}
+                </option>
+              ))}
             </select>
           </details>
         );
       })}
-      {!leaving && nextCondition && (
-        <button
-          onClick={() =>
-            patch({
-              exits: [
-                ...a.exits.slice(0, -1),
-                { id: crypto.randomUUID(), name: '结果', when: nextCondition },
-                a.exits.at(-1)!,
-              ],
-            })
-          }
-        >
-          ＋ 条件出口
-        </button>
-      )}
       {panel !== 'rules' && (
         <>
           {a.cancel ? (
@@ -538,7 +784,9 @@ export function ComponentEditor({
         <p className="ic-note">
           {leaving
             ? '取消只在组件操作期间生效。常驻退出在整个场景中可用。'
-            : '提交后按顺序检查条件，采用首个符合的去向。其余情况使用「其他结果」。'}
+            : m.sdkMajor === 2
+              ? '为网页提交的每种结果选择续播或跳转的场景。'
+              : '提交后按顺序检查条件，采用首个符合的去向。其余情况使用「其他结果」。'}
         </p>
         {routeControls}
         {error && <p role="alert">{error}</p>}
@@ -550,17 +798,39 @@ export function ComponentEditor({
         {title(m)} · {m.packageVersion}
       </h3>
       {error && <p role="alert">{error}</p>}
+      {m.sdkMajor === 2 && (
+        <>
+          <p>
+            {m.presentation === 'fullscreen'
+              ? '独立全画幅'
+              : m.presentation === 'region'
+                ? '局部区域'
+                : '透明叠加'}{' '}
+            · {m.exits?.join('、')}
+          </p>
+          <button
+            type="button"
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent('interaction:test', { detail: { nodeId, clipId: clip.id } }),
+              )
+            }
+          >
+            试玩此玩法
+          </button>
+        </>
+      )}
       <label>
         组件版本
         <select
-          value={a.digest}
+          value={plan && upgrade ? upgrade.entry.digest : a.digest}
           onChange={(e) => {
             const entry = items.find((x) => x.digest === e.target.value);
             if (entry) diff(entry).catch((e) => fail(e.message));
           }}
         >
           {items
-            .filter((x) => x.manifest.packageKey === m.packageKey)
+            .filter((x) => x.manifest.sdkMajor === 2 && x.manifest.packageKey === m.packageKey)
             .map((x) => (
               <option key={x.digest} value={x.digest}>
                 {x.manifest.packageVersion} · {x.digest.slice(0, 8)}
@@ -568,29 +838,27 @@ export function ComponentEditor({
             ))}
         </select>
       </label>
-      {upgrade && (
+      {upgrade && plan && (
         <details open>
           <summary>仅切换当前实例至 {upgrade.entry.manifest.packageVersion}</summary>
           <p>变化文件 {upgrade.files.join('、') || '无'}</p>
-          <pre className="max-h-48 overflow-auto">{JSON.stringify(upgrade.entry.manifest, null, 2)}</pre>
+          {plan?.changes.map((x) => (
+            <p key={x}>{x}</p>
+          ))}
+          {plan?.blocked.map((x) => (
+            <p key={x} role="alert">
+              {x}
+            </p>
+          ))}
           <button
+            type="button"
+            disabled={!!plan?.blocked.length}
             onClick={() => {
-              const { manifest, digest } = upgrade.entry;
-              const initial = componentInstance(manifest, digest, a.record);
-              patch({
-                manifest,
-                digest,
-                params: Object.fromEntries(
-                  Object.entries(initial.params).map(([k, v]) => [k, a.params[k] ?? v]),
-                ),
-                resources: Object.fromEntries(
-                  Object.entries(a.resources).filter(([k]) => manifest.resources[k]),
-                ),
-              });
+              if (!plan || plan.blocked.length || !patch(plan.fields)) return;
               compare(undefined);
             }}
           >
-            应用版本
+            {plan?.changes.length ? '确认以上变化并应用' : '应用版本'}
           </button>
           <button onClick={() => compare(undefined)}>取消</button>
         </details>
@@ -621,7 +889,7 @@ export function ComponentEditor({
           ))}
         </select>
       </label>
-      <h3>实例参数</h3>
+      {params.length > 0 && <h3>实例参数</h3>}
       {params}
       {Object.entries(m.resources).map(([k, r]) => (
         <label key={k}>
@@ -654,6 +922,12 @@ export function ComponentEditor({
             value={JSON.stringify([a.inputs[k]?.record, a.inputs[k]?.field])}
             onChange={(e) => {
               const [record, field] = JSON.parse(e.target.value);
+              if (!record) {
+                const inputs = { ...a.inputs };
+                delete inputs[k];
+                patch({ inputs });
+                return;
+              }
               patch({
                 inputs: {
                   ...a.inputs,
@@ -666,21 +940,44 @@ export function ComponentEditor({
                         ? false
                         : m.inputs![k].type === 'number'
                           ? (m.inputs![k] as { min: number }).min
-                          : (m.inputs![k] as { values: string[] }).values[0]),
+                          : m.inputs![k].type === 'text'
+                            ? ''
+                            : (m.inputs![k] as { values: string[] }).values[0]),
                   },
                 },
               });
             }}
           >
-            <option disabled value="[null,null]">
-              未绑定
-            </option>
+            <option value="[null,null]">未绑定</option>
+            {nodes.flatMap(
+              (n) =>
+                n.data.timeline?.tracks.flatMap((t) =>
+                  t.clips.flatMap((c) =>
+                    c.type === 'button' && c.activity?.version === 1
+                      ? c.activity.targets
+                          .filter(
+                            (target) => !target.disabled && matchesInput(m.inputs![k], nativeOutput(target)),
+                          )
+                          .map((target) => (
+                            <option
+                              key={c.id + target.id}
+                              value={JSON.stringify([c.activity!.record, target.id])}
+                            >
+                              {n.data.title} · {target.name}
+                            </option>
+                          ))
+                      : [],
+                  ),
+                ) ?? [],
+            )}
             {records.flatMap((r) =>
-              Object.keys(r.a.manifest.outputs).map((f) => (
-                <option key={r.a.record + f} value={JSON.stringify([r.a.record, f])}>
-                  {r.label} · {f}
-                </option>
-              )),
+              Object.keys(r.a.manifest.outputs)
+                .filter((f) => matchesInput(m.inputs![k], r.a.manifest.outputs[f]))
+                .map((f) => (
+                  <option key={r.a.record + f} value={JSON.stringify([r.a.record, f])}>
+                    {r.label} · {f}
+                  </option>
+                )),
             )}
           </select>
         </label>
@@ -692,7 +989,13 @@ export function ComponentEditor({
         return (
           <label key={k}>
             {k} · 暂无记录时
-            {spec.type === 'number' ? (
+            {spec.type === 'text' ? (
+              <input
+                defaultValue={String(b.empty)}
+                maxLength={spec.maxLength}
+                onBlur={(e) => update(e.target.value)}
+              />
+            ) : spec.type === 'number' ? (
               <input
                 type="number"
                 step="any"
@@ -714,6 +1017,47 @@ export function ComponentEditor({
           </label>
         );
       })}
+      {m.sdkMajor === 2 && m.presentation !== 'fullscreen' && (
+        <details>
+          <summary>精确位置 · 画面百分比</summary>
+          {(
+            [
+              ['x', '左侧'],
+              ['y', '顶部'],
+              ['width', '宽度'],
+              ['height', '高度'],
+            ] as const
+          ).map(([key, name]) => {
+            const r = clip.rect;
+            const min = key === 'x' || key === 'y' ? 0 : 1;
+            const other = { x: r.width, y: r.height, width: r.x, height: r.y }[key];
+            const max = Number(((1 - other) * 100).toFixed(5));
+            const value = Number((r[key] * 100).toFixed(5));
+            return (
+              <label key={key}>
+                {name}
+                <input
+                  type="number"
+                  step="any"
+                  min={min}
+                  max={max}
+                  key={value}
+                  defaultValue={value}
+                  onBlur={(e) => {
+                    const next = e.currentTarget.valueAsNumber;
+                    if (!Number.isFinite(next) || next < min || next > max) {
+                      e.currentTarget.value = String(value);
+                      return;
+                    }
+                    if (next !== value)
+                      onChange({ ...clip, rect: { ...r, [key]: Math.min(1 - other, next / 100) } });
+                  }}
+                />
+              </label>
+            );
+          })}
+        </details>
+      )}
       <label>
         关联底片
         <select

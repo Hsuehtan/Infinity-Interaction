@@ -1,4 +1,5 @@
 'use client';
+import { WebStage } from './WebStage';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { componentView, type Heading } from '../../../shared/component-source';
 import {
@@ -17,7 +18,9 @@ export type ComponentStageProps = Initial & {
   paused?: boolean;
   mediaTime?: number;
   onDraft?: (delta: Record<string, unknown>) => void;
-  onSubmit: (outputs: Record<string, unknown>, review?: unknown) => void | string;
+  onSubmit: (outputs: Record<string, unknown>, review?: unknown, exit?: string) => void | string;
+  startTime?: number; duration?: number; sourceTime?: number; rate?: number; mediaPaused?:boolean; fit?:string;
+  onMedia?: (action:'pause'|'resume'|'seek',time?:number)=>Promise<number>;
   onExit: () => void;
   onCancel: () => void;
   onRetry?: () => void;
@@ -26,8 +29,9 @@ export type ComponentStageProps = Initial & {
 };
 export function ComponentStage(props: ComponentStageProps) {
   const [attempt, retry] = useState(0);
+  const Stage = props.pkg.manifest.sdkMajor===2 ? WebStage : Instance;
   return (
-    <Instance
+    <Stage
       key={props.channel + ':' + attempt}
       {...props}
       onRetry={() => {

@@ -15,7 +15,7 @@ async function main() {
     actor = await provisionUser('ap06-' + randomUUID().slice(0, 10), password);
   const project = await commitProjectImport(
     actor,
-    readFileSync(dir + 'project.zip'),
+    readFileSync(dir + 'project.backup.zip'),
     'timed.zip',
     randomUUID(),
   );

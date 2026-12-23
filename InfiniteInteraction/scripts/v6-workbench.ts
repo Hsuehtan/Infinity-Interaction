@@ -1,4 +1,5 @@
 // IC49–53. Isolated local fixture only. The sole post-import fixture command supplies the score HUD.
+import { projectArchiveFormat, projectArchiveManifest, projectArchiveVersion } from '../shared/project-archive';
 import { defaultActivity } from '../shared/activity';
 import { dashboardPreset } from '../app/infinite/achievements/presets';
 import { executeCommand } from '../server/projects';
@@ -62,9 +63,10 @@ async function main() {
   };
   const bytes = zipSync({
     [path]: readFileSync('../tasks/requirements/REQ-027-interactive-clips/evidence/v2/source/archive.png'),
-    'project.openfmv.json': strToU8(
+    [projectArchiveManifest]: strToU8(
       JSON.stringify({
-        schemaVersion: 1,
+        format: projectArchiveFormat,
+        schemaVersion: projectArchiveVersion,
         title,
         assets: [
           {

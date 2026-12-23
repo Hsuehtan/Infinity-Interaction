@@ -197,7 +197,7 @@ export default function ProjectSettings({project,saving,hasPendingSave=false,onR
     </Card>
     <Card as="section" className="project-export">
       <Archive size={22} aria-hidden="true"/>
-      <div><h2>项目备份</h2><p>包含已保存的项目、设定、关联与媒体。</p></div>
+      <div><h2>项目备份</h2><p>包含已保存的项目内容、设定、组件和媒体，可在项目列表恢复。</p></div>
       <Button asChild><a href={'/api/projects/'+encodeURIComponent(project.id)+'/export'} download><Download size={16}/>导出项目备份</a></Button>
     </Card>
     <Card as="section" className="project-checkpoints">

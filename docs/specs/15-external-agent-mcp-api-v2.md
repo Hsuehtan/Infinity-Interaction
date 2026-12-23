@@ -74,7 +74,7 @@ R=只读；P=准备记录、不调用生成模型；W=有副作用、按各工�
 | 30 | `mcp_list_versions` | R | 继承 V1 §10 |
 | 31 | `mcp_get_version` | R | 继承 V1 §10，补充 §11 的交付状态 |
 | 32 | `mcp_create_publication_proposal` | P | 继承 V1 §10，独立提案执行 unlisted 发布 |
-| 33 | `mcp_export_project` | W | 继承 V1 §10，私有 OpenFMV 包 |
+| 33 | `mcp_export_project` | W | 继承 V1 §10，私有 Infinite Interaction 工程备份 |
 | 34 | `mcp_get_workshop` | R | 新增，§4.2 |
 | 35 | `mcp_get_generation_model` | R | 新增，§5.2 |
 | 36 | `mcp_revise_generation` | P | 新增，第 7.3 节 |

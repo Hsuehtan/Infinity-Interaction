@@ -1,3 +1,5 @@
+import {upgradePackages} from './compile-gameplay';
+import { assertGameplay } from './gameplay';
 import {normalizeDocument} from '../shared/normalize-interactions';
 import {packageClosure} from './interaction-packages';
 import {activityAssets} from '../shared/activity';
@@ -12,12 +14,16 @@ import { applyOperations } from './project-commands';
 import { blankDocument, envelopeSchema, type ProjectDocument, type CloudProject } from '../app/infinite/model';
 import {generatedInsertOperation,generatedReplaceOperation} from './generation/adopt';
 import {isCompleteReference} from '../shared/references';
+import {projectArchiveFormat} from '../shared/project-archive';
 
+function documentView({title,graph,settings,references,achievements,checkpoints}:ProjectDocument):ProjectDocument {
+  return {title,graph,settings,references,achievements,checkpoints};
+}
 function serialize(row: Record<string, any>, assets: any[] = []): CloudProject {
-  return { ...row.document, id: row.id, revision: row.revision, createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(), assets, canUndo: row.undo_stack.length > 0, canRedo: row.redo_stack.length > 0, ...(row.import_source_name ? { importSourceName: row.import_source_name } : {}) };
+  return { ...documentView(row.document),id: row.id, revision: row.revision, createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(), assets, canUndo: row.undo_stack.length > 0, canRedo: row.redo_stack.length > 0, ...(row.has_import_backup ? { hasImportBackup: true } : {}) };
 }
 export async function listProjects(actor: Actor) {
-  return (await database().query('SELECT p.*,(SELECT source_name FROM project_imports i WHERE i.project_id=p.id) import_source_name FROM projects p WHERE owner_id=$1 ORDER BY updated_at DESC', [actor.id])).rows.map(row => serialize(row));
+  return (await database().query("SELECT p.*,EXISTS(SELECT 1 FROM project_imports i WHERE i.project_id=p.id AND i.owner_id=p.owner_id AND i.report->>'archiveFormat'=$2) has_import_backup FROM projects p WHERE owner_id=$1 ORDER BY updated_at DESC", [actor.id,projectArchiveFormat])).rows.map(row => serialize(row));
 }
 export async function createProject(actor: Actor, title: unknown) {
   requireCondition(typeof title === 'string' && title.trim().length > 0 && title.trim().length <= 120, 400, 'INVALID_TITLE', '项目名需为 1–120 个字符。');
@@ -26,7 +32,7 @@ export async function createProject(actor: Actor, title: unknown) {
   return serialize(row);
 }
 export async function getProject(actor: Actor, projectId: string) {
-  const { rows: [row] } = await database().query('SELECT p.*,(SELECT source_name FROM project_imports i WHERE i.project_id=p.id) import_source_name FROM projects p WHERE id=$1 AND owner_id=$2', [projectId, actor.id]);
+  const { rows: [row] } = await database().query("SELECT p.*,EXISTS(SELECT 1 FROM project_imports i WHERE i.project_id=p.id AND i.owner_id=p.owner_id AND i.report->>'archiveFormat'=$3) has_import_backup FROM projects p WHERE id=$1 AND owner_id=$2", [projectId,actor.id,projectArchiveFormat]);
   requireCondition(row, 404, 'PROJECT_NOT_FOUND', '项目不存在或没有访问权限。');
   const { rows: assets } = await database().query("SELECT * FROM assets WHERE project_id=$1 AND status='ready' AND archived_at IS NULL ORDER BY created_at", [projectId]);
   return serialize(row, assets.map(asset=>assetView(asset)));
@@ -84,12 +90,16 @@ export async function executeCommand(actor: Actor, projectId: string, input: unk
   requireCondition(command.action === 'edit' ? command.operations.length > 0 : command.operations.length === 0, 400, 'INVALID_COMMAND', '操作内容不正确。');
   const hash = createHash('sha256').update(JSON.stringify(command)).digest('hex');
   return transaction(async client => {
-    const { rows: [project] } = await client.query('SELECT * FROM projects WHERE id=$1 AND owner_id=$2 FOR UPDATE', [projectId, actor.id]);
+    const { rows: [project] } = await client.query("SELECT p.*,EXISTS(SELECT 1 FROM project_imports i WHERE i.project_id=p.id AND i.owner_id=p.owner_id AND i.report->>'archiveFormat'=$3) has_import_backup FROM projects p WHERE id=$1 AND owner_id=$2 FOR UPDATE OF p", [projectId,actor.id,projectArchiveFormat]);
     requireCondition(project, 404, 'PROJECT_NOT_FOUND', '项目不存在或没有访问权限。');
     const { rows: [existing] } = await client.query('SELECT * FROM commands WHERE project_id=$1 AND command_id=$2', [projectId, command.commandId]);
     if (existing) {
       requireCondition(existing.request_hash === hash, 409, 'IDEMPOTENCY_CONFLICT', '相同操作标识不能提交不同内容。');
-      return normalizeDocument(existing.response as CloudProject);
+      const result=normalizeDocument(existing.response as CloudProject);
+      assertGameplay(result.graph.nodes);
+      await upgradePackages(client,projectId,result.graph.nodes);
+      const {id,revision,createdAt,updatedAt,assets,canUndo,canRedo}=result;
+      return {...documentView(result),id,revision,createdAt,updatedAt,assets,canUndo,canRedo,...(project.has_import_backup?{hasImportBackup:true}:{})};
     }
     requireCondition(project.revision === command.baseRevision, 409, 'REVISION_CONFLICT', '项目已在另一页面更新。请保留本地修改，刷新后重新应用。');
     let doc: ProjectDocument;
@@ -117,9 +127,11 @@ export async function executeCommand(actor: Actor, projectId: string, input: unk
       doc = normalizeDocument(command.action === 'undo' ? target.before_document : target.after_document);
       (command.action === 'undo' ? redo : undo).push(targetId);
     }
+    assertGameplay(doc.graph.nodes);
+    if(command.action!=='edit')await upgradePackages(client,projectId,doc.graph.nodes);
     await validateReferences(client, projectId, doc);
     const { rows: [next] } = await client.query('UPDATE projects SET title=$2,document=$3,revision=revision+1,undo_stack=$4,redo_stack=$5,updated_at=now() WHERE id=$1 RETURNING *', [projectId, doc.title, doc, JSON.stringify(undo), JSON.stringify(redo)]);
-    const response = serialize(next);
+    const response = serialize({...next,has_import_backup:project.has_import_backup});
     await client.query('INSERT INTO commands(project_id,command_id,actor_id,request_hash,base_revision,result_revision,kind,before_document,after_document,response) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)', [projectId, command.commandId, actor.id, hash, command.baseRevision, next.revision, command.action, project.document, doc, response]);
     return response;
   });

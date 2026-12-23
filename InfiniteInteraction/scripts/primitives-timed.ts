@@ -1,4 +1,5 @@
 // A separate private temporal fixture. No publication, billing or existing project edits.
+import { projectArchiveFormat, projectArchiveManifest, projectArchiveVersion } from '../shared/project-archive';
 import { createHash, randomUUID } from 'node:crypto';
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
@@ -147,10 +148,11 @@ async function main() {
       },
     };
   });
-  files['project.openfmv.json'] = strToU8(
+  files[projectArchiveManifest] = strToU8(
     JSON.stringify({
       title: '灯塔通讯',
-      schemaVersion: 1,
+      format: projectArchiveFormat,
+      schemaVersion: projectArchiveVersion,
       assets,
       graphData: { nodes, edges: [] },
       metadata: { ratio: '16:9', language: 'zh-CN' },
@@ -260,7 +262,7 @@ async function main() {
     for (const name of ['player.js', 'player.css'])
       writeFileSync(dir + name, await playerBytes(snapshot.playerFiles[name]));
     const zip = await exportProjectArchive(actor, projectId);
-    writeFileSync(root + 'project.zip', zip);
+    writeFileSync(root + 'project.backup.zip', zip);
     const copy = await commitProjectImport(actor, zip, 'timed.zip', randomUUID());
     assert.deepEqual(
       (

@@ -18,7 +18,7 @@ async function main() {
       const raw = JSON.parse(readFileSync(folder + 'package.json', 'utf8'));
       const project = await commitProjectImport(
         actor,
-        readFileSync(folder + 'base.zip'),
+        readFileSync(folder + 'base.backup.zip'),
         key + '.zip',
         randomUUID(),
       );
@@ -172,7 +172,7 @@ async function main() {
         assert.equal((await current()).revision, final.revision);
         const copy = await commitProjectImport(
           actor,
-          readFileSync(folder + 'project.zip'),
+          readFileSync(folder + 'project.backup.zip'),
           key + '-import.zip',
           randomUUID(),
         );

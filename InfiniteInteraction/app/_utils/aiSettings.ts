@@ -126,7 +126,7 @@ export const sendOpenFMVChatMessage = async (request: OpenFMVChatRequest): Promi
     content: '',
     agentId: config.selectedCliAgentId,
     model,
-    error: '当前环境无法调用本地 AI CLI，请在 OpenFMV 桌面端使用聊天。',
+    error: '当前环境无法调用本地 AI CLI。',
   };
 };
 

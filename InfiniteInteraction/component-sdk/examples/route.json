@@ -1,0 +1,58 @@
+{
+  "manifest": {
+    "packageKey": "web-route",
+    "packageVersion": "1.0.0",
+    "sdkMajor": 2,
+    "entry": "index.html",
+    "presentation": "overlay",
+    "capabilities": [
+      "layout",
+      "media.time"
+    ],
+    "modes": [
+      "paused",
+      "playing"
+    ],
+    "input": [
+      "pointer",
+      "keyboard",
+      "step"
+    ],
+    "params": {
+      "viaY": {
+        "type": "number",
+        "min": 50,
+        "max": 350,
+        "default": 80
+      }
+    },
+    "resources": {
+      "map": {
+        "type": "image",
+        "required": false
+      }
+    },
+    "outputs": {
+      "checked": {
+        "type": "boolean"
+      }
+    },
+    "exits": [
+      "arrived"
+    ]
+  },
+  "files": [
+    {
+      "path": "index.html",
+      "content": "<!doctype html><html lang=\"zh-CN\"><meta charset=utf-8><link rel=\"stylesheet\" href=\"style.css\"><canvas width=\"800\" height=\"400\" aria-label=\"从左到右经圆环画线\"></canvas><footer><span role=\"status\">从左至右，经过中间圆环</span><button>从上方走</button><button>从下方走</button></footer><script src=\"main.js\"></script></html>"
+    },
+    {
+      "path": "style.css",
+      "content": "*{box-sizing:border-box}body{margin:0;font:16px system-ui;color:#f9f2dc}button,input{font:inherit;padding:.5em}button:focus-visible,input:focus-visible{outline:3px solid #ffab54}canvas{width:100%;height:80vh;touch-action:none;background:#122736a8;display:block}footer{display:flex;align-items:center;gap:.5em;background:#102634;justify-content:center}"
+    },
+    {
+      "path": "main.js",
+      "content": "\nii.ready.then(({params,resources})=>{\n const c=document.querySelector(\"canvas\"),g=c.getContext(\"2d\"),hint=document.querySelector(\"span\");\n if(resources.map)c.style.backgroundImage=\"url(\"+resources.map+\")\";\n const y=params.viaY;\n let active=false,via=false;\n function reset(){\n  g.clearRect(0,0,800,400);g.lineWidth=8;g.strokeStyle=\"#ffc97b\";\n  for(const [x,v] of [[70,200],[400,y],[730,200]]){g.beginPath();g.arc(x,v,45,0,7);g.stroke()}\n }\n function point(e){return [800*e.offsetX/c.clientWidth,400*e.offsetY/c.clientHeight]}\n function finish(ok){active=false;if(ok)ii.submit({exit:\"arrived\",outputs:{checked:true}});else{hint.textContent=\"路线未通过圆环，请重画\";reset()}}\n c.addEventListener(\"pointerdown\",e=>{\n  const [x,v]=point(e);if(Math.hypot(x-70,v-200)>45)return;\n  reset();c.setPointerCapture(e.pointerId);active=true;via=false;g.beginPath();g.moveTo(x,v);\n });\n c.addEventListener(\"pointermove\",e=>{if(!active)return;const [x,v]=point(e);via=via||Math.hypot(x-400,v-y)<45;g.lineTo(x,v);g.stroke()});\n c.addEventListener(\"pointerup\",e=>{if(!active)return;const [x,v]=point(e);finish(via&&Math.hypot(x-730,v-200)<45)});\n c.addEventListener(\"pointercancel\",()=>{active=false;reset()});\n document.querySelectorAll(\"button\").forEach((b,i)=>b.onclick=()=>finish((y<200)===(i===0)));\n reset();\n});\n"
+    }
+  ]
+}
