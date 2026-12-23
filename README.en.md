@@ -1,74 +1,74 @@
-<h1 align="center"><img src="docs/showcase/banner.png" alt="Infinite Interaction · Branching scenes on the story canvas" width="100%"></h1>
+<h1 align="center"><img src="docs/showcase/banner-en.png" alt="Infinite Interaction · Interactive video editor featuring Shunlu" width="100%"></h1>
 
-[简体中文](README.md) · **English**　｜　[Story canvas](#story-canvas) · [Scene editor](#scene-editor) · [Media library](#media-library) · [References](#references) · [Interactions](#interactions) · [AI agents](#create-with-ai-agents) · [Creator skills](#creator-skills)
+[简体中文](README.md) · **English**　｜　[Play Shunlu](#play-shunlu) · [Story canvas](#story-canvas) · [Scene editor](#scene-editor) · [Media library](#media-library) · [References](#references) · [Interactions](#interactions) · [AI agents](#create-with-ai-agents) · [Creator skills](#creator-skills)
 
-**Infinite Interaction** is a browser-based editor for interactive video. Connect scenes, then add choices, hotspots or timed challenges that let viewers decide what happens next.
+**Infinite Interaction** is a browser-based interactive video editor. Connect scenes and place interactions on the timeline so viewers can uncover the clues that lead to the next scene.
+
+**[Watch the 36-second product tour](docs/showcase/Infinite-Interaction-Shunlu.mp4)**　 ·　 [Run the editor locally](docs/guides/getting-started.en.md#run-locally)
+
+## Play Shunlu
+
+At 8:12 a.m., a pet feeder records a white cat. Expand the frame and someone else comes into view. A cropped chat screenshot holds the next clue. What was left out of the conversation?
+
+![Shunlu gameplay showing the feeder recording, chat search and side-by-side replays](docs/showcase/shunlu-scenes.jpg)
+
+**[Download Shunlu for offline play](docs/showcase/shunlu.zip)**　87 MiB · Simplified Chinese · No account required
+
+Extract the ZIP. In the folder containing `start.py`, run `python3 start.py` or `py -3 start.py` on Windows. You’ll need Python 3. We recommend desktop Chrome. Select **开始游戏** (Start), then choose **快速调查** (about 2 minutes) or **三集连看** (about 15 minutes). Both modes tell the same story. Timings exclude player input.
+
+> The download uses revision 7 of Shunlu. The scenes, routes and interactions were assembled through MCP. The standalone player adds the cover screen, Enter to search, mouse-wheel scrolling and search term recall.
 
 ## Story canvas
 
-Each card is a scene. Follow the lines to see where a choice leads. Here, a blue sky and an orange sunset lead to different storefronts. Both routes can bring the viewer back to the same window display. Switch to thumbnails to trace a route, then open a card to edit that scene.
+Shunlu connects 11 scenes with 12 links. Follow the quick investigation along the upper route. Mark the moment the person peeks into the hallway to see a brief replay. Mark the wave to go straight to the next scene. The lower route keeps all three episodes.
 
-![Seven scene cards show how two paths split and meet again at the shop window](docs/showcase/canvas.jpg)
+![Shunlu story canvas with a short investigation above and three episodes below](docs/showcase/canvas.jpg)
 
 ## Scene editor
 
-Arrange video, still images and audio on the timeline. Select a clip to adjust its start time, duration and position. Interactions have their own track. In this three-shot sequence, two choices appear just as the camera returns to the wide shot.
+In the second scene, the hallway replay cuts to a WeChat search field. Arrange video, images and audio, then scrub the timeline to see exactly when the input appears on the interaction track.
 
-![Scene editor with media, a preview, clip properties and separate media and interaction tracks](docs/showcase/editor.jpg)
+![The hallway recording above separate media and interaction tracks in the Shunlu editor](docs/showcase/editor.jpg)
 
 ## Media library
 
-Filter by media type or search by name. Shortlist the daylight and sunset versions of the shop, compare them, then choose the clip to replace. You can also trace an asset back to the scenes or references that use it.
+Filter by type or search by name. Compare the morning and winter evening frames to decide which gestures to show side by side. Trace any asset back to the scenes and references that use it.
 
-![Two versions of the storefront selected for comparison in the media library](docs/showcase/assets.jpg)
+![Morning and evening frames selected together in the Shunlu media library](docs/showcase/assets.jpg)
 
 ## References
 
-Keep characters, locations, voices and props consistent across scenes. Give each reference a description and attach images or audio. Here, separate cards for the same street capture the daytime palette and the glow of the windows at dusk.
+Keep character, location, voice and prop details alongside the relevant media. These four example cards use Shunlu footage to track timestamps and positions across scenes. They were created for this illustration and are not saved in the playable project.
 
-![Scene reference cards with descriptions, file counts and images of the street](docs/showcase/references.jpg)
+![Example cards for the morning recording, hallway, chat history and winter evening](docs/showcase/references.jpg)
 
 ## Interactions
 
 ### Built-in tools
 
-Open 交互 (Interactions) in the scene editor. Place an interaction on the timeline, set its active area and completion rules, and choose what happens next. In this scene, each of the two buttons leads to a different destination in the inspector.
+In the scene editor, open **交互** (Interactions), place a tool on the timeline and set its target, completion rules and destinations. In Shunlu, playback pauses when the chat search field appears.
 
-![The interaction palette, two on-screen choices and their destinations in the inspector](docs/showcase/interactions.jpg)
+![The search field and its input settings on the Shunlu timeline](docs/showcase/interactions.jpg)
 
-The screenshot above shows the editor. These **eight animated illustrations** show how each interaction works at a corner bakery. The pointer turns gold while pressed.
+These animations illustrate **eight built-in tools** using Shunlu footage. The timed photo and drag-to-compare exercises are design examples. The playable story uses custom components for the feeder and synchronized replays.
 
-#### Triggers and branches
-
-| Tap · Light the window | Choice · Day or night |
+| Click · Expand the frame | Choice · Pick a route |
 | :---: | :---: |
-| ![A tap on the pendant lamp lights the croissant on the counter](docs/showcase/native/tap.gif) | ![Choosing the moon switches the storefront from day to night](docs/showcase/native/choice.gif) |
-| Tap the lamp to light the window. Buttons and moving targets work too. | Choose the moon for night. Text or objects can lead to new scenes. |
-
-#### Timing and duration
-
-| Timed action · Ring the bell | Hold · Pour coffee |
-| :---: | :---: |
-| ![The bell rings three times before the timer runs out and a check mark appears](docs/showcase/native/timed.gif) | ![Holding the machine button fills a progress ring as coffee pours into the cup](docs/showcase/native/hold.gif) |
-| Ring three times before time runs out, or set a tap or keypress. | Hold until the ring fills, or set the action to trigger on release. |
-
-#### Position and movement
-
-| Mark · Find the bakery | Drag and drop · Pack a pastry |
-| :---: | :---: |
-| ![A pin lands on the spot the viewer selects on the neighborhood map](docs/showcase/native/mark.gif) | ![The viewer drags a croissant into the outlined bag opening and releases it](docs/showcase/native/drag.gif) |
-| Mark the bakery on the map to record its coordinates. | Drag the croissant into the outlined area and release it. |
-
-#### Input and recall
-
-| Input · Order number | Results · Pickup board |
-| :---: | :---: |
-| ![The viewer enters 2, 7 and 4, then confirms to print ticket 274](docs/showcase/native/input.gif) | ![The pickup board reads the earlier submission and displays 274 automatically](docs/showcase/native/result.gif) |
-| Enter **274** and confirm. Fields accept numbers or text. | The next scene displays **274** on the read-only pickup board. |
+| ![Click to expand the feeder recording](docs/showcase/native/tap.gif) | ![Select the quick investigation](docs/showcase/native/choice.gif) |
+| Reveal the room beyond the cropped image. | Send each option to a different route. |
+| **Timed action · Capture the wave** | **Hold · Zoom into the hallway** |
+| ![Catch the wave before the timer ends](docs/showcase/native/timed.gif) | ![Hold to magnify the figure in the hallway](docs/showcase/native/hold.gif) |
+| Take a photo before time runs out. Success and timeout can lead to different scenes. | Keep pressing until the ring fills to trigger a closer look. |
+| **Mark · Locate a figure** | **Drag and drop · Compare frames** |
+| ![Mark the figure by the doorway](docs/showcase/native/mark.gif) | ![Drag the morning frame next to the evening footage](docs/showcase/native/drag.gif) |
+| Record the selected coordinates and check the target area. | Drop the morning frame beside the evening footage. |
+| **Input · Search the chat** | **Result · Recall a clue** |
+| ![Type 晚上 to search the chat](docs/showcase/native/input.gif) | ![Display the matched line with the previous search term](docs/showcase/native/result.gif) |
+| Enter 晚上 (evening) and check it against the accepted keywords. | Show the previous entry without asking the viewer to type it again. |
 
 ### Custom interactions with AI and the SDK
 
-What if viewers could balance the display stand in the shop window? An AI assistant can write, check and package the interaction with the [component SDK](InfiniteInteraction/component-sdk/README.md). With component support enabled, an authorized assistant can use [MCP V2](skills/ii-mcp-ops/references/mcp-workflow.md) to import the package, place it on the timeline and route the result to a story branch.
+Shunlu lets viewers scrub two recordings independently and compare a gesture with the frame they marked earlier. Ask an AI agent to build, validate and package this type of interaction with the [component SDK](InfiniteInteraction/component-sdk/README.md). With component support enabled, an authorized agent can use [MCP V2](skills/ii-mcp-ops/references/mcp-workflow.md) to import the package, place it on the timeline and connect its output to a story branch.
 
 To do this by hand, open 交互 → 自定义组件 (Interactions → Custom components), import the SDK’s JSON package and choose 插入播放头 (Insert at playhead). Use the inspector to adjust the settings.
 
@@ -127,9 +127,9 @@ Load the skills separately using your client’s instructions. Keep the [`skills
 | VibeMotion animation | [Motion storyboards](skills/ii-vibemotion-storyboard/SKILL.md) · [Local rendering and audio sync](skills/ii-vibemotion-production/SKILL.md) |
 | Assembly and testing | [Timeline and interaction assembly](skills/ii-game-assembly/SKILL.md) · [MCP operations and branch simulation](skills/ii-mcp-ops/SKILL.md) |
 
-**Turn the bell animation above into a story branch**
+**Ask an agent to check both routes in Shunlu**
 
-> Check the assets in the project I specify. Use `ii-gameplay-design` to plan a bakery scene where ringing the bell three times in three seconds brings a clerk to the counter. On timeout, direct the viewer to self-service pickup. Show me both paths and any missing assets. Wait for my approval, then use `ii-game-assembly` to edit the timeline and simulate each outcome. Do not generate assets or publish the project.
+> In the Shunlu project I specify, use `ii-gameplay-design` to trace the feeder footage. Where does the story go when the player marks the peek or the wave? Check that both paths reach 等她下班. Show me the scenes and links first. After I confirm, use `ii-game-assembly` to adjust the interaction and simulate both paths. Do not generate media or publish the project.
 
 ---
 
