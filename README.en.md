@@ -4,17 +4,9 @@
 
 **Infinite Interaction** is a browser-based interactive video editor. Connect scenes and place interactions on the timeline so viewers can uncover the clues that lead to the next scene.
 
-<div style="display:grid;grid-template-columns:minmax(0,1fr)">
-  <a style="grid-area:1/1;line-height:0" href="docs/showcase/Infinite-Interaction-Shunlu.mp4">
-    <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="docs/showcase/product-tour.jpg">
-      <img src="docs/showcase/product-tour.webp" width="100%" alt="A 36-second tour of branching, scene editing and side-by-side replays in Shunlu">
-    </picture>
-  </a>
-  <video style="grid-area:1/1" src="docs/showcase/Infinite-Interaction-Shunlu.mp4" width="100%" autoplay muted loop playsinline controls aria-label="Infinite Interaction product tour"></video>
-</div>
+https://github.com/user-attachments/assets/9bed48c2-e0f1-4b91-b0a0-f5d903585e30
 
-36-second product tour · [MP4 with sound (1080p, 60 fps)](docs/showcase/Infinite-Interaction-Shunlu.mp4) · [Run the editor locally](docs/guides/getting-started.en.md#run-locally)
+**36-second product tour** · From story branches to side-by-side replays in Shunlu · [Original MP4 (1080p, 60 fps)](docs/showcase/Infinite-Interaction-Shunlu.mp4) · [Run the editor locally](docs/guides/getting-started.en.md#run-locally)
 
 ## Play Shunlu
 

@@ -4,17 +4,9 @@
 
 **Infinite Interaction** 是一款在浏览器里创作互动视频的编辑器。把镜头连成故事，在时间线上放入互动，让观众亲手找到下一幕的线索。
 
-<div style="display:grid;grid-template-columns:minmax(0,1fr)">
-  <a style="grid-area:1/1;line-height:0" href="docs/showcase/Infinite-Interaction-Shunlu.mp4">
-    <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="docs/showcase/product-tour.jpg">
-      <img src="docs/showcase/product-tour.webp" width="100%" alt="36 秒产品演示，从《顺路》的画布连线、场景剪辑到双屏比对">
-    </picture>
-  </a>
-  <video style="grid-area:1/1" src="docs/showcase/Infinite-Interaction-Shunlu.mp4" width="100%" autoplay muted loop playsinline controls aria-label="Infinite Interaction 产品演示"></video>
-</div>
+https://github.com/user-attachments/assets/9bed48c2-e0f1-4b91-b0a0-f5d903585e30
 
-36 秒产品演示 · [有声版 MP4（1080p，60 帧）](docs/showcase/Infinite-Interaction-Shunlu.mp4) · [本地启动编辑器](docs/guides/getting-started.md#本地启动)
+**36 秒产品演示** · 从《顺路》的故事分支到双屏比对 · [高清原片（1080p，60 帧）](docs/showcase/Infinite-Interaction-Shunlu.mp4) · [本地启动编辑器](docs/guides/getting-started.md#本地启动)
 
 ## 试玩作品
 
