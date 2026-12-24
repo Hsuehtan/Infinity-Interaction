@@ -1,0 +1,93 @@
+/* Editor chrome only. The preview frame, authored overlays and timeline geometry
+   deliberately remain outside .ii-ui; StoryCanvas does not use these classes. */
+.native-timeline { container:timeline-editor / inline-size; }
+.ii-editor { display:flex; flex-direction:column; height:100%; min-height:0; gap:12px; padding-top:12px; color:#f1f2f5; }
+.ii-editor-grid { display:grid; flex:1; min-height:0; grid-template-columns:minmax(240px,280px) minmax(0,1fr) minmax(240px,288px); gap:12px; padding:0 12px; }
+.ii-editor-panel { border:1px solid var(--ui-line); border-radius:12px; background:var(--ui-panel); }
+.ii-editor-preview { border-radius:12px; }
+.ii-editor-playbar { min-height:44px; background:var(--ui-panel); }
+.ii-editor-header { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:8px 16px; }
+.ii-editor-header .ii-button.back-link,.ii-editor-header .ii-button.scene-preview { position:static; font-size:14px !important; padding:4px 12px !important; }
+.ii-editor-toolbar { height:48px; gap:16px; overflow-x:auto; overscroll-behavior-x:contain; background:var(--ui-panel); }
+.ii-editor-toolbar > div { flex-shrink:0; }
+.ii-editor-toolbar .ii-input[type=range] { margin:0; padding:0; background:transparent; border:0; }
+.ii-editor-toolbar .bg-sky-400 { background:var(--ui-accent); }
+.ii-editor-toolbar input[type=range]::-webkit-slider-thumb { background:var(--ui-accent); }
+.ii-editor-inspector { scrollbar-gutter:stable; }
+.ii-editor-inspector > div:first-child { position:sticky; top:0; z-index:2; background:var(--ui-panel); }
+.ii-editor-panel :is(.text-openfmv-muted,.text-openfmv-sub) { color:var(--ui-muted); }
+.ii-editor-panel :is(.text-\[10px\],.text-\[9px\],.text-\[11px\]) { font-size:12px; letter-spacing:normal; }
+.ii-editor-panel .ii-button[data-ui].ii-button-surface { width:100%; white-space:normal; }
+.ii-editor-library .ii-button-surface[data-ui] { border-radius:8px; padding:8px; }
+.ii-editor-library .ii-button-surface strong { display:block; margin-top:4px; }
+.ii-editor-inspector :is(.ii-input,.ii-select)[data-ui] { min-height:32px; height:32px; margin:0; padding:4px 8px; }
+.ii-editor-inspector .ii-input[data-ui][type=checkbox] { min-height:16px; height:16px; padding:0; }
+.ii-editor-inspector .ii-field[data-ui] { margin:12px 0; }
+.ii-editor-field { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:8px 0; }
+.ii-editor-field-label { display:flex; align-items:center; gap:8px; color:var(--ui-muted); font-size:12px; }
+.ii-editor-field-label > svg { width:16px; height:16px; }
+.ii-editor-segmented { display:grid; gap:4px; padding:4px; border:1px solid var(--ui-line); border-radius:8px; background:var(--ui-bg); }
+.ii-editor-segmented .ii-button[data-ui] { min-width:0; padding:4px 8px; }
+.ii-editor-menu .ii-button[data-ui] { justify-content:flex-start; width:100%; }
+.ii-editor-floating { color:var(--ui-text); }
+.ii-editor-floating-bar { display:flex; align-items:center; gap:4px; padding:4px; border:1px solid var(--ui-line); border-radius:8px; background:var(--ui-panel); box-shadow:0 8px 24px #0006; }
+.ii-editor-floating-panel { border:1px solid var(--ui-line); border-radius:12px; background:var(--ui-panel); color:var(--ui-text); box-shadow:0 12px 32px #0008; max-height:50dvh; overflow:auto; }
+.ii-editor-floating-panel :is(.text-slate-500,.text-slate-400,.text-slate-600,.text-slate-700,.text-slate-900) { color:var(--ui-muted); }
+.ii-editor-floating-panel .ii-button[data-ui] { white-space:normal; }
+.ii-editor-floating-panel :is(.ii-input,.ii-select)[data-ui] { margin:0; min-height:32px; height:32px; padding:4px 8px; }
+.ii-editor-floating-panel .ii-input[data-ui][type=file].hidden { display:none; }
+.ii-editor-floating-bar > div { background:var(--ui-line); }
+.ii-editor-floating-bar .ii-button[aria-expanded=true] { color:#ffb984; background:#38291f; }
+.ii-editor-inspector .achievement-number-grid { gap:12px; }
+.ii-editor-inspector .achievement-effect { padding:12px; border:1px solid var(--ui-line); border-radius:8px; }
+.ii-editor-inspector .achievement-formula-shortcuts { display:flex; flex-wrap:wrap; gap:4px; }
+.ii-editor-inspector .achievement-formula-shortcuts .ii-button { min-height:32px; padding:4px 8px; }
+.ii-editor-inspector .achievement-effects h3 { font-size:18px; padding-top:20px; margin:16px 0; border-top:1px solid var(--ui-line); }
+.ii-editor-inspector .achievement-effects h4 { font-size:14px; color:var(--ui-muted); }
+@container timeline-editor (max-width:900px) {
+ .ii-editor { height:auto; min-height:100%; }
+ .ii-editor-grid { flex:none; grid-template-columns:minmax(200px,1fr) minmax(240px,1fr); grid-template-rows:360px 400px; }
+ .ii-editor-preview { grid-column:1 / -1; grid-row:1; }
+ .ii-editor-library { grid-column:1; grid-row:2; }
+ .ii-editor-inspector { grid-column:2; grid-row:2; }
+ .ii-editor-timeline { height:320px; }
+}
+@container timeline-editor (max-width:540px) {
+ .ii-editor-grid { grid-template-columns:minmax(0,1fr); grid-template-rows:280px 260px 440px; padding:0 8px; gap:8px; }
+ .ii-editor-library { grid-column:1; grid-row:2; }
+ .ii-editor-inspector { grid-column:1; grid-row:3; }
+ .ii-editor-timeline { margin-inline:8px; }
+ .ii-editor-playbar { padding-inline:8px; font-size:12px; }
+ .ii-editor-playbar > div { font-size:10px; }
+}
+.ii-editor-header { position:absolute; inset:0 0 auto; height:48px; }
+.ii-editor-library .ii-button.ii-editor-asset-list { display:flex; }
+.ii-editor-library > div:last-child > div:first-child { flex-wrap:wrap; gap:8px; }
+.ii-editor-library .ii-button[data-ui] { flex-shrink:0; }
+.ii-editor-floating-bar .ii-button[data-ui] { padding:4px 8px; gap:4px; }
+.ii-editor-floating-bar .ii-button > span { flex-shrink:0; }
+
+/* Track rail hit areas retain the existing rail geometry. */
+.ii-editor-track-head .ii-button[data-ui] { width:24px; min-height:24px; height:24px; padding:4px; }
+.ii-editor-library-content > div:first-child { padding-block:8px; }
+.ii-editor-floating { --toolbar-half:142px; }
+.ii-ui.ii-editor-floating-panel { max-height:min(50dvh,var(--radix-popover-content-available-height)); }
+.ii-editor-floating-panel :is(.bg-slate-50,.bg-slate-100) { background:var(--ui-raised); }
+@container timeline-editor (max-width:540px) {
+ .ii-editor-floating { --toolbar-half:100px; }
+ .ii-editor-floating-bar { gap:0; padding:2px; }
+ .ii-editor-floating-bar .ii-button[data-ui] { padding:4px; gap:2px; }
+ .ii-editor-floating-bar .ii-button > svg:last-child { width:12px; }
+}
+.ii-editor-track-head .ii-button[data-ui] { min-width:0; flex-shrink:1; }
+.ii-editor-track-head .ii-button[data-ui] > svg.lucide { width:14px; height:14px; }
+.ii-editor-floating-panel .ii-button[data-ui] { padding:4px 8px; font-size:12px; }
+@media(max-width:560px) {
+ .native-workspace > .ii-editor-header { top:0; padding:4px; gap:4px; flex-wrap:nowrap; }
+ .native-workspace > .native-timeline { top:48px; }
+ .ii-editor-header .ii-button.back-link,.ii-editor-header .ii-button.scene-preview { min-width:0; padding:4px 6px !important; gap:4px; }
+}
+@container timeline-editor (max-width:540px) {
+ .ii-editor-playbar { grid-template-columns:minmax(0,1fr) auto; padding-block:4px; }
+ .ii-editor-playbar > div:last-child { grid-column:1 / -1; justify-self:start; max-width:100%; }
+}

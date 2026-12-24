@@ -1,0 +1,194 @@
+.tp-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  pointer-events: none;
+}
+.tp-object,
+.tp-small {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  color: white;
+  font-size: clamp(12px, 1.18vw, 18px);
+  line-height: 1.2;
+  pointer-events: auto;
+}
+.tp-object {
+  display: grid;
+  position: absolute;
+  place-items: end center;
+  border: 2px dashed #e6f4ffb8;
+  border-radius: 0.6em;
+  background: #3b699420;
+  box-shadow: 0 0 0 1px #0a172299;
+}
+.tp-object:focus-visible,
+.tp-small:focus-visible {
+  outline: 3px solid #8ef3db;
+  outline-offset: 3px;
+}
+.tp-object[aria-pressed='true'],
+.tp-object[data-hit='true'] {
+  border: 2px solid #86f3db;
+  background: #2dbaa328;
+}
+.tp-object span,
+.tp-small span,
+.tp-notice {
+  display: grid;
+  gap: 3px;
+  place-items: center;
+  padding: 0.35em 0.55em;
+  border-radius: 0.45em;
+  background: #102232;
+  color: white;
+  overflow-wrap: anywhere;
+}
+.tp-object span {
+  pointer-events: none;
+  transform: translateY(50%);
+  min-width: min(6em, 100%);
+}
+.tp-object small,
+.tp-small small {
+  font-size: 0.85em;
+  color: #caf1fe;
+}
+.tp-object progress,
+.tp-small progress {
+  width: 100%;
+  height: 0.6em;
+  accent-color: #67ead4;
+}
+.tp-alt,
+.tp-notice {
+  position: fixed;
+  bottom: max(6px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  font-size: 13px;
+}
+.tp-alt {
+  display: flex;
+  max-width: 96vw;
+  gap: 6px;
+  overflow-x: auto;
+  background: #08121cdd;
+  border-radius: 12px;
+  padding: 3px;
+}
+.tp-small {
+  min-height: 44px;
+  min-width: 70px;
+  flex-shrink: 0;
+}
+.tp-notice {
+  bottom: auto;
+  top: 4rem;
+}
+.tp-controls {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.tp-controls button {
+  font-size: 13px;
+  border-radius: 18px;
+  background: #142536;
+  color: white;
+  padding: 5px 10px;
+  min-height: 40px;
+}
+.tp-controls [aria-pressed='true'] {
+  box-shadow: 0 0 0 2px #8ef3db inset;
+}
+@media (max-width: 700px) {
+  .tp-object span {
+    font-size: 11px;
+    padding: 3px;
+  }
+  .tp-object small {
+    font-size: 10px;
+  }
+  .tp-controls button {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+}
+@media (max-width: 485px) {
+  .native-player:has(.tp-controls) .tp-host {
+    top: 4px;
+    left: 4px;
+    gap: 3px;
+  }
+  .native-player:has(.tp-controls) .tp-host > button {
+    font-size: 0;
+    gap: 0;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .tp-controls {
+    right: 4px;
+    top: 4px;
+    gap: 3px;
+    max-width: 134px;
+  }
+  .tp-controls span {
+    font-size: 11px;
+  }
+}
+
+.tp-layer .tp-zone {
+  position: absolute;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+}
+.tp-layer .tp-zone:disabled {
+  pointer-events: none;
+  opacity: 1;
+}
+.tp-zone progress {
+  position: absolute;
+  left: 15%;
+  width: 70%;
+  bottom: 25%;
+  height: 6px;
+  pointer-events: none;
+}
+.tp-zone-message:not(:empty) {
+  position: absolute;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 86%;
+  padding: 0.3em 0.6em;
+  color: white;
+  background: #11161bcf;
+  border-radius: 0.5em;
+  pointer-events: none;
+}
+.tp-zone .tp-meter {
+ position:absolute;
+ top:50%;
+ left:50%;
+ transform:translate(-50%,-50%);
+ width:min(80%,44px);
+ height:min(80%,44px);
+ color:white;
+ pointer-events:none;
+}

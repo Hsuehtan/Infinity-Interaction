@@ -1,0 +1,557 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Infinite Interaction 本地工程 v1",
+  "description": "结构与类型参考，ID 唯一性、出口、引用、可达性和冲突由 project.mjs 检查。未知扩展字段随文件保留。",
+  "type": "object",
+  "required": [
+    "format",
+    "schemaVersion",
+    "id",
+    "title",
+    "settings",
+    "references",
+    "assets",
+    "graph"
+  ],
+  "properties": {
+    "format": {
+      "const": "ii-local"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/$defs/id"
+    },
+    "title": {
+      "$ref": "#/$defs/text"
+    },
+    "settings": {
+      "type": "object",
+      "required": [
+        "ratio",
+        "language"
+      ],
+      "properties": {
+        "ratio": {
+          "enum": [
+            "16:9",
+            "9:16",
+            "1:1"
+          ]
+        },
+        "language": {
+          "$ref": "#/$defs/text"
+        }
+      }
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "schemaVersion",
+          "name",
+          "category",
+          "description",
+          "details",
+          "assetIds"
+        ],
+        "properties": {
+          "schemaVersion": {
+            "const": 2
+          },
+          "category": {
+            "enum": [
+              "person",
+              "scene",
+              "prop",
+              "voice"
+            ]
+          },
+          "assetIds": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        }
+      }
+    },
+    "assets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/asset"
+      }
+    },
+    "graph": {
+      "type": "object",
+      "required": [
+        "nodes",
+        "edges"
+      ],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edge"
+          }
+        }
+      }
+    },
+    "achievements": {
+      "type": "object",
+      "required": [
+        "version",
+        "definitions",
+        "components"
+      ]
+    },
+    "checkpoints": {
+      "type": "object",
+      "required": [
+        "version",
+        "enabled",
+        "before",
+        "after",
+        "entry",
+        "completed"
+      ]
+    },
+    "packages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "digest",
+          "relativePath"
+        ],
+        "properties": {
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "relativePath": {
+            "type": "string",
+            "pattern": "^gameplay/[0-9a-f]{64}\\.json$"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "pattern": "^[^\\s:/\\\\?#%\\u0000-\\u001f]+$"
+    },
+    "time": {
+      "type": "number",
+      "minimum": 0
+    },
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "sceneType": {
+      "enum": [
+        "start",
+        "scene",
+        "end"
+      ]
+    },
+    "asset": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "relativePath"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "image",
+            "video",
+            "audio"
+          ]
+        },
+        "relativePath": {
+          "type": "string",
+          "pattern": "^assets/(?!.*(?:^|/)\\.{1,2}/)[^\\\\:%?#\\u0000-\\u001f]+$"
+        },
+        "duration": {
+          "$ref": "#/$defs/positive"
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "position",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "$ref": "#/$defs/sceneType"
+        },
+        "position": {
+          "type": "object",
+          "required": [
+            "x",
+            "y"
+          ],
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          }
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "type",
+            "title",
+            "gameplayMode"
+          ],
+          "properties": {
+            "title": {
+              "$ref": "#/$defs/text"
+            },
+            "bodyText": {
+              "type": "string"
+            },
+            "type": {
+              "$ref": "#/$defs/sceneType"
+            },
+            "gameplayMode": {
+              "enum": [
+                "native",
+                "external"
+              ]
+            },
+            "timeline": {
+              "type": "object",
+              "required": [
+                "version",
+                "duration",
+                "tracks"
+              ],
+              "properties": {
+                "version": {
+                  "const": 2
+                },
+                "duration": {
+                  "$ref": "#/$defs/time"
+                },
+                "tracks": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/track"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "track": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "clips"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "media",
+            "audio",
+            "overlay",
+            "interaction",
+            "achievement",
+            "subtitle"
+          ]
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "clips": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/clip"
+          }
+        }
+      }
+    },
+    "clip": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "startTime",
+        "duration"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "image",
+            "video",
+            "audio",
+            "button",
+            "achievement",
+            "subtitle"
+          ]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "startTime": {
+          "$ref": "#/$defs/time"
+        },
+        "duration": {
+          "$ref": "#/$defs/positive"
+        },
+        "sourceStart": {
+          "$ref": "#/$defs/time"
+        },
+        "sourceDuration": {
+          "$ref": "#/$defs/positive"
+        },
+        "sourceSpan": {
+          "$ref": "#/$defs/positive"
+        },
+        "playbackRate": {
+          "$ref": "#/$defs/positive"
+        },
+        "assetId": {
+          "$ref": "#/$defs/id"
+        },
+        "activity": {
+          "$ref": "#/$defs/activity"
+        },
+        "text": {
+          "$ref": "#/$defs/text"
+        },
+        "mediaClipId": {
+          "$ref": "#/$defs/id"
+        },
+        "componentId": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "button"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "activity"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "image",
+                  "audio",
+                  "video"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "assetId"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "subtitle"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "text"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "achievement"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "componentId"
+            ]
+          }
+        }
+      ]
+    },
+    "activity": {
+      "type": "object",
+      "required": [
+        "version",
+        "exits"
+      ],
+      "properties": {
+        "version": {
+          "enum": [
+            1,
+            2
+          ]
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "kind": {
+                "$ref": "#/$defs/text"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "label"
+                  ],
+                  "properties": {
+                    "id": {
+                      "$ref": "#/$defs/id"
+                    },
+                    "label": {
+                      "$ref": "#/$defs/text"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "exits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "name": {
+                "type": "string"
+              },
+              "resume": {
+                "type": "boolean"
+              },
+              "when": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "equals": {
+                    "type": [
+                      "boolean",
+                      "number",
+                      "string"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": [
+        "id",
+        "source",
+        "target",
+        "sourceHandle"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "source": {
+          "$ref": "#/$defs/id"
+        },
+        "target": {
+          "$ref": "#/$defs/id"
+        },
+        "sourceHandle": {
+          "type": "string",
+          "pattern": "^(node:default|activity:[^:]+:[^:]+)$"
+        }
+      }
+    }
+  }
+}
