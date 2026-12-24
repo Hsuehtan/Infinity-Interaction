@@ -1,6 +1,6 @@
 <h1 align="center"><img src="docs/showcase/banner.png" alt="Infinite Interaction · 让观众决定下一幕 · 《顺路》的故事画布与分支" width="100%"></h1>
 
-**简体中文** · [English](README.en.md)　｜　[试玩作品](#试玩作品) · [故事画布](#故事画布) · [场景剪辑](#场景剪辑) · [素材库](#素材库) · [设定](#设定) · [互动玩法](#互动玩法) · [AI Agent](#用-ai-agent-创作) · [创作 Skill](#创作-skill-套件)
+**简体中文** · [English](README.en.md)　｜　[试玩作品](#试玩作品) · [故事画布](#故事画布) · [场景剪辑](#场景剪辑) · [素材库](#素材库) · [设定](#设定) · [互动玩法](#互动玩法) · [AI Agent](#用-ai-agent-创作) · [创作 Skill](#创作-skill-套件) · [应用许可（MIT）](#开源协议)
 
 **Infinite Interaction** 是一款在浏览器里创作互动视频的编辑器。把镜头连成故事，在时间线上放入互动，让观众亲手找到下一幕的线索。
 
@@ -138,6 +138,8 @@ MCP 让 Agent 操作项目，[18 个创作 Skill](skills/README.md) 则提供从
 
 [本地启动](docs/guides/getting-started.md#本地启动) · [制作第一个作品](docs/guides/getting-started.md#制作第一个作品) · [接入 AI 助手](docs/guides/getting-started.md#扩展创作方式) · [开发指南](docs/guides/getting-started.md#开发指南)
 
-## 许可
+## 开源协议
 
-请参阅[应用许可证](InfiniteInteraction/LICENSE)及[代码、品牌和示例素材的许可说明](LICENSING.md)。
+Infinite Interaction 应用在 [package.json](InfiniteInteraction/package.json) 中声明采用 **MIT 许可证**。应用复用了 OpenFMV 的部分代码，[LICENSE](InfiniteInteraction/LICENSE) 保留了原作者的版权声明和 MIT 许可全文。分发 MIT 授权的软件副本或其实质性部分时，请保留版权声明和许可声明。
+
+仓库没有统一覆盖全部内容的许可证。复用创作 Skill、文档、品牌标识、《顺路》影音或第三方素材前，请分别确认授权范围。详见[许可与署名](LICENSING.md)。

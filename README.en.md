@@ -1,6 +1,6 @@
 <h1 align="center"><img src="docs/showcase/banner-en.png" alt="Infinite Interaction · Let viewers choose what happens next · Shunlu branches on the story canvas" width="100%"></h1>
 
-[简体中文](README.md) · **English**　｜　[Play Shunlu](#play-shunlu) · [Story canvas](#story-canvas) · [Scene editor](#scene-editor) · [Media library](#media-library) · [References](#references) · [Interactions](#interactions) · [AI agents](#create-with-ai-agents) · [Creator skills](#creator-skills)
+[简体中文](README.md) · **English**　｜　[Play Shunlu](#play-shunlu) · [Story canvas](#story-canvas) · [Scene editor](#scene-editor) · [Media library](#media-library) · [References](#references) · [Interactions](#interactions) · [AI agents](#create-with-ai-agents) · [Creator skills](#creator-skills) · [App license (MIT)](#licensing)
 
 **Infinite Interaction** is a browser-based interactive video editor. Connect scenes and place interactions on the timeline so viewers can uncover the clues that lead to the next scene.
 
@@ -139,4 +139,6 @@ Load the skills separately using your client’s instructions. Keep the [`skills
 
 ## Licensing
 
-See the [application license](InfiniteInteraction/LICENSE) and [licensing notes for code, branding and media](LICENSING.md).
+The Infinite Interaction application declares the **MIT License** in [package.json](InfiniteInteraction/package.json). It incorporates code from OpenFMV. The [LICENSE](InfiniteInteraction/LICENSE) file preserves the original OpenFMV copyright notice and the full MIT license text. Include the copyright and permission notices when distributing copies or substantial portions of MIT-licensed software.
+
+No single license covers the entire repository. Check the permissions for creator skills, documentation, branding, Shunlu media and third-party materials before reusing them. See [Licensing and credits](LICENSING.md).
