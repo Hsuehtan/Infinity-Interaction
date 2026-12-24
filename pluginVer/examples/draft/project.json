@@ -1,0 +1,52 @@
+{
+  "format": "ii-local",
+  "schemaVersion": 1,
+  "id": "projection",
+  "title": "夜班放映员",
+  "settings": {
+    "ratio": "16:9",
+    "language": "zh-CN"
+  },
+  "assets": [],
+  "references": [],
+  "graph": {
+    "nodes": [
+      {
+        "id": "A",
+        "type": "start",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "type": "start",
+          "title": "收到胶片",
+          "bodyText": "",
+          "gameplayMode": "native"
+        }
+      },
+      {
+        "id": "E",
+        "type": "end",
+        "position": {
+          "x": 360,
+          "y": 0
+        },
+        "data": {
+          "type": "end",
+          "title": "归档待查",
+          "bodyText": "",
+          "gameplayMode": "native"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "A-E",
+        "source": "A",
+        "sourceHandle": "node:default",
+        "target": "E"
+      }
+    ]
+  }
+}

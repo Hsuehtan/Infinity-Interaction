@@ -1,0 +1,28 @@
+.ii-dialog.reference-dialog[data-ui] { width:min(660px,calc(100vw - 28px)); }
+.ii-ui.reference-dialog > header { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+.ii-ui.reference-dialog > header h2 { margin:0; font-size:20px; }
+.ii-ui.reference-dialog form .reference-details { display:flex; flex-direction:column; gap:14px; margin-bottom:18px; }
+.ii-ui.reference-dialog .reference-details > .ii-field[data-ui],
+.ii-ui.reference-dialog .reference-category { display:grid; grid-template-columns:64px minmax(0,1fr); gap:12px; align-items:baseline; margin:0; }
+.ii-ui.reference-dialog .reference-details :is(input,textarea)[data-ui] { margin:0; }
+.ii-ui.reference-dialog .reference-category > div { display:flex; flex-wrap:wrap; gap:8px 28px; }
+.ii-ui.reference-dialog .reference-category label { display:inline-flex; position:relative; cursor:pointer; }
+.ii-ui.reference-dialog .reference-category label span { padding:6px 1px; border-bottom:2px solid transparent; }
+.ii-ui.reference-dialog .reference-category input[type=radio] {
+  position:absolute; width:1px; height:1px; min-height:1px; padding:0; opacity:0;
+}
+.ii-ui.reference-dialog .reference-category input:checked + span { color:var(--ui-accent); border-color:currentColor; }
+.ii-ui.reference-dialog .reference-category input:focus-visible + span { outline:2px solid var(--ui-accent); outline-offset:3px; }
+.ii-ui.reference-dialog .reference-category input:disabled + span { opacity:.6; cursor:default; }
+.ii-ui.reference-dialog .reference-files h3 { gap:8px; flex-wrap:wrap; font-size:16px; }
+.ii-ui.reference-dialog .reference-add { display:flex; justify-content:center; align-items:center; gap:16px; margin-top:12px; flex-wrap:wrap; }
+.ii-ui.reference-dialog .reference-add p { display:flex; align-items:center; gap:10px; font-size:14px; margin:0; }
+.ii-ui.reference-dialog .reference-add .ii-field { flex:1 1 220px; margin:0; }
+.ii-ui.reference-dialog .reference-add > .ii-button { border-color:#ad683f; background:transparent; }
+.ii-ui.reference-dialog .reference-add > .ii-button:hover { background:#38291f; }
+.ii-ui.reference-dialog .reference-add > .ii-button svg { color:var(--ui-accent); }
+@media(max-width:540px) {
+  .ii-ui.reference-dialog .reference-details > .ii-field[data-ui],
+  .ii-ui.reference-dialog .reference-category { grid-template-columns:1fr; gap:4px; }
+  .ii-ui.reference-dialog .reference-category > div { gap:6px 22px; }
+}

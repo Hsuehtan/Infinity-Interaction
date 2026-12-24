@@ -1,0 +1,30 @@
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+import {state,rootOf} from '../launcher/files.mjs';
+const out=process.env.OUT, json=p=>JSON.parse(fs.readFileSync(out+'/'+p));
+const a=json('handoff-before.json'),b=json('handoff-after.json'),c=json('handoff-agent.json');
+const route=p=>p.graph.edges.find(e=>e.sourceHandle==='activity:signal:wait').target;
+assert.equal(route(a),'E');assert.equal(route(b),'C');
+const clip=b.graph.nodes.find(n=>n.id==='C').data.timeline.tracks.flatMap(t=>t.clips).find(c=>c.id==='switch-hold');
+assert.equal(clip.activity.targets[0].holdSec,1);
+clip.activity.targets[0].holdSec=.6;
+assert.deepEqual(b,c);
+const master=state(rootOf('examples/night'));
+const link=state(rootOf('dist/夜班放映员'));
+const hand=state(rootOf('.local/p1/retake'));
+assert.deepEqual(hand.project,c);
+assert.deepEqual(master.media,hand.media);
+assert.equal(link.revision,master.revision);
+for(const channel of ['preview','offline']){
+ const x=json(channel+'/play.json');
+ assert.equal(x.revision,master.revision);
+ assert.deepEqual(x.routes.map(y=>y.score),[2,1,0,0,2]);
+ assert(x.changedPort&&x.progress.every(s=>s===200)&&!x.errors.length&&!x.external.length);
+}
+const records=master.project.assets.map(({id,name,metadata})=>({id,name,digest:master.media[id].digest,frame:metadata?.frameSource}));
+const checks=JSON.parse(fs.readFileSync('dist/夜班放映员-玩家/integrity.json'));
+for(const [path,digest] of Object.entries(checks))assert.equal(createHash('sha256').update(fs.readFileSync('dist/夜班放映员-玩家/'+path)).digest('hex'),digest);
+const summary={revision:master.revision,records,web:master.project.packages,retake:hand.revision,handEdit:'A.wait E → C',agentOnly:'C.switch-hold.holdSec 1 → 0.6',unchangedAssets:true,playerFiles:Object.keys(checks).length,modelCalls:0};
+fs.writeFileSync(out+'/freeze.json',JSON.stringify(summary,null,2)+'\n');
+console.log('Pass handoff + revisions + assets + player checksums');
