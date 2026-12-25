@@ -1,0 +1,93 @@
+/* The canvas rail is themed independently; scene cards retain their original scope. */
+.canvas-tool-rail { position:absolute; z-index:5; top:20px; left:16px; display:flex; flex-direction:column; gap:8px; padding:8px; border:1px solid #373b45; border-radius:12px; background:#191b20; box-shadow:0 8px 24px #0003; }
+.canvas-tool-rail [aria-pressed=true] { color:#ffb57b; background:#3d2c20; border-color:#a76536; }
+.sidebar-save { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:12px 4px; border-bottom:1px solid #373b45; margin-bottom:8px; font-size:12px; }
+.sidebar-save-label { display:flex; align-items:center; gap:6px; flex:1 1 100%; }
+.sidebar-save > span:nth-child(2) { margin-right:auto; color:#acb1bd; }
+.collapsed .sidebar-save { justify-content:center; }
+.collapsed .sidebar-save-label { justify-content:center; }
+.collapsed .sidebar-save-label > span,.collapsed .sidebar-save > span:nth-child(2) { display:none; }
+.ii-ui .workshop-wall-page.page-content { height:100%; min-height:0; padding:16px 24px; display:flex; overflow:hidden; }
+.ii-ui .workshop-wall-page > .conversation-panel { width:100%; max-width:none; margin:0; min-height:0; display:flex; flex-direction:column; gap:12px; }
+.workshop-wall-filters { display:flex; align-items:center; gap:8px; flex:none; }
+.ii-ui .workshop-wall-filters select { width:auto; min-width:112px; height:32px; min-height:32px; padding-block:4px; }
+.workshop-wall-filters > span { font-size:12px; color:#acb1bd; margin-left:auto; }
+.workshop-wall .conversation-content { display:block; flex:1; min-height:0; overflow:auto; padding:0 4px 12px 0; overflow-anchor:none; }
+.workshop-gallery { width:100%; }
+.workshop-gallery-row { display:flex; margin-bottom:12px; }
+.workbench .workshop-tile { padding:0; border:0; border-radius:8px; overflow:hidden; background:#191b20; position:relative; flex:none; color:#f1f2f5; cursor:pointer; }
+.workshop-tile:focus-visible { outline:2px solid #f78b47; outline-offset:2px; }
+.workshop-tile:hover { box-shadow:inset 0 0 0 2px #f78b47; }
+.workshop-tile > img,.workshop-tile > video { width:100%; height:100%; object-fit:contain; display:block; }
+.workshop-tile-placeholder { display:flex; height:100%; align-items:center; justify-content:center; flex-direction:column; gap:12px; font-size:12px; }
+.workshop-tile-caption { position:absolute; bottom:8px; left:8px; display:flex; gap:4px; align-items:center; font-size:12px; background:#101114e8; padding:4px 8px; border-radius:6px; }
+.workshop-wall-empty { text-align:center; padding:64px 16px; color:#acb1bd; }
+.workshop-wall-empty svg { margin:auto; color:#f78b47; }
+.workshop-wall .conversation-composer { flex:none; width:100%; max-width:1120px; margin:0 auto; padding:0; background:none; border:0; }
+.ii-ui .workshop-composer { padding:0; background:none; border:0; }
+.ii-ui .workshop-composer .video-composer-surface { padding:12px; border:1px solid #373b45; border-radius:12px; background:#191b20; box-shadow:none; }
+.ii-ui .workshop-composer .video-composer-writing { display:flex; flex-wrap:nowrap; gap:12px; min-height:68px; align-items:flex-start; }
+.workshop-reference-tools { width:100px; flex:none; display:flex; flex-direction:column; gap:4px; }
+.ii-ui .workshop-composer .video-composer-add { width:100%; }
+.ii-ui .workshop-composer .video-composer-add > button { width:100%; min-height:32px; height:32px; flex-direction:row; gap:4px; padding:4px; border-style:dashed; border-radius:8px; font-size:12px; }
+.ii-ui .workshop-composer .video-composer-add svg { width:16px; height:16px; }
+.ii-ui .workshop-composer .video-composer-kind { display:flex; gap:2px; margin:0; padding:0; }
+.ii-ui .workshop-composer .video-composer-kind button { flex:1; height:28px; min-height:28px; padding:2px 4px; gap:2px; font-size:12px; }
+.ii-ui .workshop-composer .video-composer-kind svg { width:12px; height:12px; }
+.ii-ui .workshop-composer .video-composer-writing textarea { flex:1; min-width:0; min-height:64px; height:64px; max-height:144px; padding:6px 0; border:0; background:transparent; resize:none; order:0; font-size:14px; box-shadow:none; }
+.ii-ui .workshop-composer .video-composer-toolbar { border:0; margin-top:8px; padding-top:0; gap:8px; flex-wrap:wrap; }
+.ii-ui .workshop-composer .video-composer-model { flex:0 1 290px; min-width:120px; max-width:100%; }
+.ii-ui .workshop-composer .video-composer-model select { text-overflow:ellipsis; }
+.ii-ui .workshop-composer .video-composer-select select,.ii-ui .workshop-composer .video-composer-parameter > button { height:32px; min-height:32px; padding-block:4px; font-size:12px; }
+.ii-ui .workshop-composer .video-composer-parameter { min-width:0; max-width:100%; }
+.ii-ui .workshop-composer .video-composer-parameter > button { max-width:100%; }
+.ii-ui .workshop-composer .video-composer-parameter > button span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.ii-ui .workshop-composer .video-composer-submit { margin-left:auto; }
+.ii-ui .workshop-composer .video-composer-send { min-height:36px; height:36px; padding:4px 16px; }
+.ii-ui .workshop-composer .video-composer-media { flex-wrap:nowrap; overflow-x:auto; margin-bottom:8px; }
+.ii-ui .workshop-composer .video-composer-chip { min-width:120px; height:40px; }
+.ii-ui .workshop-composer .video-composer-chip img { width:32px; height:32px; }
+.ii-ui.ii-dialog.workshop-detail { width:calc(100vw - 64px); max-width:1600px; height:calc(100dvh - 48px); max-height:none; padding:0; display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:0; overflow:hidden; background:#101114; }
+.workshop-detail-preview { min-width:0; min-height:0; display:flex; align-items:center; justify-content:center; padding:24px; }
+.workshop-detail-preview > img,.workshop-detail-preview > video { width:100%; height:100%; object-fit:contain; }
+.workshop-detail-sidebar { overflow:auto; padding:52px 24px 24px; border-left:1px solid #373b45; background:#191b20; }
+.workshop-detail-info { display:flex; flex-direction:column; gap:16px; overflow-wrap:anywhere; font-size:14px; }
+.workshop-full-prompt { white-space:pre-wrap; }
+.workshop-detail-info h3 { font-size:18px; }
+.ii-ui .workshop-detail-close { position:absolute; right:12px; top:12px; z-index:2; }
+.workshop-detail-sidebar .adoption-form { margin-top:24px; padding:12px 0; }
+@media(max-width:768px) {
+ .ii-ui .workshop-wall-page.page-content { padding:12px; }
+ .ii-ui.ii-dialog.workshop-detail { width:100vw; height:100dvh; border-radius:0; grid-template-columns:1fr; grid-template-rows:minmax(180px,40dvh) minmax(0,1fr); }
+ .workshop-detail-preview { padding:12px; }
+ .workshop-detail-sidebar { border-left:0; border-top:1px solid #373b45; padding:16px; }
+}
+@media(max-width:480px) {
+ .ii-ui .workshop-wall-page.page-content { padding:8px; }
+ .workshop-wall-filters { gap:4px; }
+ .ii-ui .workshop-wall-filters select { min-width:0; width:100px; }
+ .workshop-reference-tools { width:80px; }
+ .ii-ui .workshop-composer .video-composer-writing { gap:8px; }
+ .ii-ui .workshop-composer .video-composer-surface { padding:8px; }
+ .ii-ui .workshop-composer .video-composer-model { flex:1 1 100%; }
+ .ii-ui .workshop-composer .video-composer-submit { flex:1 0 100%; justify-content:flex-end; }
+ .workshop-gallery-row { margin-bottom:8px; }
+}
+.ii-ui .workshop-wall-filters .ii-select[data-ui] { width:128px; flex:none; min-height:32px; height:32px; }
+.ii-ui .workshop-composer .video-composer-kind .ii-button[data-ui] { padding:2px 4px; gap:2px; flex-direction:row; white-space:nowrap; min-width:0; }
+.workshop-detail-references { display:flex; gap:8px; overflow-x:auto; }
+.workshop-detail-references figure { flex:0 0 80px; margin:0; font-size:12px; }
+.workshop-detail-references img { width:80px; height:64px; object-fit:contain; }
+@media(max-width:480px) { .ii-ui .workshop-wall-filters .ii-select[data-ui] { width:96px; } }
+@media(max-width:900px) {
+ .sidebar-save { justify-content:center; }
+ .sidebar-save-label { justify-content:center; }
+ .sidebar-save-label > span,.sidebar-save > span:nth-child(2) { display:none; }
+}
+@media(min-width:901px) {
+ .ii-ui.ii-dialog.workshop-detail { left:228px; top:24px; transform:none; width:calc(100vw - 252px); }
+ body:has(.workbench.collapsed) .ii-ui.ii-dialog.workshop-detail { left:102px; width:calc(100vw - 126px); }
+}
+.canvas-wrap .react-flow__background { opacity:.85; }
+@media(max-width:600px) { .canvas-hint { display:none; } }
+.workshop-detail-references video { width:120px; height:72px; }
